@@ -1,0 +1,235 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { loadBackend } from "../services/index.js";
+import { isAssignedTo, roleOf, isDone, memberName } from "../lib/task.js";
+import { analyzeProject } from "../lib/risk.js";
+import { todayStr } from "../lib/date.js";
+import { uid, nowIso } from "../lib/utils.js";
+
+const AppContext = createContext(null);
+
+export function AppProvider({ children }) {
+  const [backend, setBackend] = useState(null);
+  const [backendError, setBackendError] = useState(null);
+  const [user, setUser] = useState(undefined); // undefined = đang tải
+  const [projects, setProjects] = useState([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
+  const [tasksByProject, setTasksByProject] = useState({});
+  const [personal, setPersonal] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [modal, setModal] = useState(null);
+  const taskSubs = useRef({});
+  const toastTimer = useRef(null);
+
+  // Tải backend (demo hoặc Firebase)
+  useEffect(() => {
+    loadBackend().then(setBackend).catch(err => setBackendError(err));
+  }, []);
+
+  useEffect(() => {
+    if (!backend) return undefined;
+    return backend.onAuth(setUser);
+  }, [backend]);
+
+  const notify = useCallback((message, type = "info") => {
+    setToast({ message, type, key: Date.now() });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  // Theo dõi danh sách nhóm và việc cá nhân của người dùng
+  useEffect(() => {
+    if (!backend || !user) {
+      setProjects([]);
+      setPersonal([]);
+      setProjectsLoaded(false);
+      return undefined;
+    }
+    const onErr = err => console.error(err);
+    const u1 = backend.watchProjects(user.id, list => { setProjects(list); setProjectsLoaded(true); }, onErr);
+    const u2 = backend.watchPersonal(user.id, setPersonal, onErr);
+    return () => { u1(); u2(); };
+  }, [backend, user?.id]);
+
+  // Theo dõi công việc của từng nhóm (tự thêm / bỏ khi danh sách nhóm thay đổi)
+  useEffect(() => {
+    if (!backend) return;
+    const ids = new Set(projects.map(p => p.id));
+    for (const id of ids) {
+      if (!taskSubs.current[id]) {
+        taskSubs.current[id] = backend.watchTasks(id,
+          list => setTasksByProject(prev => ({ ...prev, [id]: list })),
+          () => { /* mất quyền truy cập (bị xoá khỏi nhóm) */ });
+      }
+    }
+    for (const id of Object.keys(taskSubs.current)) {
+      if (!ids.has(id)) {
+        taskSubs.current[id]();
+        delete taskSubs.current[id];
+        setTasksByProject(prev => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+    }
+  }, [backend, projects]);
+
+  useEffect(() => () => {
+    Object.values(taskSubs.current).forEach(fn => fn());
+    taskSubs.current = {};
+    setTasksByProject({});
+  }, [user?.id]);
+
+  // ---------- Dữ liệu suy ra ----------
+  const analysis = useMemo(() => {
+    const today = todayStr();
+    const out = {};
+    for (const p of projects) out[p.id] = analyzeProject(p, tasksByProject[p.id] || [], today);
+    return out;
+  }, [projects, tasksByProject]);
+
+  /** Tất cả việc của tôi: việc được giao trong các nhóm + việc cá nhân. */
+  const myTasks = useMemo(() => {
+    if (!user) return [];
+    const group = projects.flatMap(p => {
+      if (roleOf(p, user.id) === "teacher") return [];
+      return (tasksByProject[p.id] || [])
+        .filter(t => isAssignedTo(t, user.id))
+        .map(t => ({ ...t, kind: "group", projectName: p.name, assigneeName: memberName(p, t.assigneeId) }));
+    });
+    const mine = personal.map(item => ({
+      id: item.id,
+      kind: "personal",
+      title: item.title,
+      dueDate: item.dueDate,
+      hours: item.hours,
+      type: item.type,
+      level: item.level,
+      status: item.done ? "approved" : "todo",
+      projectName: "Cá nhân",
+      priority: item.level === "Khó" ? "high" : item.level === "Dễ" ? "low" : "medium"
+    }));
+    return [...group, ...mine].sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
+  }, [user, projects, tasksByProject, personal]);
+
+  const role = useCallback(project => (user ? roleOf(project, user.id) : null), [user]);
+
+  // ---------- Thao tác ----------
+  const run = useCallback(async (fn, success) => {
+    try {
+      const result = await fn();
+      if (success) notify(success, "success");
+      return result;
+    } catch (err) {
+      notify(err?.message || "Đã có lỗi xảy ra.", "error");
+      throw err;
+    }
+  }, [notify]);
+
+  const log = useCallback((projectId, text) => {
+    if (backend && user) backend.logActivity(projectId, user, text);
+  }, [backend, user]);
+
+  const actions = useMemo(() => {
+    if (!backend) return {};
+    return {
+      // Xác thực
+      signIn: (email, pw) => run(() => backend.signIn(email, pw)),
+      signUp: (name, email, pw) => run(() => backend.signUp(name, email, pw), "Đã tạo tài khoản. Chào mừng bạn đến UniPlan!"),
+      signInDemo: id => run(() => backend.signInDemo(id)),
+      signOut: () => run(() => backend.signOut()),
+      resetPassword: email => run(() => backend.resetPassword(email), "Đã gửi email đặt lại mật khẩu."),
+      resetDemo: () => run(() => backend.resetDemo(), "Đã khôi phục dữ liệu mẫu."),
+
+      // Nhóm
+      createProject: (input, drafts) => run(() => backend.createProject(user, input, drafts), "Đã tạo nhóm mới"),
+      updateProject: async (project, patch, logText, success = "Đã lưu thay đổi") => {
+        await run(() => backend.updateProject(project.id, patch), success);
+        if (logText) log(project.id, logText);
+      },
+      deleteProject: project => run(() => backend.deleteProject(project.id), `Đã xoá nhóm "${project.name}"`),
+      joinByCode: async code => {
+        const res = await run(() => backend.joinByCode(user, code));
+        notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
+        log(res.projectId, res.role === "teacher" ? "đã tham gia với vai trò giảng viên" : "đã tham gia nhóm");
+        return res;
+      },
+      regenerateCode: (project, kind) => run(() => backend.regenerateCode(project.id, kind), "Đã tạo mã mới, mã cũ không còn dùng được"),
+      removeMember: async (project, memberId) => {
+        const name = memberName(project, memberId);
+        await run(() => backend.removeMember(project.id, memberId), `Đã xoá ${name} khỏi nhóm`);
+        log(project.id, `đã xoá ${name} khỏi nhóm`);
+      },
+      leaveProject: async project => {
+        log(project.id, "đã rời nhóm");
+        await run(() => backend.removeMember(project.id, user.id), `Đã rời "${project.name}"`);
+      },
+      transferLeader: async (project, memberId) => {
+        await run(() => backend.transferLeader(project.id, memberId), "Đã chuyển quyền nhóm trưởng");
+        log(project.id, `đã chuyển quyền nhóm trưởng cho ${memberName(project, memberId)}`);
+      },
+
+      // Công việc
+      createTask: async (project, task) => {
+        const id = await run(() => backend.createTask(project.id, task), "Đã giao việc");
+        log(project.id, `đã giao "${task.title}" cho ${memberName(project, task.assigneeId)}`);
+        return id;
+      },
+      updateTask: async (project, task, patch, logText, success = "Đã cập nhật công việc") => {
+        await run(() => backend.updateTask(project.id, task.id, patch), success);
+        if (logText) log(project.id, logText);
+      },
+      deleteTask: async (project, task) => {
+        await run(() => backend.deleteTask(project.id, task.id), "Đã xoá công việc");
+        log(project.id, `đã xoá "${task.title}"`);
+      },
+      submitHandoff: async (project, task, { url, note }) => {
+        const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso() }];
+        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted" }), "Đã bàn giao, chờ nhóm trưởng duyệt");
+        log(project.id, `đã bàn giao "${task.title}"`);
+      },
+      reviewTask: async (project, task, decision, comment) => {
+        const reviews = [...(task.reviews || []), { id: uid("r"), decision, comment: comment || "", by: user.id, at: nowIso() }];
+        await run(() => backend.updateTask(project.id, task.id, { reviews, status: decision === "approved" ? "approved" : "changes" }),
+          decision === "approved" ? "Đã duyệt kết quả" : "Đã yêu cầu chỉnh sửa");
+        log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);
+      },
+
+      // Việc cá nhân
+      addPersonal: item => run(() => backend.addPersonal(user.id, item), "Đã thêm deadline"),
+      togglePersonal: item => run(() => backend.updatePersonal(user.id, item.id, { done: item.status !== "approved" })),
+      deletePersonal: id => run(() => backend.deletePersonal(user.id, id), "Đã xoá"),
+
+      log
+    };
+  }, [backend, user, run, log, notify]);
+
+  const value = {
+    backend,
+    backendError,
+    mode: backend?.mode,
+    user,
+    projects,
+    projectsLoaded,
+    tasksByProject,
+    personal,
+    analysis,
+    myTasks,
+    role,
+    actions,
+    notify,
+    toast,
+    modal,
+    openModal: (type, props = {}) => setModal({ type, props }),
+    closeModal: () => setModal(null),
+    isDone
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error("useApp phải nằm trong AppProvider");
+  return ctx;
+}
