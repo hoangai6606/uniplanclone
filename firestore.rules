@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// Quy tắc bảo mật UniPlan
+// - Chỉ thành viên trong nhóm mới đọc được dữ liệu nhóm.
+// - Nhóm trưởng: toàn quyền với nhóm và công việc.
+// - Thành viên: cập nhật trạng thái / bàn giao việc của mình, thêm tài liệu; KHÔNG tự duyệt.
+// - Giảng viên: chỉ xem.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function projectPath(pid) { return /databases/$(database)/documents/projects/$(pid); }
+    function proj(pid) { return get(projectPath(pid)).data; }
+    function projAfter(pid) { return getAfter(projectPath(pid)).data; }
+    function isMember(pid) { return signedIn() && request.auth.uid in proj(pid).memberIds; }
+    function roleIn(pid) { return proj(pid).members[request.auth.uid].role; }
+    function isLeader(pid) { return signedIn() && proj(pid).leaderId == request.auth.uid; }
+    function isLeaderAfter(pid) { return signedIn() && projAfter(pid).leaderId == request.auth.uid; }
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+
+      match /personal/{id} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Mã mời: ai đăng nhập cũng đọc được (để tham gia), chỉ nhóm trưởng tạo / xoá.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isLeaderAfter(request.resource.data.projectId);
+      allow delete: if signedIn() && (
+        !exists(projectPath(resource.data.projectId)) ||
+        isLeader(resource.data.projectId) ||
+        isLeaderAfter(resource.data.projectId)
+      );
+    }
+
+    match /projects/{pid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && request.resource.data.leaderId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.members[request.auth.uid].role == 'leader';
+
+      allow delete: if signedIn() && resource.data.leaderId == request.auth.uid;
+
+      allow update: if signedIn() && (
+        // 1. Nhóm trưởng
+        resource.data.leaderId == request.auth.uid
+        // 2. Thành viên thêm / sửa tài liệu chung
+        || (request.auth.uid in resource.data.memberIds
+            && resource.data.members[request.auth.uid].role == 'member'
+            && onlyChanged(['materials', 'updatedAt']))
+        // 3. Thành viên tự rời nhóm
+        || (request.auth.uid in resource.data.memberIds
+            && request.auth.uid != resource.data.leaderId
+            && onlyChanged(['memberIds', 'members', 'updatedAt'])
+            && !(request.auth.uid in request.resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1)
+        // 4. Tham gia bằng mã mời hợp lệ
+        || (!(request.auth.uid in resource.data.memberIds)
+            && onlyChanged(['memberIds', 'members', 'lastJoinCode'])
+            && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+            && request.auth.uid in request.resource.data.memberIds
+            && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+            && get(/databases/$(database)/documents/invites/$(request.resource.data.lastJoinCode)).data.projectId == pid
+            && get(/databases/$(database)/documents/invites/$(request.resource.data.lastJoinCode)).data.role
+               == request.resource.data.members[request.auth.uid].role)
+      );
+
+      match /tasks/{tid} {
+        allow read: if isMember(pid);
+        allow create, delete: if isLeaderAfter(pid) || isLeader(pid);
+        allow update: if isLeader(pid) || (
+          isMember(pid)
+          && roleIn(pid) == 'member'
+          && (resource.data.assigneeId == request.auth.uid || resource.data.assigneeId == 'all')
+          && onlyChanged(['status', 'handoffs', 'helpNote', 'updatedAt'])
+          && request.resource.data.status in ['todo', 'doing', 'help', 'submitted']
+        );
+      }
+
+      match /activity/{aid} {
+        allow read: if isMember(pid);
+        allow create: if (isMember(pid) || isLeaderAfter(pid)) && request.resource.data.by == request.auth.uid;
+        allow delete: if isLeader(pid);
+        allow update: if false;
+      }
+    }
+
+    // Hàng đợi email cho extension "Trigger Email" (chỉ Cloud Functions ghi).
+    match /mail/{id} {
+      allow read, write: if false;
+    }
+  }
+}
