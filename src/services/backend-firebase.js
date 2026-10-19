@@ -1,0 +1,273 @@
+// BACKEND FIREBASE – Authentication (email/mật khẩu) + Cloud Firestore (realtime).
+// Cấu trúc dữ liệu:
+//   users/{uid}                         hồ sơ người dùng
+//   users/{uid}/personal/{id}           việc cá nhân
+//   projects/{projectId}                nhóm / dự án (memberIds, members{uid:{name,email,role}})
+//   projects/{projectId}/tasks/{id}     công việc
+//   projects/{projectId}/activity/{id}  lịch sử hoạt động
+//   invites/{code}                      mã mời → { projectId, role }
+import { initializeApp } from "firebase/app";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  updateProfile, signOut as fbSignOut, sendPasswordResetEmail
+} from "firebase/auth";
+import {
+  getFirestore, collection, doc, query, where, orderBy, limit, onSnapshot, getDoc, setDoc,
+  updateDoc, deleteDoc, addDoc, writeBatch, arrayUnion, arrayRemove, deleteField, getDocs
+} from "firebase/firestore";
+import { firebaseConfig } from "./config.js";
+import { inviteCode, nowIso } from "../lib/utils.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const fs = getFirestore(app);
+
+const withId = snap => ({ id: snap.id, ...snap.data() });
+
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "Email hoặc mật khẩu không đúng.",
+  "auth/wrong-password": "Email hoặc mật khẩu không đúng.",
+  "auth/user-not-found": "Không tìm thấy tài khoản với email này.",
+  "auth/email-already-in-use": "Email đã được sử dụng.",
+  "auth/weak-password": "Mật khẩu cần ít nhất 6 ký tự.",
+  "auth/invalid-email": "Email không hợp lệ.",
+  "auth/too-many-requests": "Bạn thử quá nhiều lần, vui lòng đợi một lát.",
+  "auth/network-request-failed": "Mất kết nối mạng."
+};
+
+function friendly(error) {
+  const msg = AUTH_ERRORS[error?.code];
+  if (msg) return new Error(msg);
+  if (error?.code === "permission-denied") return new Error("Bạn không có quyền thực hiện thao tác này.");
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+async function guard(promise) {
+  try { return await promise; } catch (e) { throw friendly(e); }
+}
+
+function toUser(fbUser) {
+  if (!fbUser) return null;
+  return { id: fbUser.uid, name: fbUser.displayName || fbUser.email.split("@")[0], email: fbUser.email };
+}
+
+async function uniqueCode() {
+  for (let i = 0; i < 6; i++) {
+    const code = inviteCode();
+    const snap = await getDoc(doc(fs, "invites", code));
+    if (!snap.exists()) return code;
+  }
+  throw new Error("Không tạo được mã mời, vui lòng thử lại.");
+}
+
+const authListeners = new Set();
+
+export const backend = {
+  mode: "firebase",
+
+  // ---------- Xác thực ----------
+  onAuth(cb) {
+    authListeners.add(cb);
+    const unsub = onAuthStateChanged(auth, u => cb(toUser(u)));
+    return () => { authListeners.delete(cb); unsub(); };
+  },
+
+  demoUsers() { return []; },
+
+  async signIn(email, password) {
+    await guard(signInWithEmailAndPassword(auth, email.trim(), password));
+  },
+
+  async signUp(name, email, password) {
+    const cred = await guard(createUserWithEmailAndPassword(auth, email.trim(), password));
+    await updateProfile(cred.user, { displayName: name.trim() });
+    await setDoc(doc(fs, "users", cred.user.uid), { name: name.trim(), email: cred.user.email, createdAt: nowIso() });
+    const user = toUser(auth.currentUser);
+    authListeners.forEach(fn => fn(user)); // cập nhật tên hiển thị ngay sau khi đăng ký
+  },
+
+  async signOut() { await fbSignOut(auth); },
+
+  async resetPassword(email) {
+    await guard(sendPasswordResetEmail(auth, email.trim()));
+  },
+
+  // ---------- Theo dõi dữ liệu (realtime) ----------
+  watchProjects(userId, cb, onError) {
+    const q = query(collection(fs, "projects"), where("memberIds", "array-contains", userId));
+    return onSnapshot(q, snap => cb(snap.docs.map(withId).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))), onError);
+  },
+
+  watchTasks(projectId, cb, onError) {
+    return onSnapshot(collection(fs, "projects", projectId, "tasks"),
+      snap => cb(snap.docs.map(withId).sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""))), onError);
+  },
+
+  watchActivity(projectId, cb, onError) {
+    const q = query(collection(fs, "projects", projectId, "activity"), orderBy("at", "desc"), limit(60));
+    return onSnapshot(q, snap => cb(snap.docs.map(withId)), onError);
+  },
+
+  watchPersonal(userId, cb, onError) {
+    return onSnapshot(collection(fs, "users", userId, "personal"), snap => cb(snap.docs.map(withId)), onError);
+  },
+
+  // ---------- Nhóm / dự án ----------
+  async createProject(user, input, drafts = []) {
+    const ref = doc(collection(fs, "projects"));
+    const ts = nowIso();
+    const memberCode = await uniqueCode();
+    let teacherCode = await uniqueCode();
+    if (teacherCode === memberCode) teacherCode = await uniqueCode();
+
+    const batch = writeBatch(fs);
+    batch.set(ref, {
+      name: input.name,
+      course: input.course || "",
+      description: input.description || "",
+      deadline: input.deadline,
+      leaderId: user.id,
+      memberIds: [user.id],
+      members: { [user.id]: { name: user.name, email: user.email, role: "leader" } },
+      inviteCode: memberCode,
+      teacherCode,
+      materials: [],
+      finalSubmission: null,
+      createdAt: ts,
+      updatedAt: ts
+    });
+    batch.set(doc(fs, "invites", memberCode), { projectId: ref.id, role: "member" });
+    batch.set(doc(fs, "invites", teacherCode), { projectId: ref.id, role: "teacher" });
+
+    const taskRefs = drafts.map(() => doc(collection(fs, "projects", ref.id, "tasks")));
+    drafts.forEach((d, i) => {
+      batch.set(taskRefs[i], {
+        projectId: ref.id, title: d.title, description: d.description || "", expectedOutput: d.expectedOutput || "",
+        assigneeId: d.assigneeId || user.id, dueDate: d.dueDate, checkpointDate: d.checkpointDate || "",
+        priority: d.priority || "medium", status: "todo",
+        dependsOn: (d.dependsOnIndex || []).map(j => taskRefs[j]?.id).filter(Boolean),
+        handoffs: [], reviews: [], helpNote: "", createdAt: ts, updatedAt: ts
+      });
+    });
+    batch.set(doc(collection(fs, "projects", ref.id, "activity")), { at: ts, by: user.id, byName: user.name, text: "đã tạo nhóm" });
+    await guard(batch.commit());
+    return ref.id;
+  },
+
+  async updateProject(projectId, patch) {
+    await guard(updateDoc(doc(fs, "projects", projectId), { ...patch, updatedAt: nowIso() }));
+  },
+
+  async deleteProject(projectId) {
+    const ref = doc(fs, "projects", projectId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const p = snap.data();
+    const [tasks, acts] = await Promise.all([
+      getDocs(collection(fs, "projects", projectId, "tasks")),
+      getDocs(collection(fs, "projects", projectId, "activity"))
+    ]);
+    const batch = writeBatch(fs);
+    tasks.docs.forEach(d => batch.delete(d.ref));
+    acts.docs.forEach(d => batch.delete(d.ref));
+    if (p.inviteCode) batch.delete(doc(fs, "invites", p.inviteCode));
+    if (p.teacherCode) batch.delete(doc(fs, "invites", p.teacherCode));
+    batch.delete(ref);
+    await guard(batch.commit());
+  },
+
+  async regenerateCode(projectId, kind) {
+    const ref = doc(fs, "projects", projectId);
+    const snap = await getDoc(ref);
+    const field = kind === "teacher" ? "teacherCode" : "inviteCode";
+    const old = snap.data()[field];
+    const code = await uniqueCode();
+    const batch = writeBatch(fs);
+    batch.update(ref, { [field]: code, updatedAt: nowIso() });
+    batch.set(doc(fs, "invites", code), { projectId, role: kind === "teacher" ? "teacher" : "member" });
+    if (old) batch.delete(doc(fs, "invites", old));
+    await guard(batch.commit());
+    return code;
+  },
+
+  async joinByCode(user, rawCode) {
+    const code = String(rawCode).trim().toUpperCase();
+    const invite = await guard(getDoc(doc(fs, "invites", code)));
+    if (!invite.exists()) throw new Error("Mã nhóm không đúng hoặc đã được đổi.");
+    const { projectId, role } = invite.data();
+    try {
+      await updateDoc(doc(fs, "projects", projectId), {
+        memberIds: arrayUnion(user.id),
+        [`members.${user.id}`]: { name: user.name, email: user.email, role },
+        lastJoinCode: code
+      });
+    } catch (e) {
+      if (e?.code === "permission-denied") throw new Error("Không thể tham gia. Có thể bạn đã ở trong nhóm này.");
+      throw friendly(e);
+    }
+    const snap = await getDoc(doc(fs, "projects", projectId));
+    return { projectId, name: snap.data()?.name || "nhóm", role };
+  },
+
+  async removeMember(projectId, userId) {
+    await guard(updateDoc(doc(fs, "projects", projectId), {
+      memberIds: arrayRemove(userId),
+      [`members.${userId}`]: deleteField(),
+      updatedAt: nowIso()
+    }));
+  },
+
+  async transferLeader(projectId, userId) {
+    const ref = doc(fs, "projects", projectId);
+    const snap = await getDoc(ref);
+    const p = snap.data();
+    await guard(updateDoc(ref, {
+      leaderId: userId,
+      [`members.${p.leaderId}.role`]: "member",
+      [`members.${userId}.role`]: "leader",
+      updatedAt: nowIso()
+    }));
+  },
+
+  // ---------- Công việc ----------
+  async createTask(projectId, task) {
+    const ts = nowIso();
+    const ref = await guard(addDoc(collection(fs, "projects", projectId, "tasks"), {
+      description: "", expectedOutput: "", checkpointDate: "", dependsOn: [], handoffs: [], reviews: [], helpNote: "",
+      priority: "medium", status: "todo", ...task, projectId, createdAt: ts, updatedAt: ts
+    }));
+    return ref.id;
+  },
+
+  async updateTask(projectId, taskId, patch) {
+    await guard(updateDoc(doc(fs, "projects", projectId, "tasks", taskId), { ...patch, updatedAt: nowIso() }));
+  },
+
+  async deleteTask(projectId, taskId) {
+    const tasks = await getDocs(query(collection(fs, "projects", projectId, "tasks"), where("dependsOn", "array-contains", taskId)));
+    const batch = writeBatch(fs);
+    tasks.docs.forEach(d => batch.update(d.ref, { dependsOn: arrayRemove(taskId) }));
+    batch.delete(doc(fs, "projects", projectId, "tasks", taskId));
+    await guard(batch.commit());
+  },
+
+  async logActivity(projectId, user, text) {
+    try {
+      await addDoc(collection(fs, "projects", projectId, "activity"), { at: nowIso(), by: user.id, byName: user.name, text });
+    } catch { /* lịch sử không quan trọng bằng thao tác chính */ }
+  },
+
+  // ---------- Việc cá nhân ----------
+  async addPersonal(userId, item) {
+    const ref = await guard(addDoc(collection(fs, "users", userId, "personal"), { done: false, ...item }));
+    return ref.id;
+  },
+
+  async updatePersonal(userId, id, patch) {
+    await guard(updateDoc(doc(fs, "users", userId, "personal", id), patch));
+  },
+
+  async deletePersonal(userId, id) {
+    await guard(deleteDoc(doc(fs, "users", userId, "personal", id)));
+  }
+};

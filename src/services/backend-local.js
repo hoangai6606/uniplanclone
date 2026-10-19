@@ -1,0 +1,329 @@
+// BACKEND DEMO – lưu toàn bộ dữ liệu trong localStorage của trình duyệt.
+// Có cùng giao diện (API) với backend-firebase.js nên giao diện React không cần biết đang dùng loại nào.
+// Mẹo: mở 2 tab, đăng nhập 2 tài khoản khác nhau – dữ liệu tự đồng bộ giữa các tab.
+import { buildSeed, DEMO_USERS } from "./seed.js";
+import { uid, inviteCode, nowIso } from "../lib/utils.js";
+
+const DB_KEY = "uniplan_demo_db_v2";
+const SESSION_KEY = "uniplan_demo_session";
+
+function safeGet(storage, key) {
+  try { return storage.getItem(key); } catch { return null; }
+}
+function safeSet(storage, key, value) {
+  try { storage.setItem(key, value); } catch { /* bỏ qua */ }
+}
+function safeRemove(storage, key) {
+  try { storage.removeItem(key); } catch { /* bỏ qua */ }
+}
+
+function load() {
+  const raw = safeGet(localStorage, DB_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed.version === 2) return parsed;
+    } catch { /* dữ liệu hỏng → tạo lại */ }
+  }
+  const seed = buildSeed();
+  safeSet(localStorage, DB_KEY, JSON.stringify(seed));
+  return seed;
+}
+
+let db = load();
+const listeners = new Set();
+const authListeners = new Set();
+
+function persist() {
+  safeSet(localStorage, DB_KEY, JSON.stringify(db));
+  emit();
+}
+
+function emit() {
+  listeners.forEach(fn => fn());
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", event => {
+    if (event.key === DB_KEY) {
+      db = load();
+      emit();
+    }
+  });
+}
+
+function subscribe(compute, cb) {
+  const run = () => cb(compute());
+  listeners.add(run);
+  queueMicrotask(run);
+  return () => listeners.delete(run);
+}
+
+const clone = value => JSON.parse(JSON.stringify(value));
+const delay = () => new Promise(r => setTimeout(r, 60));
+
+function currentUser() {
+  const id = safeGet(sessionStorage, SESSION_KEY) || safeGet(localStorage, SESSION_KEY);
+  return id && db.users[id] ? db.users[id] : null;
+}
+
+function setSession(id) {
+  if (id) {
+    safeSet(sessionStorage, SESSION_KEY, id);
+    safeSet(localStorage, SESSION_KEY, id);
+  } else {
+    safeRemove(sessionStorage, SESSION_KEY);
+    safeRemove(localStorage, SESSION_KEY);
+  }
+  const user = currentUser();
+  authListeners.forEach(fn => fn(user ? clone(user) : null));
+}
+
+function requireProject(projectId) {
+  const p = db.projects[projectId];
+  if (!p) throw new Error("Không tìm thấy nhóm.");
+  return p;
+}
+
+function uniqueCode() {
+  let code;
+  do { code = inviteCode(); } while (db.invites[code]);
+  return code;
+}
+
+export const backend = {
+  mode: "demo",
+
+  // ---------- Xác thực ----------
+  onAuth(cb) {
+    authListeners.add(cb);
+    queueMicrotask(() => {
+      const u = currentUser();
+      cb(u ? clone(u) : null);
+    });
+    return () => authListeners.delete(cb);
+  },
+
+  demoUsers() {
+    return DEMO_USERS.filter(u => db.users[u.id]).concat(
+      Object.values(db.users).filter(u => !DEMO_USERS.some(d => d.id === u.id)).map(u => ({ ...u, hint: "Tài khoản bạn tạo" }))
+    );
+  },
+
+  async signInDemo(userId) {
+    await delay();
+    if (!db.users[userId]) throw new Error("Tài khoản không tồn tại.");
+    setSession(userId);
+  },
+
+  async signIn(email) {
+    await delay();
+    const user = Object.values(db.users).find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
+    if (!user) throw new Error("Không tìm thấy tài khoản demo với email này. Hãy chọn tài khoản mẫu hoặc tạo mới.");
+    setSession(user.id);
+  },
+
+  async signUp(name, email) {
+    await delay();
+    const clean = String(email).trim().toLowerCase();
+    if (Object.values(db.users).some(u => u.email.toLowerCase() === clean)) throw new Error("Email đã được sử dụng.");
+    const id = uid("u");
+    db.users[id] = { id, name: name.trim(), email: clean };
+    persist();
+    setSession(id);
+  },
+
+  async signOut() {
+    setSession(null);
+  },
+
+  async resetPassword() {
+    throw new Error("Chế độ demo không dùng mật khẩu.");
+  },
+
+  async resetDemo() {
+    db = buildSeed();
+    persist();
+    setSession(null);
+  },
+
+  // ---------- Theo dõi dữ liệu (realtime) ----------
+  watchProjects(userId, cb) {
+    return subscribe(
+      () => clone(Object.values(db.projects).filter(p => p.memberIds.includes(userId))
+        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))),
+      cb
+    );
+  },
+
+  watchTasks(projectId, cb) {
+    return subscribe(
+      () => clone(Object.values(db.tasks[projectId] || {}).sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""))),
+      cb
+    );
+  },
+
+  watchActivity(projectId, cb) {
+    return subscribe(
+      () => clone([...(db.activity[projectId] || [])].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 60)),
+      cb
+    );
+  },
+
+  watchPersonal(userId, cb) {
+    return subscribe(() => clone(Object.values(db.personal[userId] || {})), cb);
+  },
+
+  // ---------- Nhóm / dự án ----------
+  async createProject(user, input, drafts = []) {
+    await delay();
+    const id = uid("p");
+    const ts = nowIso();
+    const project = {
+      id,
+      name: input.name,
+      course: input.course || "",
+      description: input.description || "",
+      deadline: input.deadline,
+      leaderId: user.id,
+      memberIds: [user.id],
+      members: { [user.id]: { name: user.name, email: user.email, role: "leader" } },
+      inviteCode: uniqueCode(),
+      teacherCode: "",
+      materials: [],
+      finalSubmission: null,
+      createdAt: ts,
+      updatedAt: ts
+    };
+    project.teacherCode = uniqueCode();
+    db.projects[id] = project;
+    db.invites[project.inviteCode] = { projectId: id, role: "member" };
+    db.invites[project.teacherCode] = { projectId: id, role: "teacher" };
+    db.tasks[id] = {};
+    const ids = drafts.map(() => uid("t"));
+    drafts.forEach((d, i) => {
+      db.tasks[id][ids[i]] = {
+        id: ids[i], projectId: id, title: d.title, description: d.description || "", expectedOutput: d.expectedOutput || "",
+        assigneeId: d.assigneeId || user.id, dueDate: d.dueDate, checkpointDate: d.checkpointDate || "",
+        priority: d.priority || "medium", status: "todo", dependsOn: (d.dependsOnIndex || []).map(j => ids[j]).filter(Boolean),
+        handoffs: [], reviews: [], helpNote: "", createdAt: ts, updatedAt: ts
+      };
+    });
+    db.activity[id] = [{ id: uid("a"), at: ts, by: user.id, byName: user.name, text: "đã tạo nhóm" }];
+    persist();
+    return id;
+  },
+
+  async updateProject(projectId, patch) {
+    const p = requireProject(projectId);
+    Object.assign(p, clone(patch), { updatedAt: nowIso() });
+    persist();
+  },
+
+  async deleteProject(projectId) {
+    const p = requireProject(projectId);
+    delete db.invites[p.inviteCode];
+    delete db.invites[p.teacherCode];
+    delete db.projects[projectId];
+    delete db.tasks[projectId];
+    delete db.activity[projectId];
+    persist();
+  },
+
+  async regenerateCode(projectId, kind) {
+    const p = requireProject(projectId);
+    const field = kind === "teacher" ? "teacherCode" : "inviteCode";
+    delete db.invites[p[field]];
+    p[field] = uniqueCode();
+    db.invites[p[field]] = { projectId, role: kind === "teacher" ? "teacher" : "member" };
+    persist();
+    return p[field];
+  },
+
+  async joinByCode(user, rawCode) {
+    await delay();
+    const code = String(rawCode).trim().toUpperCase();
+    const invite = db.invites[code];
+    if (!invite) throw new Error("Mã nhóm không đúng hoặc đã được đổi.");
+    const p = requireProject(invite.projectId);
+    if (p.memberIds.includes(user.id)) throw new Error(`Bạn đã ở trong "${p.name}".`);
+    p.memberIds.push(user.id);
+    p.members[user.id] = { name: user.name, email: user.email, role: invite.role };
+    persist();
+    return { projectId: p.id, name: p.name, role: invite.role };
+  },
+
+  async removeMember(projectId, userId) {
+    const p = requireProject(projectId);
+    if (p.leaderId === userId) throw new Error("Không thể xóa nhóm trưởng.");
+    p.memberIds = p.memberIds.filter(id => id !== userId);
+    delete p.members[userId];
+    persist();
+  },
+
+  async transferLeader(projectId, userId) {
+    const p = requireProject(projectId);
+    if (!p.members[userId] || p.members[userId].role === "teacher") throw new Error("Chỉ chuyển cho thành viên.");
+    p.members[p.leaderId].role = "member";
+    p.members[userId].role = "leader";
+    p.leaderId = userId;
+    persist();
+  },
+
+  // ---------- Công việc ----------
+  async createTask(projectId, task) {
+    requireProject(projectId);
+    const id = uid("t");
+    const ts = nowIso();
+    db.tasks[projectId] = db.tasks[projectId] || {};
+    db.tasks[projectId][id] = {
+      description: "", expectedOutput: "", checkpointDate: "", dependsOn: [], handoffs: [], reviews: [], helpNote: "",
+      priority: "medium", status: "todo", ...clone(task), id, projectId, createdAt: ts, updatedAt: ts
+    };
+    persist();
+    return id;
+  },
+
+  async updateTask(projectId, taskId, patch) {
+    const t = db.tasks[projectId]?.[taskId];
+    if (!t) throw new Error("Không tìm thấy công việc.");
+    Object.assign(t, clone(patch), { updatedAt: nowIso() });
+    persist();
+  },
+
+  async deleteTask(projectId, taskId) {
+    const tasks = db.tasks[projectId];
+    if (!tasks) return;
+    delete tasks[taskId];
+    Object.values(tasks).forEach(t => { t.dependsOn = (t.dependsOn || []).filter(id => id !== taskId); });
+    persist();
+  },
+
+  async logActivity(projectId, user, text) {
+    db.activity[projectId] = db.activity[projectId] || [];
+    db.activity[projectId].push({ id: uid("a"), at: nowIso(), by: user.id, byName: user.name, text });
+    if (db.activity[projectId].length > 200) db.activity[projectId].shift();
+    persist();
+  },
+
+  // ---------- Việc cá nhân ----------
+  async addPersonal(userId, item) {
+    const id = uid("pe");
+    db.personal[userId] = db.personal[userId] || {};
+    db.personal[userId][id] = { done: false, ...clone(item), id };
+    persist();
+    return id;
+  },
+
+  async updatePersonal(userId, id, patch) {
+    const item = db.personal[userId]?.[id];
+    if (!item) return;
+    Object.assign(item, clone(patch));
+    persist();
+  },
+
+  async deletePersonal(userId, id) {
+    if (db.personal[userId]) delete db.personal[userId][id];
+    persist();
+  }
+};
