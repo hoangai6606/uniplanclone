@@ -1,0 +1,144 @@
+import { useMemo } from "react";
+import { useApp } from "../context/AppContext.jsx";
+import { Card, Empty, Progress } from "../components/ui.jsx";
+import { TaskRow, ProjectCard, RiskCard, EmptyProjects } from "../components/Shared.jsx";
+import { daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
+import { isDone, roleOf } from "../lib/task.js";
+import { PRIORITY, WEEKLY_HOUR_LIMIT } from "../lib/constants.js";
+import { navigate } from "../lib/router.js";
+
+const estimateHours = t => Number(t.hours) || PRIORITY[t.priority]?.weight * 2 || 4;
+
+export default function Dashboard() {
+  const { user, projects, myTasks, analysis, tasksByProject, projectsLoaded, openModal } = useApp();
+  const today = todayStr();
+
+  const open = myTasks.filter(t => !isDone(t));
+  const leaderProjects = projects.filter(p => roleOf(p, user.id) === "leader");
+  const memberProjects = projects.filter(p => roleOf(p, user.id) === "member");
+  const reviewCount = leaderProjects.reduce((s, p) => s + (analysis[p.id]?.reviewQueue.length || 0), 0);
+  const changesCount = open.filter(t => t.status === "changes").length;
+
+  const stats = [
+    { label: "Việc hôm nay", value: open.filter(t => t.dueDate === today || daysUntil(t.dueDate) < 0).length, desc: "Đến hạn hoặc đã quá hạn", icon: "✓", cls: "icon-purple" },
+    { label: "Sắp đến hạn", value: open.filter(t => { const d = daysUntil(t.dueDate); return d > 0 && d <= 3; }).length, desc: "Trong 3 ngày tới", icon: "◷", cls: "icon-yellow" },
+    leaderProjects.length
+      ? { label: "Chờ bạn duyệt", value: reviewCount, desc: "Bài bàn giao của thành viên", icon: "⇪", cls: "icon-blue", go: "/rescue" }
+      : { label: "Cần chỉnh sửa", value: changesCount, desc: "Bị yêu cầu sửa", icon: "↺", cls: "icon-blue", go: "/tasks?filter=changes" },
+    { label: "Nhóm đang tham gia", value: projects.length, desc: `${leaderProjects.length} nhóm bạn làm nhóm trưởng`, icon: "♙", cls: "icon-green", go: "/projects" }
+  ];
+
+  const topRisks = useMemo(() => leaderProjects
+    .flatMap(p => (analysis[p.id]?.risks || []).filter(r => r.level === "high").map(r => ({ project: p, risk: r })))
+    .slice(0, 3), [leaderProjects, analysis]);
+
+  const weekOpen = open.filter(t => t.status !== "submitted" && daysUntil(t.dueDate) <= 6);
+  const hours = weekOpen.reduce((s, t) => s + estimateHours(t), 0);
+  const load = hours > WEEKLY_HOUR_LIMIT ? ["bad", "Quá tải: dời bớt hoặc nhờ nhóm chia lại"]
+    : hours > WEEKLY_HOUR_LIMIT * 0.6 ? ["warn", "Khá nặng: ưu tiên việc gần hạn"] : ["ok", "Vừa sức"];
+  const top3 = [...weekOpen]
+    .sort((a, b) => daysUntil(a.dueDate) - daysUntil(b.dueDate) || (PRIORITY[b.priority]?.weight || 2) - (PRIORITY[a.priority]?.weight || 2))
+    .slice(0, 3);
+
+  const upcomingDeadlines = projects
+    .map(p => ({ id: p.id, name: p.name, date: p.deadline, kind: "Deadline nhóm" }))
+    .concat(myTasks.filter(t => t.kind === "personal" && !isDone(t)).map(t => ({ id: t.id, name: t.title, date: t.dueDate, kind: t.type || "Cá nhân" })))
+    .filter(x => daysUntil(x.date) >= -1)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 5);
+
+  if (projectsLoaded && !projects.length && !myTasks.length) {
+    return (
+      <Card title="Bắt đầu với UniPlan" description="3 bước để nhóm bạn chạy trơn tru.">
+        <ol className="steps">
+          <li><b>Tạo nhóm</b> và chọn mẫu công việc (Báo cáo / Thuyết trình / Dự án).</li>
+          <li><b>Gửi mã mời</b> cho thành viên qua Zalo để họ tham gia.</li>
+          <li><b>Giao việc có đầu ra</b>, thành viên bàn giao link, bạn duyệt – UniPlan tự cảnh báo khi có nguy cơ trễ.</li>
+        </ol>
+        <EmptyProjects />
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <div className="role-banner">
+        <span>●</span>
+        <span>
+          {leaderProjects.length > 0 && <>Bạn là <strong>nhóm trưởng</strong> của {leaderProjects.length} nhóm. </>}
+          {memberProjects.length > 0 && <>Bạn là <strong>thành viên</strong> của {memberProjects.length} nhóm. </>}
+          Quyền thao tác được áp dụng theo vai trò trong từng nhóm.
+        </span>
+      </div>
+
+      <div className="stats">
+        {stats.map(s => (
+          <div key={s.label} className={`stat-card ${s.go ? "clickable" : ""}`} onClick={() => s.go && navigate(s.go)}>
+            <div className="stat-top"><span>{s.label}</span><span className={`stat-icon ${s.cls}`}>{s.icon}</span></div>
+            <div className="stat-value">{s.value}</div>
+            <div className="stat-description">{s.desc}</div>
+          </div>
+        ))}
+      </div>
+
+      {topRisks.length > 0 && (
+        <Card className="alert-card" style={{ marginBottom: 22 }} title="⚑ Cần bạn xử lý ngay"
+          description="Các việc có nguy cơ làm trễ cả nhóm. Mở Cứu tiến độ để nhắc, giao lại hoặc gia hạn."
+          actions={<button className="btn btn-primary btn-small" onClick={() => navigate("/rescue")}>Mở Cứu tiến độ</button>}>
+          <div className="risk-list">
+            {topRisks.map(({ project, risk }) => <RiskCard key={project.id + risk.id} project={project} risk={risk} compact />)}
+          </div>
+        </Card>
+      )}
+
+      <Card style={{ marginBottom: 22 }} title="Tuần này của bạn" description="Gộp việc cá nhân và việc nhóm trong 7 ngày tới. Việc chưa nhập giờ được ước tính theo mức ưu tiên.">
+        <div className="group-progress-line">
+          <span>Khối lượng: <strong>{hours} giờ</strong> / {WEEKLY_HOUR_LIMIT} giờ <span className={`contrib-flag ${load[0]}`}>{load[1]}</span></span>
+        </div>
+        <Progress value={(hours / WEEKLY_HOUR_LIMIT) * 100} tone={hours > WEEKLY_HOUR_LIMIT ? "red" : undefined} />
+        <h4 className="section-label">3 việc quan trọng nhất</h4>
+        {top3.length ? top3.map((t, i) => (
+          <div key={t.id} className="contrib-row top3-row">
+            <strong>{i + 1}</strong>
+            <div>{t.title}<div className="contrib-meta">{t.projectName}</div></div>
+            <div className="top3-due" style={{ color: daysUntil(t.dueDate) < 0 ? "var(--red)" : "var(--muted)" }}>{dueLabel(t.dueDate)}</div>
+          </div>
+        )) : <Empty>Không có việc gấp. Bạn đang rất ổn!</Empty>}
+      </Card>
+
+      <div className="content-grid">
+        <Card title="Việc của tôi" description="Việc được giao từ nhóm và việc cá nhân, sắp theo hạn."
+          actions={<button className="btn btn-soft btn-small" onClick={() => navigate("/tasks")}>Xem tất cả</button>}>
+          <div className="task-list">
+            {open.length ? open.slice(0, 6).map(t => <TaskRow key={t.kind + t.id} task={t} />) : <Empty>Bạn chưa có việc cần làm.</Empty>}
+          </div>
+        </Card>
+
+        <Card title="Deadline sắp tới" description="Deadline chung của nhóm và deadline cá nhân."
+          actions={<button className="btn btn-soft btn-small" onClick={() => openModal("deadline")}>+ Thêm</button>}>
+          <div className="deadline-list">
+            {upcomingDeadlines.length ? upcomingDeadlines.map(d => {
+              const n = daysUntil(d.date);
+              return (
+                <div key={d.id} className="deadline-item">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="deadline-name">{d.name}</div>
+                    <div className="deadline-meta">{d.kind} · {formatDate(d.date)}</div>
+                  </div>
+                  <span className={`badge ${n < 0 ? "badge-red" : n <= 2 ? "badge-yellow" : "badge-blue"}`}>{dueLabel(d.date)}</span>
+                </div>
+              );
+            }) : <Empty>Chưa có deadline nào.</Empty>}
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Tiến độ các nhóm" description="Tình hình các nhóm bạn đang tham gia."
+        actions={<button className="btn btn-soft btn-small" onClick={() => navigate("/projects")}>Xem tất cả nhóm</button>}>
+        <div className="group-grid">
+          {projects.length ? projects.slice(0, 4).map(p => <ProjectCard key={p.id} project={p} tasks={tasksByProject[p.id]} />) : <div style={{ gridColumn: "1 / -1" }}><EmptyProjects /></div>}
+        </div>
+      </Card>
+    </>
+  );
+}
