@@ -6,3 +6,6 @@ dist
 functions/node_modules
 *.log
 .DS_Store
+
+# Ảnh gốc (bản nén đã nằm trong src/assets/illustrations)
+Ảnh/

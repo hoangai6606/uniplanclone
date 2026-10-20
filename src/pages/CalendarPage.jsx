@@ -3,6 +3,8 @@ import { useApp } from "../context/AppContext.jsx";
 import { Card } from "../components/ui.jsx";
 import { MonthCalendar } from "../components/Shared.jsx";
 import { isDone, isOverdue, roleOf } from "../lib/task.js";
+import { todayStr } from "../lib/date.js";
+import { PageHero } from "../components/Hero.jsx";
 
 export default function CalendarPage() {
   const { user, projects, tasksByProject, myTasks, openModal } = useApp();
@@ -28,7 +30,14 @@ export default function CalendarPage() {
     return list;
   }, [scope, myTasks, projects, tasksByProject, user.id, openModal]);
 
+  const upcoming = events.filter(e => e.date >= todayStr()).length;
+
   return (
+    <>
+    <PageHero art="calendar" tone="blue" eyebrow="Lịch của bạn"
+      title="Kéo mọi deadline về một chỗ"
+      text="Hạn việc, mốc nháp và deadline nhóm hiện cùng nhau. Xuất file .ics để thêm vào Google Calendar hoặc Apple Calendar."
+      chips={[{ icon: "▦", tone: "blue", value: upcoming, label: "mốc sắp tới" }]} />
     <Card className="calendar-card" title="Lịch" description="Hạn công việc, mốc bàn giao nháp và deadline nhóm. Bấm vào một việc để mở chi tiết."
       actions={
         <div className="filter-row" style={{ margin: 0 }}>
@@ -38,5 +47,6 @@ export default function CalendarPage() {
       }>
       <MonthCalendar events={events} />
     </Card>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { RiskCard } from "../components/Shared.jsx";
 import { roleOf } from "../lib/task.js";
 import { HEALTH_LABEL } from "../lib/risk.js";
 import { navigate } from "../lib/router.js";
+import { PageHero } from "../components/Hero.jsx";
 
 export default function RescuePage() {
   const { user, projects, analysis, tasksByProject } = useApp();
@@ -17,8 +18,23 @@ export default function RescuePage() {
     })
     .map(r => ({ project: p, risk: r })));
 
+  const high = leaderProjects.reduce((s, p) => s + (analysis[p.id]?.high || 0), 0);
+  const total = leaderProjects.reduce((s, p) => s + (analysis[p.id]?.risks.length || 0), 0) + myRisks.length;
+
   return (
     <>
+      {total === 0
+        ? <PageHero art="celebrate" tone="green" eyebrow="Mọi thứ ổn"
+            title="Không có việc nào cần cứu!"
+            text="Tất cả đều đang đúng tiến độ. UniPlan sẽ báo ngay khi có việc lỡ mốc hoặc sắp trễ." />
+        : <PageHero art="reminders" tone="rose" eyebrow="Cứu tiến độ"
+            title={high ? `${high} việc có nguy cơ trễ cao` : `${total} việc cần chú ý`}
+            text="Nhắc qua Zalo, gia hạn, tách việc hoặc giao lại cho người ít việc nhất – xử lý sớm để cả nhóm không bị kéo theo."
+            chips={[
+              { icon: "⚑", tone: "red", value: high, label: "nguy cơ cao" },
+              { icon: "!", tone: "yellow", value: total - high, label: "cần chú ý" }
+            ]} />}
+
       {leaderProjects.length === 0 && memberProjects.length === 0 && <Card><Empty>Bạn chưa tham gia nhóm nào.</Empty></Card>}
 
       {leaderProjects.map(p => {

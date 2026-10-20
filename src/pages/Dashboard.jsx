@@ -6,6 +6,7 @@ import { daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
 import { isDone, roleOf } from "../lib/task.js";
 import { PRIORITY, WEEKLY_HOUR_LIMIT } from "../lib/constants.js";
 import { navigate } from "../lib/router.js";
+import { PageHero } from "../components/Hero.jsx";
 
 const estimateHours = t => Number(t.hours) || PRIORITY[t.priority]?.weight * 2 || 4;
 
@@ -47,8 +48,20 @@ export default function Dashboard() {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5);
 
+  const urgent = stats[0].value;
+  const doneCount = myTasks.filter(isDone).length;
+  const donePct = myTasks.length ? Math.round((doneCount / myTasks.length) * 100) : 0;
+  const hero = !open.length
+    ? { art: "celebrate", tone: "green", eyebrow: "Tuyệt vời!", title: "Bạn đã xong hết việc rồi 🎉", text: "Không còn việc nào đang chờ. Nghỉ ngơi một chút hoặc thêm deadline mới cho tuần tới." }
+    : urgent > 0
+      ? { art: "reminders", tone: "rose", eyebrow: "Nhắc nhẹ", title: `Có ${urgent} việc cần làm ngay hôm nay`, text: "Làm từng việc nhỏ trước – hoặc báo “Cần hỗ trợ” sớm để nhóm kịp xoay xở." }
+      : { art: "planner", tone: "violet", eyebrow: "Mọi thứ đang trong tầm tay", title: "Từng bước nhỏ, tiến bộ lớn.", text: `Bạn còn ${open.length} việc đang mở và không có việc nào gấp hôm nay.` };
+
   if (projectsLoaded && !projects.length && !myTasks.length) {
     return (
+      <>
+      <PageHero art="team" eyebrow="Chào mừng đến UniPlan" title="Cùng nhóm bắt đầu dự án đầu tiên"
+        text="Tạo nhóm, mời bạn bè bằng mã 6 ký tự và giao việc có đầu ra rõ ràng." />
       <Card title="Bắt đầu với UniPlan" description="3 bước để nhóm bạn chạy trơn tru.">
         <ol className="steps">
           <li><b>Tạo nhóm</b> và chọn mẫu công việc (Báo cáo / Thuyết trình / Dự án).</li>
@@ -57,11 +70,22 @@ export default function Dashboard() {
         </ol>
         <EmptyProjects />
       </Card>
+      </>
     );
   }
 
   return (
     <>
+      <PageHero {...hero}
+        actions={<>
+          <button className="btn btn-primary" onClick={() => navigate("/tasks")}>Xem việc của tôi</button>
+          <button className="btn btn-glass" onClick={() => navigate("/calendar")}>Mở lịch</button>
+        </>}
+        chips={[
+          { icon: "✓", tone: "green", value: `${donePct}%`, label: "đã hoàn thành" },
+          { icon: "◷", tone: "yellow", value: stats[1].value, label: "việc sắp đến hạn" }
+        ]} />
+
       <div className="role-banner">
         <span>●</span>
         <span>

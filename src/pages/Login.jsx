@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar } from "../components/ui.jsx";
+import { HeroSlider } from "../components/Hero.jsx";
 
 const VALUES = [
-  ["Giao việc có đầu ra rõ ràng", "Mỗi việc có người phụ trách, mốc nháp, hạn chót và kết quả cần bàn giao."],
-  ["Bàn giao & duyệt", "Thành viên nộp link kết quả, nhóm trưởng duyệt hoặc yêu cầu sửa – có lịch sử minh bạch."],
-  ["Cảnh báo trễ sớm", "Tự phát hiện việc lỡ mốc, quá hạn, bị ảnh hưởng dây chuyền và gợi ý cách cứu tiến độ."]
+  ["✓", "Giao việc có đầu ra rõ ràng", "Mỗi việc có người phụ trách, mốc nháp, hạn chót và kết quả cần bàn giao."],
+  ["⇪", "Bàn giao & duyệt", "Thành viên nộp link kết quả, nhóm trưởng duyệt hoặc yêu cầu sửa – có lịch sử minh bạch."],
+  ["⚑", "Cảnh báo trễ sớm", "Tự phát hiện việc lỡ mốc, quá hạn, bị ảnh hưởng dây chuyền và gợi ý cách cứu tiến độ."]
+];
+
+const SLIDES = [
+  { art: "team", caption: "Cả nhóm cùng nhìn một bảng việc – ai làm gì, đến đâu." },
+  { art: "planner", caption: "Lịch, việc cần làm và deadline gom về một chỗ." },
+  { art: "reminders", caption: "Nhắc hạn sớm để không ai phải chạy deadline phút chót." },
+  { art: "progress", caption: "Theo dõi tiến độ và đóng góp của từng thành viên." },
+  { art: "celebrate", caption: "Xong việc đúng hạn – cả nhóm cùng nhẹ nhõm!" }
 ];
 
 export default function Login() {
@@ -24,14 +33,18 @@ export default function Login() {
   return (
     <div className="login-page">
       <section className="login-hero">
+        <span className="blob blob-a" /><span className="blob blob-b" /><span className="blob blob-c" />
         <div className="brand" style={{ color: "white", padding: 0 }}>
           <div className="brand-mark" style={{ background: "rgba(255,255,255,.18)" }}>U</div>
           <span>UniPlan</span>
         </div>
-        <h1>Bài nhóm không còn “chạy deadline” phút chót.</h1>
+        <h1>Bài nhóm không còn <span className="hl">“chạy deadline”</span> phút chót.</h1>
         <p>Công cụ giúp nhóm trưởng giao việc, nhận bàn giao và phát hiện sớm thành viên có nguy cơ làm trễ cả nhóm.</p>
+        <HeroSlider slides={SLIDES} />
         <ul className="value-list">
-          {VALUES.map(([t, d]) => <li key={t}><strong>{t}</strong><span>{d}</span></li>)}
+          {VALUES.map(([icon, t, d]) => (
+            <li key={t}><i className="value-icon">{icon}</i><div><strong>{t}</strong><span>{d}</span></div></li>
+          ))}
         </ul>
       </section>
 
