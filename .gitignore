@@ -9,3 +9,5 @@ functions/node_modules
 
 # Ảnh gốc (bản nén đã nằm trong src/assets/illustrations)
 Ảnh/
+.vercel
+.env*
