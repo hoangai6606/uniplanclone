@@ -132,6 +132,7 @@ export const backend = {
       inviteCode: memberCode,
       teacherCode,
       materials: [],
+      announcements: [],
       finalSubmission: null,
       createdAt: ts,
       updatedAt: ts

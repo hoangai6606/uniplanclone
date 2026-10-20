@@ -4,6 +4,7 @@ import { isAssignedTo, roleOf, isDone, memberName } from "../lib/task.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
+import { ANNOUNCE_KINDS } from "../lib/constants.js";
 
 const AppContext = createContext(null);
 
@@ -112,6 +113,11 @@ export function AppProvider({ children }) {
     return [...group, ...mine].sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
   }, [user, projects, tasksByProject, personal]);
 
+  /** Đề tài / tài liệu / thông báo từ giảng viên & nhóm trưởng, gộp từ mọi nhóm. Bài ghim lên đầu. */
+  const announcements = useMemo(() => projects
+    .flatMap(p => (p.announcements || []).map(a => ({ ...a, projectId: p.id, projectName: p.name, course: p.course })))
+    .sort((a, b) => (Number(!!b.pinned) - Number(!!a.pinned)) || (a.at < b.at ? 1 : -1)), [projects]);
+
   const role = useCallback(project => (user ? roleOf(project, user.id) : null), [user]);
 
   // ---------- Thao tác ----------
@@ -195,6 +201,26 @@ export function AppProvider({ children }) {
         log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);
       },
 
+      // Đề tài & tài liệu (giảng viên / nhóm trưởng đăng, có thể gửi cùng lúc cho nhiều nhóm)
+      postAnnouncement: async (targets, item) => {
+        const ts = nowIso();
+        await run(() => Promise.all(targets.map(p => backend.updateProject(p.id, {
+          announcements: [...(p.announcements || []), {
+            ...item, id: uid("an"), by: user.id, byName: user.name, byRole: roleOf(p, user.id), at: ts
+          }]
+        }))), targets.length > 1 ? `Đã đăng cho ${targets.length} nhóm` : "Đã đăng");
+        targets.forEach(p => log(p.id, `đã đăng ${(ANNOUNCE_KINDS[item.kind]?.label || "tài liệu").toLowerCase()} "${item.title}"`));
+      },
+      updateAnnouncement: (project, id, patch, success) => run(() => backend.updateProject(project.id, {
+        announcements: (project.announcements || []).map(a => (a.id === id ? { ...a, ...patch } : a))
+      }), success),
+      deleteAnnouncement: async (project, a) => {
+        await run(() => backend.updateProject(project.id, {
+          announcements: (project.announcements || []).filter(x => x.id !== a.id)
+        }), "Đã xoá bài đăng");
+        log(project.id, `đã xoá bài đăng "${a.title}"`);
+      },
+
       // Việc cá nhân
       addPersonal: item => run(() => backend.addPersonal(user.id, item), "Đã thêm deadline"),
       togglePersonal: item => run(() => backend.updatePersonal(user.id, item.id, { done: item.status !== "approved" })),
@@ -215,6 +241,7 @@ export function AppProvider({ children }) {
     personal,
     analysis,
     myTasks,
+    announcements,
     role,
     actions,
     notify,

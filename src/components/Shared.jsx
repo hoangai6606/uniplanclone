@@ -299,6 +299,7 @@ export function MonthCalendar({ events }) {
         <span><i className="ev-checkpoint" /> Mốc nháp</span>
         <span><i className="ev-deadline" /> Deadline nhóm</span>
         <span><i className="ev-personal" /> Việc cá nhân</span>
+        <span><i className="ev-teacher" /> Hạn nộp từ giảng viên</span>
         <span><i className="ev-late" /> Quá hạn</span>
       </div>
     </div>

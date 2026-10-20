@@ -4,7 +4,7 @@ rules_version = '2';
 // - Chỉ thành viên trong nhóm mới đọc được dữ liệu nhóm.
 // - Nhóm trưởng: toàn quyền với nhóm và công việc.
 // - Thành viên: cập nhật trạng thái / bàn giao việc của mình, thêm tài liệu; KHÔNG tự duyệt.
-// - Giảng viên: chỉ xem.
+// - Giảng viên: xem tiến độ; chỉ được đăng đề tài / tài liệu / thông báo (trường announcements).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -58,6 +58,10 @@ service cloud.firestore {
         || (request.auth.uid in resource.data.memberIds
             && resource.data.members[request.auth.uid].role == 'member'
             && onlyChanged(['materials', 'updatedAt']))
+        // 2b. Giảng viên đăng đề tài / tài liệu / thông báo
+        || (request.auth.uid in resource.data.memberIds
+            && resource.data.members[request.auth.uid].role == 'teacher'
+            && onlyChanged(['announcements', 'updatedAt']))
         // 3. Thành viên tự rời nhóm
         || (request.auth.uid in resource.data.memberIds
             && request.auth.uid != resource.data.leaderId

@@ -4,10 +4,11 @@ import { Card } from "../components/ui.jsx";
 import { MonthCalendar } from "../components/Shared.jsx";
 import { isDone, isOverdue, roleOf } from "../lib/task.js";
 import { todayStr } from "../lib/date.js";
+import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
 
 export default function CalendarPage() {
-  const { user, projects, tasksByProject, myTasks, openModal } = useApp();
+  const { user, projects, tasksByProject, myTasks, announcements, openModal } = useApp();
   const [scope, setScope] = useState("mine");
 
   const events = useMemo(() => {
@@ -27,8 +28,11 @@ export default function CalendarPage() {
       if (roleOf(p, user.id)) list.push({ id: `p-${p.id}`, date: p.deadline, title: `⚑ ${p.name}`, meta: "Deadline chung", tone: "deadline" });
     }
     myTasks.filter(t => t.kind === "personal" && !isDone(t)).forEach(t => list.push({ id: `pe-${t.id}`, date: t.dueDate, title: t.title, meta: "Cá nhân", tone: "personal" }));
+    announcements.filter(a => a.dueDate).forEach(a => list.push({
+      id: `an-${a.projectId}-${a.id}`, date: a.dueDate, title: `◷ ${a.title}`, meta: `${a.byName} · ${a.projectName}`, tone: "teacher", onClick: () => navigate("/docs")
+    }));
     return list;
-  }, [scope, myTasks, projects, tasksByProject, user.id, openModal]);
+  }, [scope, myTasks, projects, tasksByProject, announcements, user.id, openModal]);
 
   const upcoming = events.filter(e => e.date >= todayStr()).length;
 

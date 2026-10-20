@@ -17,12 +17,24 @@ function safeRemove(storage, key) {
   try { storage.removeItem(key); } catch { /* bỏ qua */ }
 }
 
+// Dữ liệu demo tạo trước khi có trang "Đề tài & tài liệu": bổ sung bài đăng mẫu một lần.
+function withSampleAnnouncements(data) {
+  if (data.annSeeded) return data;
+  const seed = buildSeed();
+  for (const [pid, p] of Object.entries(seed.projects)) {
+    if (data.projects[pid] && !data.projects[pid].announcements) data.projects[pid].announcements = p.announcements;
+  }
+  data.annSeeded = true;
+  safeSet(localStorage, DB_KEY, JSON.stringify(data));
+  return data;
+}
+
 function load() {
   const raw = safeGet(localStorage, DB_KEY);
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      if (parsed.version === 2) return parsed;
+      if (parsed.version === 2) return withSampleAnnouncements(parsed);
     } catch { /* dữ liệu hỏng → tạo lại */ }
   }
   const seed = buildSeed();
@@ -191,6 +203,7 @@ export const backend = {
       inviteCode: uniqueCode(),
       teacherCode: "",
       materials: [],
+      announcements: [],
       finalSubmission: null,
       createdAt: ts,
       updatedAt: ts

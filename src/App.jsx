@@ -10,6 +10,7 @@ import ProjectDetail from "./pages/ProjectDetail.jsx";
 import CalendarPage from "./pages/CalendarPage.jsx";
 import RescuePage from "./pages/RescuePage.jsx";
 import TeacherPage from "./pages/TeacherPage.jsx";
+import DocsPage from "./pages/DocsPage.jsx";
 
 function Toast() {
   const { toast } = useApp();
@@ -27,10 +28,10 @@ function Splash({ text = "Đang tải UniPlan..." }) {
 }
 
 function resolve(path, user) {
-  const first = user.name.split(" ").slice(-1)[0];
-  if (path === "/") return { title: `Chào ${first}, hôm nay bạn cần làm gì?`, subtitle: "Theo dõi việc cá nhân, việc nhóm và những gì cần xử lý ở một nơi.", el: <Dashboard /> };
+  if (path === "/") return { title: `Chào ${user.name.trim()}, hôm nay bạn cần làm gì?`, subtitle: "Theo dõi việc cá nhân, việc nhóm và những gì cần xử lý ở một nơi.", el: <Dashboard /> };
   if (path === "/tasks") return { title: "Việc của tôi", subtitle: "Việc được giao từ các nhóm và deadline cá nhân.", el: <MyTasks /> };
   if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: <Projects /> };
+  if (path === "/docs") return { title: "Đề tài & tài liệu", subtitle: "Đề bài, tài liệu và thông báo từ giảng viên cho các nhóm của bạn.", el: <DocsPage /> };
   if (path === "/calendar") return { title: "Lịch", subtitle: "Mọi hạn chót và mốc bàn giao trong một lịch.", el: <CalendarPage /> };
   if (path === "/rescue") return { title: "Cứu tiến độ", subtitle: "Phát hiện sớm việc có nguy cơ trễ và xử lý ngay.", el: <RescuePage /> };
   if (path === "/teacher") return { title: "Teacher View", subtitle: "Tổng quan tiến độ và bài nộp của các nhóm.", el: <TeacherPage /> };

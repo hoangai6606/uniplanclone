@@ -43,6 +43,33 @@ export function buildSeed() {
       { id: "m3", name: "Slide thuyết trình", url: "https://www.canva.com/", category: "Thiết kế", addedBy: "u_lan", addedAt: at(-4) },
       { id: "m4", name: "Nghiên cứu Gen Z – Decision Lab", url: "https://scholar.google.com/", category: "Tài liệu tham khảo", addedBy: "u_phuong", addedAt: at(-5) }
     ],
+    announcements: [
+      {
+        id: "an1", kind: "topic", pinned: true, by: "u_hanh", byName: "Cô Thu Hạnh", byRole: "teacher", at: at(-7, 8),
+        title: "Đề tài thuyết trình giữa kỳ – Hành vi người tiêu dùng Gen Z",
+        body: "Mỗi nhóm thuyết trình 15 phút + 5 phút hỏi đáp.\nYêu cầu: có khảo sát thực tế (≥ 30 người), phân tích ít nhất 2 mô hình hành vi, đề xuất 3 giải pháp marketing.\nBài nộp: slide + báo cáo Word, nộp trước buổi thuyết trình 1 ngày.",
+        dueDate: d(4),
+        links: [
+          { id: "l1", name: "De_tai_giua_ky_MKT.pdf", url: "https://drive.google.com/file/d/de-tai-giua-ky/view" },
+          { id: "l2", name: "Barem chấm điểm thuyết trình", url: "https://docs.google.com/spreadsheets/d/barem" }
+        ]
+      },
+      {
+        id: "an2", kind: "material", by: "u_hanh", byName: "Cô Thu Hạnh", byRole: "teacher", at: at(-5, 14),
+        title: "Slide bài giảng chương 3 & tài liệu đọc thêm",
+        body: "Các em đọc trước chương 3 (Hành vi người tiêu dùng) để áp dụng vào bài thuyết trình.",
+        links: [
+          { id: "l3", name: "Chuong3_Hanh_vi_NTD.pptx", url: "https://docs.google.com/presentation/d/chuong-3" },
+          { id: "l4", name: "Báo cáo Gen Z Việt Nam 2025", url: "https://drive.google.com/file/d/genz-report/view" }
+        ]
+      },
+      {
+        id: "an3", kind: "notice", by: "u_hanh", byName: "Cô Thu Hạnh", byRole: "teacher", at: at(-1, 19),
+        title: "Đổi phòng thuyết trình sang B204",
+        body: "Buổi thuyết trình vẫn giữ nguyên giờ, chỉ đổi phòng sang B204. Các nhóm đến sớm 10 phút để kiểm tra máy chiếu.",
+        links: []
+      }
+    ],
     finalSubmission: null,
     createdAt: at(-7),
     updatedAt: at(-1)
@@ -95,6 +122,15 @@ export function buildSeed() {
     inviteCode: "KSO123",
     teacherCode: "GVKS01",
     materials: [{ id: "m5", name: "Google Drive – Tài liệu nhóm", url: "https://drive.google.com/", category: "Bản làm việc", addedBy: "u_dat", addedAt: at(-3) }],
+    announcements: [
+      {
+        id: "an4", kind: "deadline", by: "u_dat", byName: "Đạt", byRole: "leader", at: at(-2, 21),
+        title: "Thầy giao: nộp bản kế hoạch kinh doanh (Business Model Canvas)",
+        body: "Chuyển tiếp từ nhóm Zalo lớp: Thầy yêu cầu mỗi nhóm nộp 1 bản Business Model Canvas, file PDF, đặt tên Nhom_TenNhom_BMC.pdf.",
+        dueDate: d(7),
+        links: [{ id: "l5", name: "Mẫu Business Model Canvas", url: "https://www.canva.com/templates/business-model-canvas" }]
+      }
+    ],
     finalSubmission: null,
     createdAt: at(-4),
     updatedAt: at(-1)
@@ -130,6 +166,7 @@ export function buildSeed() {
 
   return {
     version: 2,
+    annSeeded: true,
     users,
     projects: { [p1.id]: p1, [p2.id]: p2 },
     tasks: { [p1.id]: norm(p1.id, p1Tasks), [p2.id]: norm(p2.id, p2Tasks) },

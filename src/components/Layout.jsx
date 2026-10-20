@@ -6,21 +6,28 @@ import { buildICS } from "../lib/ics.js";
 import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
 import { isDone, roleOf } from "../lib/task.js";
+import { useSeen } from "../lib/seen.js";
 
 const NAV = [
   { path: "/", icon: "⌂", label: "Tổng quan" },
   { path: "/tasks", icon: "✓", label: "Việc của tôi" },
   { path: "/projects", icon: "▣", label: "Nhóm của tôi" },
+  { path: "/docs", icon: "❐", label: "Đề tài & tài liệu", key: "docs" },
   { path: "/rescue", icon: "⚑", label: "Cứu tiến độ", key: "rescue" },
   { path: "/calendar", icon: "▦", label: "Lịch" },
   { path: "/teacher", icon: "◉", label: "Teacher View", key: "teacher" }
 ];
 
 function useNotifications() {
-  const { user, projects, tasksByProject, analysis, myTasks } = useApp();
+  const { user, projects, tasksByProject, analysis, myTasks, announcements } = useApp();
+  const seenDocs = useSeen(user?.id);
   return useMemo(() => {
     if (!user) return [];
     const items = [];
+    announcements.filter(a => a.by !== user.id && !seenDocs.has(a.id)).slice(0, 5).forEach(a => items.push({
+      id: `an:${a.projectId}:${a.id}`, level: a.dueDate && daysUntil(a.dueDate) <= 2 ? "high" : "low",
+      title: `${a.byName} đăng: ${a.title}`, meta: a.projectName, go: "/docs"
+    }));
     for (const p of projects) {
       const role = roleOf(p, user.id);
       const a = analysis[p.id];
@@ -45,12 +52,14 @@ function useNotifications() {
     const seen = new Set();
     return items.filter(i => (seen.has(i.id) ? false : seen.add(i.id)))
       .sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.level] - { high: 0, medium: 1, low: 2 }[b.level]));
-  }, [user, projects, tasksByProject, analysis, myTasks]);
+  }, [user, projects, tasksByProject, analysis, myTasks, announcements, seenDocs]);
 }
 
 function Sidebar() {
-  const { user, projects, analysis, actions, mode, backend } = useApp();
+  const { user, projects, analysis, actions, mode, backend, announcements } = useApp();
   const { path } = useRoute();
+  const seen = useSeen(user.id);
+  const unreadDocs = announcements.filter(a => a.by !== user.id && !seen.has(a.id)).length;
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
 
@@ -81,6 +90,7 @@ function Sidebar() {
           <span className="nav-icon">{n.icon}</span>
           <span className="nav-text">{n.label}</span>
           {n.key === "rescue" && rescueCount > 0 && <span className="nav-count">{rescueCount}</span>}
+          {n.key === "docs" && unreadDocs > 0 && <span className="nav-count">{unreadDocs}</span>}
         </button>
       ))}
 
