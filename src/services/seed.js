@@ -84,29 +84,38 @@ export function buildSeed() {
     },
     {
       id: "t_m2", title: "Khảo sát 30 người tiêu dùng Gen Z", assigneeId: "u_dat", dueDate: d(-1), checkpointDate: d(-3),
-      priority: "high", status: "doing", expectedOutput: "File Google Sheets kết quả khảo sát (≥ 30 phản hồi)"
+      priority: "high", status: "doing", hours: 8, lastUpdateAt: at(-4, 20), expectedOutput: "File Google Sheets kết quả khảo sát (≥ 30 phản hồi)",
+      checkins: [{ id: "c1", by: "u_dat", at: at(-4, 20), pct: 30, eta: d(-1), note: "Mới có 9 phản hồi" }],
+      nudges: [{ id: "n1", by: "u_anh", at: at(-2, 9), level: 1 }]
     },
     {
       id: "t_m3", title: "Viết phần phân tích thị trường", assigneeId: "u_phuong", dueDate: d(1), checkpointDate: d(-1),
-      priority: "high", status: "doing", expectedOutput: "Mục 2 trong Google Docs (≥ 2 trang)"
+      priority: "high", status: "doing", hours: 6, lastUpdateAt: at(-1, 21), expectedOutput: "Mục 2 trong Google Docs (≥ 2 trang)",
+      checkins: [{ id: "c2", by: "u_phuong", at: at(-1, 21), pct: 50, eta: d(1), note: "Xong phần quy mô thị trường" }],
+      checklist: [
+        { id: "k1", text: "Quy mô thị trường", done: true },
+        { id: "k2", text: "Xu hướng tiêu dùng Gen Z", done: true },
+        { id: "k3", text: "Phân tích 3 đối thủ", done: false },
+        { id: "k4", text: "Kết luận & nguồn trích dẫn", done: false }
+      ]
     },
     {
       id: "t_m4", title: "Tổng hợp số liệu & biểu đồ", assigneeId: "u_lan", dueDate: d(2), checkpointDate: d(1),
-      priority: "medium", status: "help", dependsOn: ["t_m2"], helpNote: "Chưa có số liệu khảo sát từ Đạt nên chưa vẽ biểu đồ được",
+      priority: "medium", status: "help", hours: 4, lastUpdateAt: at(-1, 9), dependsOn: ["t_m2"], helpNote: "Chưa có số liệu khảo sát từ Đạt nên chưa vẽ biểu đồ được",
       expectedOutput: "3 biểu đồ chèn vào báo cáo"
     },
     {
       id: "t_m5", title: "Viết kịch bản thuyết trình", assigneeId: "u_phuong", dueDate: d(3), checkpointDate: d(1),
-      priority: "medium", status: "submitted", expectedOutput: "Kịch bản nói cho 4 người",
+      priority: "medium", status: "submitted", hours: 4, lastUpdateAt: at(-1, 22), expectedOutput: "Kịch bản nói cho 4 người",
       handoffs: [{ id: "h2", url: "https://docs.google.com/document/", note: "Em viết xong bản 1, chị xem giúp", by: "u_phuong", at: at(-1, 22) }]
     },
     {
       id: "t_m6", title: "Thiết kế slide", assigneeId: "u_lan", dueDate: d(3), checkpointDate: d(2),
-      priority: "medium", status: "todo", dependsOn: ["t_m3", "t_m4"], expectedOutput: "Link Canva bản hoàn chỉnh"
+      priority: "medium", status: "todo", hours: 6, lastUpdateAt: at(-1, 9), dependsOn: ["t_m3", "t_m4"], expectedOutput: "Link Canva bản hoàn chỉnh"
     },
     {
       id: "t_m7", title: "Luyện tập thuyết trình", assigneeId: "all", dueDate: d(5), checkpointDate: "",
-      priority: "high", status: "todo", expectedOutput: "Tập dượt ít nhất 1 lần trước buổi thuyết trình"
+      priority: "high", status: "todo", hours: 2, expectedOutput: "Tập dượt ít nhất 1 lần trước buổi thuyết trình"
     }
   ];
 
@@ -139,23 +148,24 @@ export function buildSeed() {
   const p2Tasks = [
     {
       id: "t_k1", title: "Xác định vấn đề khách hàng", assigneeId: "u_dat", dueDate: d(-1), checkpointDate: d(-2),
-      priority: "high", status: "approved", expectedOutput: "Problem statement 1 trang",
+      priority: "high", status: "approved", hours: 3, expectedOutput: "Problem statement 1 trang",
       handoffs: [{ id: "h3", url: "https://docs.google.com/document/", note: "", by: "u_dat", at: at(-2, 15) }],
       reviews: [{ id: "r2", decision: "approved", comment: "", by: "u_dat", at: at(-2, 16) }]
     },
     {
       id: "t_k2", title: "Bảng khảo sát nhu cầu", assigneeId: "u_anh", dueDate: d(2), checkpointDate: d(0),
-      priority: "medium", status: "changes", expectedOutput: "Google Form ≥ 10 câu",
+      priority: "medium", status: "changes", hours: 3, lastUpdateAt: at(-1, 10), expectedOutput: "Google Form ≥ 10 câu",
       handoffs: [{ id: "h4", url: "https://forms.google.com/", note: "Bản đầu tiên", by: "u_anh", at: at(-1, 10) }],
       reviews: [{ id: "r3", decision: "changes", comment: "Thêm câu hỏi về mức giá sẵn sàng chi trả nhé", by: "u_dat", at: at(-1, 18) }]
     },
     {
       id: "t_k3", title: "Phân tích đối thủ", assigneeId: "u_anh", dueDate: d(4), checkpointDate: d(2),
-      priority: "medium", status: "doing", expectedOutput: "Bảng so sánh 3 đối thủ"
+      priority: "medium", status: "doing", hours: 5, lastUpdateAt: at(-1, 15), expectedOutput: "Bảng so sánh 3 đối thủ",
+      checkins: [{ id: "c3", by: "u_anh", at: at(-1, 15), pct: 40, eta: d(3), note: "Xong 2/3 đối thủ" }]
     },
     {
       id: "t_k4", title: "Thiết kế prototype", assigneeId: "u_phuong", dueDate: d(9), checkpointDate: d(6),
-      priority: "high", status: "todo", dependsOn: ["t_k3"], expectedOutput: "Link Figma có thể bấm thử"
+      priority: "high", status: "todo", hours: 8, lastUpdateAt: at(-2, 20), dependsOn: ["t_k3"], expectedOutput: "Link Figma có thể bấm thử"
     }
   ];
 

@@ -8,6 +8,7 @@ import { PRIORITY, STATUS } from "../lib/constants.js";
 import { normalizeUrl, isValidUrl } from "../lib/utils.js";
 import { navigate } from "../lib/router.js";
 import TaskDetail from "./TaskDetail.jsx";
+import { previewAssignment } from "../lib/forecast.js";
 
 function Actions({ onCancel, submitLabel, busy }) {
   return (
@@ -170,8 +171,24 @@ function TaskFormModal({ onClose, project, task }) {
     expectedOutput: task?.expectedOutput || "",
     description: task?.description || "",
     link: task?.link || "",
+    hours: task?.hours || 4,
     dependsOn: task?.dependsOn || []
   });
+  // Dự báo ngay khi đang giao việc: người nhận có kịp không, nhóm có bị lùi ngày về đích không
+  const preview = useMemo(() => {
+    if (!form.dueDate || !form.assigneeId) return null;
+    const all = tasksByProject[project.id] || [];
+    const draft = { ...(task || {}), ...form, hours: Number(form.hours) || 4, id: task?.id };
+    const main = previewAssignment(project, all, draft);
+    let better = null;
+    if (main.task && main.task.slack < 0 && form.assigneeId !== ALL) {
+      for (const p of people.filter(x => x.id !== form.assigneeId)) {
+        const alt = previewAssignment(project, all, { ...draft, assigneeId: p.id });
+        if (alt.task && alt.task.slack >= 0 && (!better || alt.task.finish < better.finish)) better = { id: p.id, name: p.name, finish: alt.task.finish };
+      }
+    }
+    return { ...main, better };
+  }, [form, project, tasksByProject, task]); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState("");
   const [busy, wrap] = useBusy();
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
@@ -190,7 +207,7 @@ function TaskFormModal({ onClose, project, task }) {
           setError("Link tài liệu không hợp lệ.");
           throw new Error("invalid");
         }
-        const payload = { ...form, title: form.title.trim(), expectedOutput: form.expectedOutput.trim(), description: form.description.trim(), link: normalizeUrl(form.link) };
+        const payload = { ...form, hours: Number(form.hours) || 4, title: form.title.trim(), expectedOutput: form.expectedOutput.trim(), description: form.description.trim(), link: normalizeUrl(form.link) };
         if (editing) {
           const changes = [];
           if (task.assigneeId !== payload.assigneeId) changes.push(`giao lại cho ${memberName(project, payload.assigneeId)}`);
@@ -226,6 +243,24 @@ function TaskFormModal({ onClose, project, task }) {
           <Field label="Hạn hoàn thành" htmlFor="tk-due" hint={afterDeadline ? `⚠ Sau deadline chung (${formatDate(project.deadline)})` : ""}>
             <input id="tk-due" type="date" required value={form.dueDate} onChange={set("dueDate")} />
           </Field>
+          <Field label="Ước tính số giờ làm" htmlFor="tk-hours" hint="Dùng để dự báo ngày xong. Sinh viên làm ~2 giờ/ngày cho một môn.">
+            <input id="tk-hours" type="number" min="1" max="200" value={form.hours} onChange={set("hours")} />
+          </Field>
+          {preview?.task && (
+            <div className={`assign-preview full ${preview.task.slack < 0 ? "bad" : preview.after.slack < preview.before.slack ? "warn" : "ok"}`}>
+              <b>⚡ Dự báo trước khi giao</b>
+              <span>
+                {memberName(project, form.assigneeId)} dự kiến xong việc này <b>{formatDate(preview.task.finish)}</b>
+                {preview.task.slack < 0 ? ` – trễ ${-preview.task.slack} ngày so với hạn.` : " – kịp hạn."}
+                {preview.after.finish && preview.before.finish && preview.after.finish > preview.before.finish && ` Cả nhóm về đích lùi từ ${formatDate(preview.before.finish)} sang ${formatDate(preview.after.finish)}.`}
+              </span>
+              {preview.better && (
+                <button type="button" className="btn btn-soft btn-small" onClick={() => setForm(f => ({ ...f, assigneeId: preview.better.id }))}>
+                  Giao cho {preview.better.name} – xong {formatDate(preview.better.finish)}, kịp hạn
+                </button>
+              )}
+            </div>
+          )}
           <Field label="Link tài liệu liên quan" htmlFor="tk-link" full>
             <input id="tk-link" value={form.link} onChange={set("link")} placeholder="https://docs.google.com/..." />
           </Field>
@@ -253,7 +288,7 @@ function TaskFormModal({ onClose, project, task }) {
   );
 }
 
-function TaskDetailModal({ onClose, projectId, taskId }) {
+function TaskDetailModal({ onClose, projectId, taskId, checkin }) {
   const { projects, tasksByProject } = useApp();
   const project = projects.find(p => p.id === projectId);
   const task = (tasksByProject[projectId] || []).find(t => t.id === taskId);
@@ -262,7 +297,7 @@ function TaskDetailModal({ onClose, projectId, taskId }) {
   }
   return (
     <Modal title={task.title} onClose={onClose} wide>
-      <TaskDetail project={project} task={task} onClose={onClose} />
+      <TaskDetail project={project} task={task} onClose={onClose} checkin={checkin} />
     </Modal>
   );
 }

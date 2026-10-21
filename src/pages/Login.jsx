@@ -4,15 +4,15 @@ import { Avatar } from "../components/ui.jsx";
 import { HeroSlider } from "../components/Hero.jsx";
 
 const VALUES = [
-  ["✓", "Giao việc có đầu ra rõ ràng", "Mỗi việc có người phụ trách, mốc nháp, hạn chót và kết quả cần bàn giao."],
-  ["⇪", "Bàn giao & duyệt", "Thành viên nộp link kết quả, nhóm trưởng duyệt hoặc yêu cầu sửa – có lịch sử minh bạch."],
-  ["⚑", "Cảnh báo trễ sớm", "Tự phát hiện việc lỡ mốc, quá hạn, bị ảnh hưởng dây chuyền và gợi ý cách cứu tiến độ."]
+  ["⚡", "Dự báo trễ trước khi xảy ra", "Tính ngày về đích từ khối lượng còn lại, tốc độ từng người và chuỗi phụ thuộc – mỗi việc có điểm nguy cơ kèm lý do."],
+  ["✓", "Kế hoạch cứu 1 chạm", "Đề xuất giao lại, tách việc, dùng thời gian dự phòng – mô phỏng trước/sau rồi áp dụng ngay."],
+  ["✉", "Không ai “im lặng” được", "Check-in 10 giây, phát hiện người lâu không cập nhật, nhắc leo thang 4 mức có lịch sử."]
 ];
 
 const SLIDES = [
-  { art: "team", caption: "Cả nhóm cùng nhìn một bảng việc – ai làm gì, đến đâu." },
-  { art: "planner", caption: "Lịch, việc cần làm và deadline gom về một chỗ." },
-  { art: "reminders", caption: "Nhắc hạn sớm để không ai phải chạy deadline phút chót." },
+  { art: "reminders", caption: "Báo trước khi trễ: ai im lặng, việc nào đang kéo cả nhóm chậm lại." },
+  { art: "team", caption: "Kế hoạch cứu 1 chạm: chia lại việc để cả nhóm về đích đúng hạn." },
+  { art: "planner", caption: "Lịch, đề tài của giảng viên và deadline gom về một chỗ." },
   { art: "progress", caption: "Theo dõi tiến độ và đóng góp của từng thành viên." },
   { art: "celebrate", caption: "Xong việc đúng hạn – cả nhóm cùng nhẹ nhõm!" }
 ];
@@ -38,8 +38,24 @@ export default function Login() {
           <div className="brand-mark" style={{ background: "rgba(255,255,255,.18)" }}>U</div>
           <span>UniPlan</span>
         </div>
-        <h1>Bài nhóm không còn <span className="hl">“chạy deadline”</span> phút chót.</h1>
-        <p>Công cụ giúp nhóm trưởng giao việc, nhận bàn giao và phát hiện sớm thành viên có nguy cơ làm trễ cả nhóm.</p>
+        <h1>Biết nhóm sẽ trễ deadline <span className="hl">trước khi quá muộn</span> – cứu bằng 1 chạm.</h1>
+        <p>Trello, Notion giúp bạn <i>ghi</i> việc. UniPlan giúp bạn <b>cứu</b> deadline: dự báo ngày về đích, chỉ ra ai đang im lặng, việc nào kéo cả nhóm chậm lại – và đề xuất kế hoạch cứu cụ thể.</p>
+        <div className="usp-demo" aria-label="Ví dụ dự báo">
+          <div className="usp-row">
+            <span className="usp-tag bad">Hiện tại</span>
+            <span>Nhóm Marketing 01 dự kiến về đích <b>27/10</b></span>
+            <span className="usp-verdict bad">Trễ 2 ngày</span>
+          </div>
+          <div className="usp-steps">
+            <span>⚡ Tách một nửa “Tổng hợp số liệu” cho Ánh</span>
+            <span>⚡ Nhắc Đạt – 4 ngày không cập nhật</span>
+          </div>
+          <div className="usp-row">
+            <span className="usp-tag ok">Sau kế hoạch</span>
+            <span>Về đích <b>25/10</b> – đúng deadline</span>
+            <span className="usp-verdict ok">Kịp hạn ✓</span>
+          </div>
+        </div>
         <HeroSlider slides={SLIDES} />
         <ul className="value-list">
           {VALUES.map(([icon, t, d]) => (
@@ -59,9 +75,9 @@ export default function Login() {
 
               {tab === "demo" && (
                 <>
-                  <h2 className="card-title">Chọn tài khoản để trải nghiệm</h2>
+                  <h2 className="card-title">Thử ngay – không cần đăng ký</h2>
                   <p className="card-description" style={{ marginBottom: 14 }}>
-                    Mỗi tài khoản có vai trò khác nhau. Mẹo: mở 2 tab với 2 tài khoản để thấy giao việc – bàn giao – duyệt chạy theo thời gian thực.
+                    Gợi ý: vào <b>Ngọc Ánh</b> (nhóm trưởng) → <b>Cứu tiến độ</b> → bấm <b>“Lập kế hoạch cứu”</b>. Muốn xem góc nhìn thành viên bị nhắc, chọn <b>Đạt</b>.
                   </p>
                   <div className="demo-accounts">
                     {backend.demoUsers().map(u => (

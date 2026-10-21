@@ -9,11 +9,13 @@ import { isDone, isOverdue, memberName, roleOf, workers, lastHandoff } from "../
 import { HEALTH_LABEL } from "../lib/risk.js";
 import { STATUS, PRIORITY, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
 import { copyText, uid, normalizeUrl, isValidUrl, linkKind, nowIso } from "../lib/utils.js";
+import { RescueRoom, ForecastStrip, GanttChart, WorkloadHeatmap } from "../components/Rescue.jsx";
 
 // ================= Tổng quan =================
 function Overview({ project, tasks, role }) {
-  const { analysis, actions, openModal, notify } = useApp();
+  const { analysis, forecasts, actions, openModal, notify } = useApp();
   const a = analysis[project.id];
+  const fc = forecasts[project.id];
   const done = tasks.filter(isDone).length;
   const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const health = HEALTH_LABEL[a.status];
@@ -29,6 +31,12 @@ function Overview({ project, tasks, role }) {
 
   return (
     <>
+      {fc?.finish && (
+        <Card style={{ marginBottom: 18 }} title="Dự báo về đích"
+          actions={role !== "teacher" && <button className={`btn btn-small ${fc.onTrack ? "btn-soft" : "btn-primary"}`} onClick={() => navigate(`/projects/${project.id}?tab=rescue`)}>{fc.onTrack ? "Xem chi tiết" : "⚡ Mở phòng cứu hộ"}</button>}>
+          <ForecastStrip project={project} forecast={fc} />
+        </Card>
+      )}
       <Card style={{ marginBottom: 18 }}>
         <div className="mini-stats">
           <div className="mini-stat"><div className="mini-stat-label">Tiến độ (đã duyệt)</div><div className="mini-stat-value">{progress}%</div></div>
@@ -296,29 +304,45 @@ function Handoffs({ project, tasks, role }) {
 
 // ================= Cứu tiến độ =================
 function Rescue({ project, role }) {
-  const { analysis, user, tasksByProject } = useApp();
+  const { analysis } = useApp();
   const a = analysis[project.id];
-  const tasks = tasksByProject[project.id] || [];
-  const risks = role === "leader" ? a.risks : a.risks.filter(r => {
-    const t = tasks.find(x => x.id === r.taskId);
-    return t && (t.assigneeId === user.id || t.assigneeId === "all");
-  });
-  const health = HEALTH_LABEL[a.status];
-
+  const waiting = a.risks.filter(r => r.code === "WAITING_REVIEW");
   return (
-    <Card title={<>Rescue Dashboard <span className={`badge ${health.badge}`} style={{ marginLeft: 6, verticalAlign: "middle" }}>{health.text} · {a.health}/100</span></>}
-      description={role === "leader"
-        ? "UniPlan quét theo quy tắc: quá hạn, lỡ mốc nháp, sắp hạn chưa bắt đầu, cần hỗ trợ, việc bị ảnh hưởng dây chuyền, thành viên quá tải. Chọn cách xử lý ngay bên dưới."
-        : "Các việc của bạn đang có nguy cơ. Hãy cập nhật hoặc báo “Cần hỗ trợ” sớm."}>
-      <div className="rule-legend">
-        <span><i className="risk-dot high" /> Nguy cơ cao</span>
-        <span><i className="risk-dot medium" /> Cần chú ý</span>
-        <span><i className="risk-dot low" /> Việc cần làm</span>
-      </div>
-      <div className="risk-list">
-        {risks.length ? risks.map(r => <RiskCard key={r.id} project={project} risk={r} />) : <Empty>Không có nguy cơ nào. Nhóm đang đúng tiến độ 🎉</Empty>}
-      </div>
-    </Card>
+    <>
+      <Card style={{ marginBottom: 18 }} title="Phòng cứu hộ"
+        description={role === "leader"
+          ? "Dự báo ngày về đích, điểm nguy cơ của từng việc và kế hoạch cứu 1 chạm."
+          : "Việc của bạn ảnh hưởng thế nào tới cả nhóm – cập nhật nhanh để nhóm trưởng kịp xoay xở."}>
+        <RescueRoom project={project} />
+      </Card>
+      {role === "leader" && waiting.length > 0 && (
+        <Card title={`Đang chờ bạn duyệt (${waiting.length})`} description="Duyệt sớm để thành viên làm tiếp phần sau.">
+          <div className="risk-list">{waiting.map(r => <RiskCard key={r.id} project={project} risk={r} />)}</div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+// ================= Gantt =================
+function GanttTab({ project, tasks }) {
+  const { forecasts } = useApp();
+  const f = forecasts[project.id];
+  return (
+    <>
+      <Card style={{ marginBottom: 18 }}>
+        <ForecastStrip project={project} forecast={f} compact />
+      </Card>
+      <Card title="Gantt & đường găng"
+        description="Thanh màu là lịch UniPlan dự báo (dựa trên giờ còn lại và thứ tự làm của từng người). Đường găng là chuỗi việc quyết định ngày về đích – chậm một việc trên đó là chậm cả nhóm.">
+        {tasks.length ? <GanttChart project={project} tasks={tasks} forecast={f} /> : <Empty>Chưa có công việc nào.</Empty>}
+      </Card>
+      {f.members.length > 0 && (
+        <Card style={{ marginTop: 18 }} title="Khối lượng theo người" description="Số giờ mỗi người cần làm mỗi ngày để kịp hạn các việc của mình.">
+          <WorkloadHeatmap project={project} forecast={f} days={14} />
+        </Card>
+      )}
+    </>
   );
 }
 
@@ -408,7 +432,7 @@ function Settings({ project, role }) {
 
 // ================= Trang chi tiết =================
 export default function ProjectDetail({ id }) {
-  const { projects, tasksByProject, analysis, user, openModal, projectsLoaded, notify } = useApp();
+  const { projects, tasksByProject, analysis, forecasts, user, openModal, projectsLoaded, notify } = useApp();
   const { query } = useRoute();
   const project = projects.find(p => p.id === id);
   const tasks = useMemo(() => tasksByProject[id] || [], [tasksByProject, id]);
@@ -428,12 +452,14 @@ export default function ProjectDetail({ id }) {
   }
 
   const a = analysis[id];
+  const fc = forecasts[id];
   const tabs = [
     { id: "overview", label: "Tổng quan" },
     { id: "tasks", label: "Công việc", count: tasks.filter(t => !isDone(t)).length },
+    { id: "gantt", label: "Gantt" },
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
-    role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? a.high : 0, tone: "red" },
+    role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
     { id: "contribution", label: "Đóng góp" },
     { id: "activity", label: "Hoạt động" },
     role !== "teacher" && { id: "settings", label: role === "leader" ? "Cài đặt & mời" : "Thành viên" }
@@ -460,6 +486,7 @@ export default function ProjectDetail({ id }) {
       <div className="tab-panel">
         {tab === "overview" && <Overview project={project} tasks={tasks} role={role} />}
         {tab === "tasks" && <TasksTab project={project} tasks={tasks} role={role} />}
+        {tab === "gantt" && <GanttTab project={project} tasks={tasks} />}
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}

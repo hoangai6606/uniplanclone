@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, dueLabel, daysUntil } from "../lib/date.js"
 import { memberName, canWorkOn, roleOf, isDone } from "../lib/task.js";
 import { STATUS } from "../lib/constants.js";
 import { normalizeUrl, isValidUrl, linkKind } from "../lib/utils.js";
+import { ScoreRing, NudgeButton, NudgeHistory, CheckInPanel, Checklist } from "./Rescue.jsx";
 
 /** Lịch sử bàn giao + duyệt của một công việc. */
 export function HandoffTimeline({ project, task }) {
@@ -37,12 +38,14 @@ export function HandoffTimeline({ project, task }) {
   );
 }
 
-export default function TaskDetail({ project, task, onClose }) {
-  const { user, actions, tasksByProject, openModal } = useApp();
+export default function TaskDetail({ project, task, onClose, checkin = false }) {
+  const { user, actions, tasksByProject, openModal, forecasts } = useApp();
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
-  const [panel, setPanel] = useState(null); // 'handoff' | 'help' | 'review'
+  const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null); // 'handoff' | 'help' | 'review' | 'checkin'
+  const fx = forecasts[project.id]?.tasks[task.id];
+  const lastCk = (task.checkins || []).slice(-1)[0];
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,6 +105,22 @@ export default function TaskDetail({ project, task, onClose }) {
         <div><span>Nhóm</span><strong>{project.name}</strong></div>
       </div>
 
+      {fx && !isDone(task) && (
+        <div className={`task-forecast lv-${fx.level}`}>
+          <ScoreRing score={fx.score} level={fx.level} size={52} />
+          <div className="tf-body">
+            <div className="tf-line">
+              Dự kiến xong <b>{formatDate(fx.finish)}</b>{" "}
+              {fx.slack < 0 ? <span className="txt-bad">· trễ {-fx.slack} ngày so với hạn</span> : <span className="txt-ok">· kịp hạn</span>}
+              {" "}· tiến độ ~{Math.round(fx.progress * 100)}% · còn ~{fx.remaining} giờ
+            </div>
+            {fx.reasons.length > 0 && <div className="tf-reasons">{fx.reasons.slice(0, 3).map(r => <span key={r.text} className={r.tone}>{r.text}</span>)}</div>}
+            {lastCk && <div className="tf-ck">Cập nhật gần nhất: {lastCk.pct}%{lastCk.eta ? `, hẹn xong ${formatDate(lastCk.eta)}` : ""}{lastCk.note ? ` – “${lastCk.note}”` : ""} · {formatDateTime(lastCk.at)}</div>}
+            {isLeader && <div className="tf-nudge"><NudgeHistory task={task} /></div>}
+          </div>
+        </div>
+      )}
+
       {task.expectedOutput && (
         <div className="output-box"><span>Đầu ra cần bàn giao</span>{task.expectedOutput}</div>
       )}
@@ -130,9 +149,17 @@ export default function TaskDetail({ project, task, onClose }) {
         </div>
       )}
 
+      <Checklist project={project} task={task} canEdit={isLeader || canWork} canTick={canWork} />
+
       {/* ---- Thao tác ---- */}
       {role !== "teacher" && (
         <div className="detail-actions-row">
+          {canWork && !isDone(task) && task.status !== "submitted" && (
+            <button className="btn btn-primary" onClick={() => { setPanel(panel === "checkin" ? null : "checkin"); setError(""); }}>⏱ Cập nhật nhanh</button>
+          )}
+          {isLeader && !isDone(task) && task.assigneeId && task.assigneeId !== "all" && task.status !== "submitted" && (
+            <NudgeButton project={project} task={task} small={false} />
+          )}
           {canStart && task.status !== "doing" && (
             <button className="btn btn-soft" disabled={busy} onClick={() => setStatus("doing", "bắt đầu làm")}>▶ Bắt đầu làm</button>
           )}
@@ -157,6 +184,8 @@ export default function TaskDetail({ project, task, onClose }) {
           {!canWork && !isLeader && <span className="muted-note">Bạn chỉ xem được việc này (không phải việc được giao cho bạn).</span>}
         </div>
       )}
+
+      {panel === "checkin" && <CheckInPanel project={project} task={task} onDone={() => setPanel(null)} />}
 
       {panel === "handoff" && (
         <form className="panel" onSubmit={submitHandoff}>

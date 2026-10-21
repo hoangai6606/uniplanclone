@@ -5,7 +5,7 @@ import { Avatar } from "./ui.jsx";
 import { buildICS } from "../lib/ics.js";
 import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
-import { isDone, roleOf } from "../lib/task.js";
+import { isDone, roleOf, memberName } from "../lib/task.js";
 import { useSeen } from "../lib/seen.js";
 
 const NAV = [
@@ -19,11 +19,15 @@ const NAV = [
 ];
 
 function useNotifications() {
-  const { user, projects, tasksByProject, analysis, myTasks, announcements } = useApp();
+  const { user, projects, tasksByProject, analysis, forecasts, myTasks, announcements } = useApp();
   const seenDocs = useSeen(user?.id);
   return useMemo(() => {
     if (!user) return [];
     const items = [];
+    projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).forEach(p => items.push({
+      id: `fc:${p.id}`, level: "high", title: `${p.name} dự kiến trễ ${-forecasts[p.id].slack} ngày`,
+      meta: "Mở phòng cứu hộ để lập kế hoạch cứu", go: roleOf(p, user.id) === "leader" ? "/rescue" : `/projects/${p.id}?tab=rescue`
+    }));
     announcements.filter(a => a.by !== user.id && !seenDocs.has(a.id)).slice(0, 5).forEach(a => items.push({
       id: `an:${a.projectId}:${a.id}`, level: a.dueDate && daysUntil(a.dueDate) <= 2 ? "high" : "low",
       title: `${a.byName} đăng: ${a.title}`, meta: a.projectName, go: "/docs"
@@ -52,22 +56,22 @@ function useNotifications() {
     const seen = new Set();
     return items.filter(i => (seen.has(i.id) ? false : seen.add(i.id)))
       .sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.level] - { high: 0, medium: 1, low: 2 }[b.level]));
-  }, [user, projects, tasksByProject, analysis, myTasks, announcements, seenDocs]);
+  }, [user, projects, tasksByProject, analysis, forecasts, myTasks, announcements, seenDocs]);
 }
 
 function Sidebar() {
-  const { user, projects, analysis, actions, mode, backend, announcements } = useApp();
+  const { user, projects, analysis, forecasts, actions, mode, backend, announcements } = useApp();
   const { path } = useRoute();
   const seen = useSeen(user.id);
   const unreadDocs = announcements.filter(a => a.by !== user.id && !seen.has(a.id)).length;
+  const lateCount = projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).length;
+  const criticalCount = projects.filter(p => roleOf(p, user.id) === "leader")
+    .reduce((s, p) => s + Object.values(forecasts[p.id]?.tasks || {}).filter(x => x.level === "critical").length, 0);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
 
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
   const isStudent = !projects.length || projects.some(p => roleOf(p, user.id) !== "teacher");
-  const rescueCount = projects
-    .filter(p => roleOf(p, user.id) === "leader")
-    .reduce((s, p) => s + (analysis[p.id]?.high || 0), 0);
 
   useEffect(() => {
     const close = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
@@ -89,7 +93,7 @@ function Sidebar() {
         <button key={n.path} className={`nav-item ${active(n.path) ? "active" : ""}`} onClick={() => navigate(n.path)} title={n.label}>
           <span className="nav-icon">{n.icon}</span>
           <span className="nav-text">{n.label}</span>
-          {n.key === "rescue" && rescueCount > 0 && <span className="nav-count">{rescueCount}</span>}
+          {n.key === "rescue" && (lateCount || criticalCount) > 0 && <span className="nav-count" title={lateCount ? `${lateCount} nhóm dự kiến trễ` : `${criticalCount} việc nguy cấp`}>{lateCount || criticalCount}</span>}
           {n.key === "docs" && unreadDocs > 0 && <span className="nav-count">{unreadDocs}</span>}
         </button>
       ))}
@@ -172,8 +176,61 @@ function NotificationBell() {
   );
 }
 
+// Tìm nhanh toàn app (Ctrl K / ⌘K): nhóm, công việc, đề tài & tài liệu
+function SearchPalette({ onClose }) {
+  const { projects, tasksByProject, announcements, openModal } = useApp();
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const term = q.trim().toLowerCase();
+  const results = useMemo(() => {
+    const has = (...xs) => !term || xs.join(" ").toLowerCase().includes(term);
+    const out = [];
+    for (const p of projects) {
+      if (has(p.name, p.course)) out.push({ id: `p${p.id}`, icon: "▣", title: p.name, meta: p.course || "Nhóm", go: () => navigate(`/projects/${p.id}`) });
+      for (const t of tasksByProject[p.id] || []) {
+        if (has(t.title, t.expectedOutput, memberName(p, t.assigneeId))) out.push({ id: `t${t.id}`, icon: "✓", title: t.title, meta: `${p.name} · ${memberName(p, t.assigneeId)} · ${dueLabel(t.dueDate)}`, go: () => openModal("taskDetail", { projectId: p.id, taskId: t.id }) });
+      }
+    }
+    for (const a of announcements) if (has(a.title, a.body, ...(a.links || []).map(l => l.name))) out.push({ id: `a${a.id}${a.projectId}`, icon: "❐", title: a.title, meta: `${a.byName} · ${a.projectName}`, go: () => navigate("/docs") });
+    const pages = [["/", "⌂", "Tổng quan"], ["/tasks", "✓", "Việc của tôi"], ["/rescue", "⚑", "Cứu tiến độ"], ["/calendar", "▦", "Lịch"], ["/docs", "❐", "Đề tài & tài liệu"]];
+    for (const [path, icon, label] of pages) if (term && has(label)) out.unshift({ id: path, icon, title: label, meta: "Trang", go: () => navigate(path) });
+    return out.slice(0, 12);
+  }, [term, projects, tasksByProject, announcements, openModal]);
+
+  useEffect(() => setI(0), [term]);
+  const pick = r => { onClose(); r.go(); };
+
+  return (
+    <div className="modal-backdrop show palette-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="palette" role="dialog" aria-label="Tìm nhanh">
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm việc, nhóm, tài liệu..."
+          onKeyDown={e => {
+            if (e.key === "Escape") onClose();
+            if (e.key === "ArrowDown") { e.preventDefault(); setI(x => Math.min(x + 1, results.length - 1)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); setI(x => Math.max(x - 1, 0)); }
+            if (e.key === "Enter" && results[i]) pick(results[i]);
+          }} />
+        <div className="palette-list">
+          {results.length ? results.map((r, k) => (
+            <button key={r.id} className={`palette-item ${k === i ? "on" : ""}`} onMouseEnter={() => setI(k)} onClick={() => pick(r)}>
+              <i>{r.icon}</i><span><b>{r.title}</b><small>{r.meta}</small></span>
+            </button>
+          )) : <div className="empty" style={{ padding: 18 }}>Không tìm thấy kết quả.</div>}
+        </div>
+        <div className="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> chọn · <kbd>Enter</kbd> mở · <kbd>Esc</kbd> đóng</div>
+      </div>
+    </div>
+  );
+}
+
 export default function Layout({ title, subtitle, children }) {
   const { openModal, myTasks, notify } = useApp();
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(s => !s); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const exportICS = () => {
     const open = myTasks.filter(t => !isDone(t) && t.dueDate && t.dueDate >= todayStr());
@@ -195,6 +252,9 @@ export default function Layout({ title, subtitle, children }) {
             {subtitle && <p className="page-subtitle">{subtitle}</p>}
           </div>
           <div className="top-actions">
+            <button className="search-trigger" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)">
+              <span>⌕<em className="hide-mobile"> Tìm nhanh</em></span><kbd className="hide-mobile">Ctrl K</kbd>
+            </button>
             <button className="btn btn-outline btn-small hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>
             <button className="btn btn-outline btn-small hide-mobile" onClick={exportICS}>Xuất lịch (.ics)</button>
             <NotificationBell />
@@ -203,6 +263,7 @@ export default function Layout({ title, subtitle, children }) {
         </header>
         {children}
       </main>
+      {searching && <SearchPalette onClose={() => setSearching(false)} />}
     </div>
   );
 }

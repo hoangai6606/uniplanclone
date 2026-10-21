@@ -7,11 +7,12 @@ import { isDone, roleOf } from "../lib/task.js";
 import { PRIORITY, WEEKLY_HOUR_LIMIT } from "../lib/constants.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
+import { ForecastStrip } from "../components/Rescue.jsx";
 
 const estimateHours = t => Number(t.hours) || PRIORITY[t.priority]?.weight * 2 || 4;
 
 export default function Dashboard() {
-  const { user, projects, myTasks, analysis, tasksByProject, projectsLoaded, openModal } = useApp();
+  const { user, projects, myTasks, analysis, forecasts, tasksByProject, projectsLoaded, openModal } = useApp();
   const today = todayStr();
 
   const open = myTasks.filter(t => !isDone(t));
@@ -51,7 +52,16 @@ export default function Dashboard() {
   const urgent = stats[0].value;
   const doneCount = myTasks.filter(isDone).length;
   const donePct = myTasks.length ? Math.round((doneCount / myTasks.length) * 100) : 0;
-  const hero = !open.length
+  const tracked = projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id]?.finish);
+  const lateProject = tracked.filter(p => !forecasts[p.id].onTrack).sort((a, b) => forecasts[a.id].slack - forecasts[b.id].slack)[0];
+  const hero = lateProject
+    ? {
+        art: "reminders", tone: "rose", eyebrow: "⚡ Cảnh báo sớm",
+        title: `${lateProject.name} dự kiến trễ ${-forecasts[lateProject.id].slack} ngày`,
+        text: `Nếu giữ nhịp hiện tại, nhóm về đích ${formatDate(forecasts[lateProject.id].finish)} – sau deadline ${formatDate(lateProject.deadline)}. ${roleOf(lateProject, user.id) === "leader" ? "Mở phòng cứu hộ để xem kế hoạch cứu 1 chạm." : "Cập nhật nhanh việc của bạn để nhóm trưởng kịp xoay xở."}`,
+        cta: () => navigate(roleOf(lateProject, user.id) === "leader" ? "/rescue" : `/projects/${lateProject.id}?tab=rescue`)
+      }
+    : !open.length
     ? { art: "celebrate", tone: "green", eyebrow: "Tuyệt vời!", title: "Bạn đã xong hết việc rồi 🎉", text: "Không còn việc nào đang chờ. Nghỉ ngơi một chút hoặc thêm deadline mới cho tuần tới." }
     : urgent > 0
       ? { art: "reminders", tone: "rose", eyebrow: "Nhắc nhẹ", title: `Có ${urgent} việc cần làm ngay hôm nay`, text: "Làm từng việc nhỏ trước – hoặc báo “Cần hỗ trợ” sớm để nhóm kịp xoay xở." }
@@ -77,10 +87,15 @@ export default function Dashboard() {
   return (
     <>
       <PageHero {...hero}
-        actions={<>
-          <button className="btn btn-primary" onClick={() => navigate("/tasks")}>Xem việc của tôi</button>
-          <button className="btn btn-glass" onClick={() => navigate("/calendar")}>Mở lịch</button>
-        </>}
+        actions={hero.cta
+          ? <>
+              <button className="btn btn-primary" onClick={hero.cta}>⚡ Mở phòng cứu hộ</button>
+              <button className="btn btn-glass" onClick={() => navigate("/tasks")}>Việc của tôi</button>
+            </>
+          : <>
+              <button className="btn btn-primary" onClick={() => navigate("/tasks")}>Xem việc của tôi</button>
+              <button className="btn btn-glass" onClick={() => navigate("/calendar")}>Mở lịch</button>
+            </>}
         chips={[
           { icon: "✓", tone: "green", value: `${donePct}%`, label: "đã hoàn thành" },
           { icon: "◷", tone: "yellow", value: stats[1].value, label: "việc sắp đến hạn" }
@@ -104,6 +119,19 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      {tracked.length > 0 && (
+        <Card style={{ marginBottom: 22 }} title="Dự báo về đích" description="UniPlan tính từ khối lượng còn lại, tốc độ từng người và chuỗi phụ thuộc – cập nhật liên tục.">
+          <div className="fc-list">
+            {tracked.map(p => (
+              <div key={p.id} className="fc-list-item clickable" onClick={() => navigate(`/projects/${p.id}?tab=rescue`)}>
+                <div className="fc-list-name"><b>{p.name}</b><small>{roleOf(p, user.id) === "leader" ? "Bạn là nhóm trưởng" : "Bạn là thành viên"}</small></div>
+                <ForecastStrip project={p} forecast={forecasts[p.id]} compact />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {topRisks.length > 0 && (
         <Card className="alert-card" style={{ marginBottom: 22 }} title="⚑ Cần bạn xử lý ngay"

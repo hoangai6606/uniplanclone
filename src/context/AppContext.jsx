@@ -5,6 +5,7 @@ import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
+import { forecastProject } from "../lib/forecast.js";
 
 const AppContext = createContext(null);
 
@@ -86,6 +87,14 @@ export function AppProvider({ children }) {
     const today = todayStr();
     const out = {};
     for (const p of projects) out[p.id] = analyzeProject(p, tasksByProject[p.id] || [], today);
+    return out;
+  }, [projects, tasksByProject]);
+
+  /** Dự báo về đích + điểm nguy cơ cho từng nhóm (xem lib/forecast.js). */
+  const forecasts = useMemo(() => {
+    const today = todayStr();
+    const out = {};
+    for (const p of projects) out[p.id] = forecastProject(p, tasksByProject[p.id] || [], today);
     return out;
   }, [projects, tasksByProject]);
 
@@ -182,8 +191,36 @@ export function AppProvider({ children }) {
         return id;
       },
       updateTask: async (project, task, patch, logText, success = "Đã cập nhật công việc") => {
-        await run(() => backend.updateTask(project.id, task.id, patch), success);
+        // Người làm tự cập nhật → ghi nhận "có động tĩnh" để không bị tính là im lặng
+        const own = isAssignedTo(task, user.id) && roleOf(project, user.id) !== "teacher";
+        await run(() => backend.updateTask(project.id, task.id, own ? { ...patch, lastUpdateAt: nowIso() } : patch), success);
         if (logText) log(project.id, logText);
+      },
+      checkIn: async (project, task, { pct, eta, note }) => {
+        const checkins = [...(task.checkins || []), { id: uid("c"), by: user.id, at: nowIso(), pct: Number(pct), eta: eta || "", note: note || "" }];
+        const patch = { checkins, lastUpdateAt: nowIso(), ...(task.status === "todo" && Number(pct) > 0 ? { status: "doing" } : {}) };
+        await run(() => backend.updateTask(project.id, task.id, patch), "Đã cập nhật tiến độ – cảm ơn bạn!");
+        log(project.id, `cập nhật "${task.title}": ${pct}%${eta ? `, dự kiến xong ${eta.split("-").reverse().slice(0, 2).join("/")}` : ""}`);
+      },
+      setChecklist: (project, task, checklist) => run(() => backend.updateTask(project.id, task.id, {
+        checklist, ...(isAssignedTo(task, user.id) ? { lastUpdateAt: nowIso() } : {})
+      })),
+      recordNudge: async (project, task, level) => {
+        const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, at: nowIso(), level }];
+        await run(() => backend.updateTask(project.id, task.id, { nudges }));
+        log(project.id, `đã nhắc ${memberName(project, task.assigneeId)} (mức ${level}) về "${task.title}"`);
+      },
+      applyRescuePlan: async (project, steps) => {
+        const ids = {};
+        await run(async () => {
+          for (const s of steps) {
+            for (const op of s.ops || []) {
+              if (op.kind === "create") ids[op.tempId] = await backend.createTask(project.id, op.task);
+              else await backend.updateTask(project.id, ids[op.taskId] || op.taskId, op.patch);
+            }
+          }
+        }, `Đã áp dụng kế hoạch cứu (${steps.length} bước)`);
+        log(project.id, `đã áp dụng kế hoạch cứu tiến độ: ${steps.map(s => s.title).join("; ")}`);
       },
       deleteTask: async (project, task) => {
         await run(() => backend.deleteTask(project.id, task.id), "Đã xoá công việc");
@@ -191,7 +228,7 @@ export function AppProvider({ children }) {
       },
       submitHandoff: async (project, task, { url, note }) => {
         const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso() }];
-        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted" }), "Đã bàn giao, chờ nhóm trưởng duyệt");
+        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), "Đã bàn giao, chờ nhóm trưởng duyệt");
         log(project.id, `đã bàn giao "${task.title}"`);
       },
       reviewTask: async (project, task, decision, comment) => {
@@ -240,6 +277,7 @@ export function AppProvider({ children }) {
     tasksByProject,
     personal,
     analysis,
+    forecasts,
     myTasks,
     announcements,
     role,

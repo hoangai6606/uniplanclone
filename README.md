@@ -47,7 +47,23 @@ Mẹo: mở **2 tab**, đăng nhập 2 tài khoản khác nhau → giao việc /
 
 **Firebase Hosting**: `npm run build && firebase deploy --only hosting`.
 
-## 4. Chức năng MVP
+## 4. Điểm khác biệt: Cứu tiến độ (Phòng cứu hộ)
+
+> Trello, Notion giúp bạn *ghi* việc. UniPlan giúp bạn **cứu** deadline.
+
+| Tính năng | Cách hoạt động |
+|---|---|
+| **Dự báo ngày về đích** | Mỗi việc còn lại = giờ ước tính × (1 − % tiến độ). Mỗi người làm ~2 giờ/ngày, lần lượt từng việc; việc phụ thuộc chờ việc trước xong. Ra ngày dự kiến xong của từng việc và cả nhóm, so với deadline. |
+| **Điểm nguy cơ 0–100 có lý do** | Cộng dồn: quá hạn / dự kiến trễ, chậm so với thời gian đã trôi, im lặng ≥ 3 ngày, lỡ mốc nháp, cần hỗ trợ, chờ việc trễ, quá tải, đang chặn người khác, đã nhắc mà không phản hồi, nằm trên đường găng. |
+| **Check-in 10 giây** | Thành viên báo % tiến độ, ngày hẹn xong, đang vướng gì. Checklist trong mỗi việc cũng dùng để đo tiến độ. |
+| **Kế hoạch cứu 1 chạm** | Thử giao lại, tách việc (chia đôi phần còn lại), dùng thời gian dự phòng – chọn dần cách giảm trễ nhiều nhất, mô phỏng trước/sau, áp dụng các bước đã chọn. |
+| **Nhắc leo thang 4 mức** | Nhắc nhẹ → Nhắc lần 2 → Báo cả nhóm → Báo giảng viên. Sao chép tin sẵn để dán Zalo, lưu lịch sử và biết ai chưa phản hồi. |
+| **Phòng ngừa khi giao việc** | Form giao việc dự báo ngay người nhận có kịp không, nhóm có bị lùi ngày về đích không, và gợi ý người phù hợp hơn. |
+| **Gantt & khối lượng** | Tab Gantt trong mỗi nhóm: lịch dự báo, đường găng, hạn từng việc, hôm nay, deadline; bản đồ nhiệt giờ cần làm/ngày của từng người. |
+
+Bộ máy nằm ở `src/lib/forecast.js` (hàm thuần, có kiểm thử trong `tests/forecast.test.js`).
+
+## 5. Chức năng MVP
 
 | Chức năng | Ở đâu |
 |---|---|
@@ -63,10 +79,12 @@ Mẹo: mở **2 tab**, đăng nhập 2 tài khoản khác nhau → giao việc /
 | Teacher View chỉ xem | Đăng nhập bằng mã giảng viên |
 | Lịch tháng, xuất `.ics` sang Google/Apple Calendar | Lịch, nút Xuất lịch |
 | Phân quyền theo vai trò trong **từng nhóm** (cả giao diện lẫn Firestore rules) | `firestore.rules` |
+| Đề tài & tài liệu từ giảng viên (đăng cho nhiều nhóm, nhãn Mới, hạn nộp lên lịch) | Đề tài & tài liệu |
+| Tìm nhanh mọi việc, nhóm, tài liệu | `Ctrl K` |
 
 Cảnh báo dùng **quy tắc đơn giản, chưa cần AI** – xem `src/lib/risk.js`.
 
-## 5. Cấu trúc thư mục
+## 6. Cấu trúc thư mục
 
 ```
 uniplan/
@@ -83,7 +101,7 @@ uniplan/
 ├─ firebase.json, netlify.toml, .env.example
 ```
 
-## 6. Email nhắc tự động (tùy chọn)
+## 7. Email nhắc tự động (tùy chọn)
 
 `functions/index.js` chạy 7:00 mỗi sáng, dùng cùng risk engine để gửi email cho nhóm trưởng và thành viên có việc nguy cơ trễ. Cần: gói **Blaze**, cài extension **Trigger Email from Firestore** (cấu hình SMTP, collection `mail`), rồi:
 
@@ -92,7 +110,7 @@ cd functions && npm install && cd ..
 npm run deploy:functions
 ```
 
-## 7. Bước tiếp theo theo lộ trình
+## 8. Bước tiếp theo theo lộ trình
 
 - Tuần 5: cả nhóm dùng UniPlan cho chính đồ án của mình, ghi lỗi.
 - Tuần 6: mời 5–10 nhóm thật, đo: % việc bàn giao đúng mốc, số lần nhóm trưởng phải nhắc, cảm nhận của nhóm trưởng.

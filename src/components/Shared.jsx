@@ -49,9 +49,11 @@ export function TaskRow({ task, showProject = true }) {
 
 // ---------- Thẻ nhóm ----------
 export function ProjectCard({ project }) {
-  const { tasksByProject, analysis, user } = useApp();
+  const { tasksByProject, analysis, forecasts, user } = useApp();
   const tasks = tasksByProject[project.id] || [];
   const a = analysis[project.id];
+  const fc = forecasts[project.id];
+  const fcText = !fc?.finish ? null : fc.slack < 0 ? ["bad", `Dự kiến trễ ${-fc.slack} ngày`] : fc.slack <= 1 ? ["warn", "Sát nút deadline"] : ["ok", `Dự kiến kịp · dư ${fc.slack} ngày`];
   const progress = tasks.length ? Math.round((tasks.filter(isDone).length / tasks.length) * 100) : 0;
   const remaining = tasks.filter(t => !isDone(t)).length;
   const role = roleOf(project, user.id);
@@ -65,7 +67,7 @@ export function ProjectCard({ project }) {
           <div className="group-name">{project.name}</div>
           <div className="group-description">{project.course || "Chưa có môn học"} · {project.description || "Chưa có mô tả"}</div>
         </div>
-        <span className={`badge ${health.badge}`}>{health.text}</span>
+        {fcText ? <span className={`fc-pill ${fcText[0]}`}>{fcText[1]}</span> : <span className={`badge ${health.badge}`}>{health.text}</span>}
       </div>
       <div className="group-progress-line"><span>Tiến độ (việc đã duyệt)</span><strong>{progress}%</strong></div>
       <Progress value={progress} />

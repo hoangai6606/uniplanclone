@@ -38,7 +38,8 @@ export function formatDate(str) {
 
 export function formatShort(str) {
   if (!str) return "—";
-  return parseDate(str).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  const [, m, d] = str.slice(0, 10).split("-");
+  return `${d}/${m}`;
 }
 
 export function formatDateTime(iso) {

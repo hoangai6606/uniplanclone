@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { forecastProject, buildRescuePlan, taskProgress, previewAssignment, nextNudgeLevel, nudgeMessage, DAILY_HOURS } from "../src/lib/forecast.js";
+import { addDays } from "../src/lib/date.js";
+
+const T = "2026-10-18";
+const d = n => addDays(T, n);
+const iso = n => `${d(n)}T09:00:00`;
+const project = {
+  id: "p", name: "Nhóm A", deadline: d(6), leaderId: "a",
+  members: { a: { name: "Ánh", role: "leader" }, b: { name: "Bình", role: "member" }, c: { name: "Chi", role: "member" }, g: { name: "GV", role: "teacher" } }
+};
+const task = (id, extra) => ({
+  id, title: id, assigneeId: "b", dueDate: d(3), checkpointDate: "", priority: "medium", status: "todo",
+  dependsOn: [], handoffs: [], reviews: [], createdAt: iso(-1), lastUpdateAt: iso(0), ...extra
+});
+
+test("tiến độ ưu tiên check-in và checklist hơn trạng thái", () => {
+  assert.equal(taskProgress(task("t", { status: "doing" })), 0.25);
+  assert.equal(taskProgress(task("t", { status: "doing", checkins: [{ pct: 60, at: iso(0) }] })), 0.6);
+  assert.equal(taskProgress(task("t", { checklist: [{ done: true }, { done: false }] })), 0.5);
+  assert.equal(taskProgress(task("t", { status: "approved" })), 1);
+});
+
+test("xếp lịch lần lượt theo người làm và theo phụ thuộc", () => {
+  // 4 giờ = 2 ngày mỗi việc (2 giờ/ngày)
+  const f = forecastProject(project, [
+    task("t1", { hours: 4 }),
+    task("t2", { hours: 4, dueDate: d(4) }),
+    task("t3", { hours: 4, assigneeId: "c", dependsOn: ["t1"], dueDate: d(5) })
+  ], T);
+  assert.equal(DAILY_HOURS, 2);
+  assert.equal(f.tasks.t1.start, d(0));
+  assert.equal(f.tasks.t1.finish, d(1));
+  assert.equal(f.tasks.t2.start, d(2), "Bình làm xong t1 mới tới t2");
+  assert.equal(f.tasks.t3.start, d(2), "Chi chờ t1 xong");
+  assert.equal(f.finish, d(3));
+  assert.equal(f.slack, 3);
+  assert.ok(f.onTrack);
+});
+
+test("dự báo trễ khi khối lượng vượt thời gian còn lại", () => {
+  const f = forecastProject(project, [task("t1", { hours: 20, dueDate: d(3) })], T);
+  assert.equal(f.tasks.t1.finish, d(9));
+  assert.ok(f.tasks.t1.slack < 0);
+  assert.ok(!f.onTrack);
+  assert.ok(f.tasks.t1.reasons.some(r => r.text.includes("trễ")));
+});
+
+test("phát hiện thành viên im lặng", () => {
+  const f = forecastProject(project, [task("t1", { status: "doing", lastUpdateAt: iso(-5), createdAt: iso(-8) })], T);
+  assert.equal(f.tasks.t1.silentDays, 5);
+  assert.ok(f.tasks.t1.reasons.some(r => r.text.includes("không cập nhật")));
+});
+
+test("đường găng đi qua chuỗi phụ thuộc", () => {
+  const f = forecastProject(project, [
+    task("t1", { hours: 6 }),
+    task("t2", { hours: 6, assigneeId: "c", dependsOn: ["t1"], dueDate: d(6) }),
+    task("t3", { hours: 2, assigneeId: "a", dueDate: d(6) })
+  ], T);
+  assert.deepEqual(f.criticalPath, ["t1", "t2"]);
+});
+
+test("kế hoạch cứu đưa nhóm về kịp hạn", () => {
+  const tasks = [
+    task("t1", { hours: 10, dueDate: d(4) }),
+    task("t2", { hours: 8, dueDate: d(5) })
+  ];
+  const plan = buildRescuePlan(project, tasks, T);
+  assert.ok(!plan.before.onTrack, "ban đầu Bình ôm 18 giờ → trễ");
+  assert.ok(plan.steps.length > 0);
+  assert.ok(plan.after.onTrack, "sau kế hoạch phải kịp deadline chung");
+  assert.ok(plan.steps.every(s => s.to !== "g"), "không giao việc cho giảng viên");
+});
+
+test("việc tách ra từ việc đã quá hạn không nhận hạn trong quá khứ", () => {
+  // Đã làm 50% nên không giao lại được, deadline chung sát nên không lùi hạn được → kế hoạch phải tách việc
+  const tight = { ...project, deadline: d(2) };
+  const plan = buildRescuePlan(tight, [task("t1", { hours: 16, dueDate: d(-1), status: "doing", checkins: [{ pct: 50, at: iso(0) }] })], T);
+  const created = plan.steps.flatMap(s => s.ops).filter(o => o.kind === "create");
+  assert.ok(created.length > 0);
+  created.forEach(o => assert.ok(o.task.dueDate >= T, `hạn ${o.task.dueDate} phải từ hôm nay trở đi`));
+  // 16 giờ, đã làm 50% → còn 8 giờ → người hỗ trợ nhận 4 giờ, không phải 8
+  assert.equal(created[0].task.hours, 4);
+});
+
+test("cảnh báo ngay khi giao thêm việc gây quá tải", () => {
+  const tasks = [task("t1", { hours: 8, dueDate: d(5) })];
+  const p = previewAssignment(project, tasks, { title: "mới", assigneeId: "b", hours: 8, dueDate: d(4), priority: "medium" }, T);
+  assert.ok(p.after.finish > p.before.finish);
+});
+
+test("nhắc nhở leo thang 4 mức", () => {
+  const t = task("t1", { nudges: [{ at: iso(-2) }, { at: iso(-1) }] });
+  assert.equal(nextNudgeLevel(t), 3);
+  assert.ok(nudgeMessage(3, project, t).includes("cả nhóm"));
+  assert.ok(nudgeMessage(4, project, t).startsWith("Kính gửi"));
+  assert.equal(nextNudgeLevel(task("t", { nudges: [1, 2, 3, 4, 5] })), 4);
+});
