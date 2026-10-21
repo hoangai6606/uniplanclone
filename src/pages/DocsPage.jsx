@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Card, Empty, Field, Modal } from "../components/ui.jsx";
 import { PageHero } from "../components/Hero.jsx";
-import { ANNOUNCE_KINDS, ROLE } from "../lib/constants.js";
-import { roleOf } from "../lib/task.js";
+import { ANNOUNCE_KINDS, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
+import { roleOf, memberName } from "../lib/task.js";
 import { daysUntil, dueLabel, formatDate, formatDateTime } from "../lib/date.js";
 import { isValidUrl, linkKind, normalizeUrl, uid } from "../lib/utils.js";
 import { markSeen, useSeen } from "../lib/seen.js";
@@ -29,107 +29,198 @@ function fileBadge({ name = "", url = "" }) {
   return ["Link", "f-gray"];
 }
 
+const FILE_TYPES = [["all", "Tất cả"], ["PDF", "PDF"], ["Docs", "Docs / Word"], ["Slides", "Slides / PPT"], ["Sheets", "Sheets / Excel"], ["Drive", "Drive"], ["Canva", "Canva"], ["other", "Khác"]];
+const typeGroup = label => ({ DOC: "Docs", Docs: "Docs", PPT: "Slides", Slides: "Slides", XLS: "Sheets", Sheets: "Sheets", PDF: "PDF", Drive: "Drive", Canva: "Canva" }[label] || "other");
+
 export default function DocsPage() {
-  const { user, projects, announcements, personal, actions, openModal } = useApp();
+  const { user, projects, announcements, personal, tasksByProject, actions, openModal } = useApp();
   const seen = useSeen(user.id);
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState("posts");
   const [kind, setKind] = useState("all");
+  const [ftype, setFtype] = useState("all");
   const [pid, setPid] = useState("all");
   const [composing, setComposing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
   const [noting, setNoting] = useState(null);
 
   const postable = projects.filter(p => ["leader", "teacher"].includes(roleOf(p, user.id)));
+  const workable = projects.filter(p => ["leader", "member"].includes(roleOf(p, user.id)));
   const isNew = a => a.by !== user.id && !seen.has(a.id);
   const unread = announcements.filter(isNew);
-  const upcoming = announcements.filter(a => a.dueDate && daysUntil(a.dueDate) >= 0);
+  const term = q.trim().toLowerCase();
+  const match = (...xs) => !term || xs.join(" ").toLowerCase().includes(term);
+  const inGroup = id => pid === "all" || id === pid;
 
-  const list = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return announcements.filter(a =>
-      (kind === "all" || a.kind === kind) &&
-      (pid === "all" || a.projectId === pid) &&
-      (!term || [a.title, a.body, a.byName, a.projectName, ...(a.links || []).map(l => l.name)].join(" ").toLowerCase().includes(term)));
-  }, [announcements, q, kind, pid]);
+  // "Sắp phải nộp" – như Google Classroom: hạn từ giảng viên/nhóm trưởng, gần nhất trước
+  const dueSoon = announcements.filter(a => a.dueDate && daysUntil(a.dueDate) >= 0 && inGroup(a.projectId))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4);
 
+  const posts = useMemo(() => announcements.filter(a =>
+    (kind === "all" || a.kind === kind) && inGroup(a.projectId) &&
+    match(a.title, a.body, a.byName, a.projectName, ...(a.links || []).map(l => l.name))
+  ), [announcements, q, kind, pid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mọi tệp ở một chỗ (như Google Drive): link trong bài đăng, phần bổ sung, kho tài liệu nhóm, bản bàn giao mới nhất
+  const files = useMemo(() => {
+    const out = [];
+    for (const a of announcements) {
+      for (const l of a.links || []) out.push({ ...l, key: `a${a.projectId}${a.id}${l.id}`, projectId: a.projectId, projectName: a.projectName, source: `${ROLE[a.byRole] || ""} · ${a.title}`, at: a.at });
+      for (const l of a.teamNote?.links || []) out.push({ ...l, key: `n${a.projectId}${a.id}${l.id}`, projectId: a.projectId, projectName: a.projectName, source: `Bổ sung · ${a.title}`, at: a.teamNote.at });
+    }
+    for (const p of projects) {
+      for (const m of p.materials || []) out.push({ id: m.id, name: m.name, url: m.url, key: `m${p.id}${m.id}`, projectId: p.id, projectName: p.name, source: m.category || "Tài liệu nhóm", at: m.addedAt, material: m });
+      for (const t of tasksByProject[p.id] || []) {
+        const h = (t.handoffs || []).slice(-1)[0];
+        if (h?.url) out.push({ id: h.id, name: t.title, url: h.url, key: `h${p.id}${t.id}`, projectId: p.id, projectName: p.name, source: `Bàn giao · ${memberName(p, h.by)}`, at: h.at });
+      }
+    }
+    return out.map(f => ({ ...f, badge: fileBadge(f) })).sort((a, b) => ((a.at || "") < (b.at || "") ? 1 : -1));
+  }, [announcements, projects, tasksByProject]);
+
+  const shownFiles = files.filter(f => inGroup(f.projectId) && (ftype === "all" || typeGroup(f.badge[0]) === ftype) && match(f.name, f.source, f.projectName, linkKind(f.url)));
+  const materials = shownFiles.filter(f => f.material);
   const inMyCalendar = a => personal.some(x => x.title === `Nộp: ${a.title}` && x.dueDate === a.dueDate);
+
+  if (!projects.length) {
+    return (
+      <>
+        <PageHero art="planner" tone="violet" eyebrow="Tủ tài liệu" title="Đề bài, tài liệu, hạn nộp – không cần lục Zalo"
+          text="Mọi thứ thầy cô giao và tài liệu của nhóm gom về một chỗ, tìm được trong 1 giây." />
+        <Card>
+          <Empty>
+            <div className="docs-empty">
+              <div><b>Bạn chưa ở trong nhóm nào</b>, nên tủ tài liệu đang trống.</div>
+              <ol className="docs-steps">
+                <li><b>Sinh viên:</b> nhập mã nhóm 6 ký tự do nhóm trưởng gửi.</li>
+                <li><b>Nhóm trưởng:</b> tạo nhóm, rồi chuyển tiếp đề bài thầy cô gửi trên Zalo vào đây.</li>
+                <li><b>Giảng viên:</b> nhập <i>mã giảng viên</i> của nhóm để đăng đề tài, tài liệu cho cả lớp.</li>
+              </ol>
+            </div>
+          </Empty>
+          <div className="docs-empty-actions">
+            <button className="btn btn-primary" onClick={() => openModal("join")}>Nhập mã nhóm</button>
+            <button className="btn btn-outline" onClick={() => openModal("project")}>+ Tạo nhóm</button>
+          </div>
+        </Card>
+      </>
+    );
+  }
 
   return (
     <>
-      <PageHero art="planner" tone="violet" eyebrow="Từ giảng viên"
-        title="Đề tài, tài liệu, lịch nộp – không cần lục Zalo"
-        text="Mọi thứ thầy cô giao cho các nhóm của bạn được gom về đây: đề bài, file tài liệu, thông báo và hạn nộp."
-        actions={<>
-          {postable.length > 0 && <button className="btn btn-primary" onClick={() => setComposing(true)}>+ Đăng đề tài / tài liệu</button>}
-          {unread.length > 0 && <button className="btn btn-glass" onClick={() => markSeen(user.id, unread.map(a => a.id))}>Đánh dấu đã xem hết</button>}
-        </>}
-        chips={[
-          { icon: "✉", tone: unread.length ? "red" : "green", value: unread.length, label: "bài mới chưa xem" },
-          { icon: "◷", tone: "yellow", value: upcoming.length, label: "hạn nộp sắp tới" }
-        ]} />
+      <div className="drive-bar">
+        <div className="drive-search">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm đề bài, tên file, người đăng..." aria-label="Tìm trong tủ tài liệu" />
+        </div>
+        {projects.length > 1 && (
+          <select className="filter-select drive-group" value={pid} onChange={e => setPid(e.target.value)} aria-label="Lọc theo nhóm">
+            <option value="all">Tất cả nhóm</option>
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
+        {postable.length > 0 && <button className="btn btn-primary" onClick={() => setComposing(true)}>+ Đăng đề tài</button>}
+        {workable.length > 0 && <button className="btn btn-outline" onClick={() => setAdding(true)}>+ Thêm tài liệu</button>}
+      </div>
+
+      {dueSoon.length > 0 && (
+        <div className="due-strip">
+          <div className="due-strip-head"><b>Sắp phải nộp</b><span>Từ đề tài và lịch nộp của giảng viên</span></div>
+          <div className="due-cards">
+            {dueSoon.map(a => {
+              const n = daysUntil(a.dueDate);
+              return (
+                <button key={a.projectId + a.id} className={`due-card ${n <= 2 ? "soon" : ""}`} onClick={() => { setTab("posts"); setQ(a.title); }}>
+                  <span className="due-count"><b>{n === 0 ? "Hôm nay" : n}</b>{n === 0 ? "" : " ngày nữa"}</span>
+                  <span className="due-title">{a.title}</span>
+                  <small>{a.projectName} · {formatDate(a.dueDate)}</small>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <Card>
-        <div className="docs-toolbar">
-          <input className="docs-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên đề tài, tên file, người đăng..." aria-label="Tìm kiếm" />
-          {projects.length > 1 && (
-            <select className="filter-select" value={pid} onChange={e => setPid(e.target.value)} aria-label="Lọc theo nhóm">
-              <option value="all">Tất cả nhóm</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          )}
-        </div>
-        <div className="filter-row">
-          <button className={`filter-btn ${kind === "all" ? "active" : ""}`} onClick={() => setKind("all")}>
-            Tất cả <span className="filter-count">{announcements.length}</span>
-          </button>
-          {Object.entries(ANNOUNCE_KINDS).map(([k, v]) => (
-            <button key={k} className={`filter-btn ${kind === k ? "active" : ""}`} onClick={() => setKind(k)}>
-              {v.icon} {v.label} <span className="filter-count">{announcements.filter(a => a.kind === k).length}</span>
+        <div className="drive-tabs" role="tablist">
+          {[["posts", "Từ giảng viên", posts.length, unread.length], ["group", "Tài liệu nhóm", materials.length], ["files", "Tất cả tệp", shownFiles.length]].map(([id, label, count, badge]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={`drive-tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
+              {label} <span className="filter-count">{count}</span>{badge ? <i className="tab-new">{badge} mới</i> : null}
             </button>
           ))}
+          {tab === "posts" && unread.length > 0 && <button className="link-btn drive-markall" onClick={() => markSeen(user.id, unread.map(a => a.id))}>Đánh dấu đã xem hết</button>}
         </div>
 
-        <div className="ann-list">
-          {list.map(a => {
-            const project = projects.find(p => p.id === a.projectId);
-            const isLeader = roleOf(project, user.id) === "leader";
-            // Người đăng sửa được bài của mình; nhóm trưởng sửa được bài trong nhóm,
-            // trừ bài của giảng viên (giữ nguyên văn đề) – khi đó nhóm trưởng dùng "Bổ sung cho nhóm".
-            const canEdit = a.by === user.id || (isLeader && a.byRole !== "teacher");
-            return (
-              <AnnCard key={a.projectId + a.id} a={a} project={project} isNew={isNew(a)}
-                canManage={a.by === user.id || isLeader}
-                canEdit={canEdit}
-                canNote={isLeader && a.byRole === "teacher"}
-                onEdit={() => setEditing({ project, post: a })}
-                onNote={() => setNoting({ project, post: a })}
-                canSchedule={roleOf(project, user.id) !== "teacher"}
-                scheduled={inMyCalendar(a)} />
-            );
-          })}
-          {!list.length && (
-            <Empty>
-              {announcements.length
-                ? "Không có bài nào khớp bộ lọc."
-                : projects.length
-                  ? <>Chưa có đề tài hay tài liệu nào. Khi giảng viên đăng, bạn sẽ thấy ngay ở đây.<br />Giảng viên chưa dùng UniPlan? <b>Nhóm trưởng</b> có thể chuyển tiếp đề bài từ Zalo vào đây.</>
-                  : <div className="docs-empty">
-                      <div><b>Bạn chưa ở trong nhóm nào</b>, nên chưa có đề tài để hiện.</div>
-                      <ol className="docs-steps">
-                        <li><b>Sinh viên:</b> nhập mã nhóm 6 ký tự do nhóm trưởng gửi.</li>
-                        <li><b>Nhóm trưởng:</b> tạo nhóm, rồi chuyển tiếp đề bài thầy cô gửi trên Zalo vào đây.</li>
-                        <li><b>Giảng viên:</b> nhập <i>mã giảng viên</i> của nhóm để đăng đề tài, tài liệu cho cả lớp.</li>
-                      </ol>
-                    </div>}
-            </Empty>
-          )}
-          {!projects.length && (
-            <div className="docs-empty-actions">
-              <button className="btn btn-primary" onClick={() => openModal("join")}>Nhập mã nhóm</button>
-              <button className="btn btn-outline" onClick={() => openModal("project")}>+ Tạo nhóm</button>
+        {tab === "posts" && (
+          <>
+            <div className="filter-row">
+              <button className={`filter-btn ${kind === "all" ? "active" : ""}`} onClick={() => setKind("all")}>Tất cả</button>
+              {Object.entries(ANNOUNCE_KINDS).map(([k, v]) => (
+                <button key={k} className={`filter-btn ${kind === k ? "active" : ""}`} onClick={() => setKind(k)}>
+                  {v.icon} {v.label} <span className="filter-count">{announcements.filter(a => a.kind === k && inGroup(a.projectId)).length}</span>
+                </button>
+              ))}
             </div>
-          )}
-        </div>
+            <div className="ann-list">
+              {posts.map(a => {
+                const project = projects.find(p => p.id === a.projectId);
+                const isLeader = roleOf(project, user.id) === "leader";
+                // Người đăng sửa được bài của mình; nhóm trưởng sửa được bài trong nhóm,
+                // trừ bài của giảng viên (giữ nguyên văn đề) – khi đó nhóm trưởng dùng "Bổ sung cho nhóm".
+                return (
+                  <AnnCard key={a.projectId + a.id} a={a} project={project} isNew={isNew(a)}
+                    canManage={a.by === user.id || isLeader}
+                    canEdit={a.by === user.id || (isLeader && a.byRole !== "teacher")}
+                    canNote={isLeader && a.byRole === "teacher"}
+                    onEdit={() => setEditing({ project, post: a })}
+                    onNote={() => setNoting({ project, post: a })}
+                    canSchedule={roleOf(project, user.id) !== "teacher"}
+                    scheduled={inMyCalendar(a)} />
+                );
+              })}
+              {!posts.length && (
+                <Empty>{announcements.length
+                  ? "Không có bài nào khớp bộ lọc."
+                  : <>Chưa có đề tài hay tài liệu nào từ giảng viên.<br />Giảng viên chưa dùng UniPlan? <b>Nhóm trưởng</b> bấm “+ Đăng đề tài” để chuyển tiếp đề bài từ Zalo vào đây.</>}</Empty>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === "group" && (
+          <>
+            {MATERIAL_CATEGORIES.map(cat => {
+              const list = materials.filter(f => (f.material.category || "Khác") === cat);
+              return list.length > 0 && (
+                <div key={cat} className="file-section">
+                  <div className="dep-label">{cat}</div>
+                  <FileGrid files={list} projects={projects} />
+                </div>
+              );
+            })}
+            {!materials.length && (
+              <Empty action={workable.length > 0 && <button className="btn btn-soft btn-small" onClick={() => setAdding(true)}>+ Thêm tài liệu nhóm</button>}>
+                {term ? "Không có tài liệu nào khớp tìm kiếm." : "Nhóm chưa có tài liệu nào. Lưu link Google Docs, Drive, Canva của nhóm vào đây để không trôi trong Zalo."}
+              </Empty>
+            )}
+          </>
+        )}
+
+        {tab === "files" && (
+          <>
+            <div className="filter-row">
+              {FILE_TYPES.map(([id, label]) => {
+                const n = files.filter(f => inGroup(f.projectId) && (id === "all" || typeGroup(f.badge[0]) === id)).length;
+                return (id === "all" || n > 0) && (
+                  <button key={id} className={`filter-btn ${ftype === id ? "active" : ""}`} onClick={() => setFtype(id)}>{label} <span className="filter-count">{n}</span></button>
+                );
+              })}
+            </div>
+            {shownFiles.length ? <FileGrid files={shownFiles} projects={projects} /> : <Empty>{term ? "Không có tệp nào khớp tìm kiếm." : "Chưa có tệp nào."}</Empty>}
+          </>
+        )}
       </Card>
 
       {composing && <Composer targets={postable} onClose={() => setComposing(false)}
@@ -140,7 +231,82 @@ export default function DocsPage() {
           setEditing(null);
         }} />}
       {noting && <TeamNoteModal project={noting.project} post={noting.post} onClose={() => setNoting(null)} />}
+      {adding && <AddMaterialModal groups={workable} defaultId={pid !== "all" ? pid : workable[0]?.id} onClose={() => { setAdding(false); setTab("group"); }} />}
     </>
+  );
+}
+
+// Lưới tệp kiểu Google Drive
+function FileGrid({ files, projects }) {
+  const { user, actions } = useApp();
+  return (
+    <div className="file-grid">
+      {files.map(f => {
+        const [label, cls] = f.badge;
+        const p = projects.find(x => x.id === f.projectId);
+        const canDelete = f.material && p && (roleOf(p, user.id) === "leader" || f.material.addedBy === user.id);
+        return (
+          <div key={f.key} className="file-tile">
+            <a href={f.url} target="_blank" rel="noopener noreferrer" className="file-link">
+              <i className={`ann-file-icon ${cls}`}>{label}</i>
+              <span className="file-meta"><b>{f.name}</b><small>{f.source}</small><small>{f.projectName}{f.at ? ` · ${formatDate(f.at.slice(0, 10))}` : ""}</small></span>
+            </a>
+            {canDelete && (
+              <button className="icon-mini" title="Xoá khỏi kho" onClick={() => {
+                if (window.confirm(`Xoá "${f.name}" khỏi tài liệu nhóm?`)) actions.updateProject(p, { materials: (p.materials || []).filter(m => m.id !== f.material.id) }, `đã xoá tài liệu "${f.name}"`, "Đã xoá tài liệu");
+              }}>×</button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Thêm link vào kho tài liệu của một nhóm
+function AddMaterialModal({ groups, defaultId, onClose }) {
+  const { user, actions } = useApp();
+  const [gid, setGid] = useState(defaultId);
+  const [form, setForm] = useState({ url: "", name: "", category: MATERIAL_CATEGORIES[2] });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+  const save = async e => {
+    e.preventDefault();
+    if (!isValidUrl(form.url)) return setError("Link không hợp lệ.");
+    const p = groups.find(g => g.id === gid);
+    const url = normalizeUrl(form.url);
+    const item = { id: uid("m"), name: form.name.trim() || linkKind(url), url, category: form.category, addedBy: user.id, addedAt: new Date().toISOString() };
+    setBusy(true);
+    try {
+      await actions.updateProject(p, { materials: [...(p.materials || []), item] }, `đã thêm tài liệu "${item.name}"`, "Đã thêm vào tủ tài liệu");
+      onClose();
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Thêm tài liệu nhóm" onClose={onClose}>
+      <form onSubmit={save}>
+        {groups.length > 1 && (
+          <Field label="Nhóm" htmlFor="am-group">
+            <select id="am-group" value={gid} onChange={e => setGid(e.target.value)}>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+          </Field>
+        )}
+        <Field label="Link" htmlFor="am-url" hint="Google Docs, Drive, Canva, OneDrive... nhớ bật quyền xem cho nhóm.">
+          <input id="am-url" required autoFocus value={form.url} onChange={set("url")} placeholder="https://docs.google.com/..." />
+        </Field>
+        <div className="form-grid">
+          <Field label="Tên hiển thị" htmlFor="am-name"><input id="am-name" value={form.name} onChange={set("name")} placeholder="Tự đặt theo loại link" /></Field>
+          <Field label="Phân loại" htmlFor="am-cat">
+            <select id="am-cat" value={form.category} onChange={set("category")}>{MATERIAL_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
+          </Field>
+        </div>
+        {error && <div className="form-error">{error}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Huỷ</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? "Đang lưu..." : "Thêm vào tủ"}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

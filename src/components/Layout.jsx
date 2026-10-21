@@ -12,7 +12,7 @@ const NAV = [
   { path: "/", icon: "⌂", label: "Tổng quan" },
   { path: "/tasks", icon: "✓", label: "Việc của tôi" },
   { path: "/projects", icon: "▣", label: "Nhóm của tôi" },
-  { path: "/docs", icon: "❐", label: "Đề tài & tài liệu", key: "docs" },
+  { path: "/docs", icon: "❐", label: "Tủ tài liệu", key: "docs" },
   { path: "/rescue", icon: "⚑", label: "Cứu tiến độ", key: "rescue" },
   { path: "/calendar", icon: "▦", label: "Lịch" },
   { path: "/teacher", icon: "◉", label: "Teacher View", key: "teacher" }
@@ -192,7 +192,7 @@ function SearchPalette({ onClose }) {
       }
     }
     for (const a of announcements) if (has(a.title, a.body, ...(a.links || []).map(l => l.name))) out.push({ id: `a${a.id}${a.projectId}`, icon: "❐", title: a.title, meta: `${a.byName} · ${a.projectName}`, go: () => navigate("/docs") });
-    const pages = [["/", "⌂", "Tổng quan"], ["/tasks", "✓", "Việc của tôi"], ["/rescue", "⚑", "Cứu tiến độ"], ["/calendar", "▦", "Lịch"], ["/docs", "❐", "Đề tài & tài liệu"]];
+    const pages = [["/", "⌂", "Tổng quan"], ["/tasks", "✓", "Việc của tôi"], ["/rescue", "⚑", "Cứu tiến độ"], ["/calendar", "▦", "Lịch"], ["/docs", "❐", "Tủ tài liệu"]];
     for (const [path, icon, label] of pages) if (term && has(label)) out.unshift({ id: path, icon, title: label, meta: "Trang", go: () => navigate(path) });
     return out.slice(0, 12);
   }, [term, projects, tasksByProject, announcements, openModal]);

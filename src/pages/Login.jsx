@@ -4,9 +4,9 @@ import { Avatar } from "../components/ui.jsx";
 import { HeroSlider } from "../components/Hero.jsx";
 
 const VALUES = [
-  ["⚡", "Dự báo trễ trước khi xảy ra", "Tính ngày về đích từ khối lượng còn lại, tốc độ từng người và chuỗi phụ thuộc – mỗi việc có điểm nguy cơ kèm lý do."],
-  ["✓", "Kế hoạch cứu 1 chạm", "Đề xuất giao lại, tách việc, dùng thời gian dự phòng – mô phỏng trước/sau rồi áp dụng ngay."],
-  ["✉", "Không ai “im lặng” được", "Check-in 10 giây, phát hiện người lâu không cập nhật, nhắc leo thang 4 mức có lịch sử."]
+  ["◷", "Giờ về đích", "Biết nhóm xong bài ngày nào – tính từ việc còn lại và tốc độ từng người, cập nhật liên tục."],
+  ["⚠", "Chỗ đang kẹt", "Việc nào kéo cả nhóm chậm lại, ai im lặng nhiều ngày – có lý do cụ thể, không đoán mò."],
+  ["↱", "Đường nhanh hơn", "Gợi ý chia lại việc để kịp deadline, xem trước kết quả rồi áp dụng bằng 1 nút."]
 ];
 
 const SLIDES = [
@@ -38,8 +38,8 @@ export default function Login() {
           <div className="brand-mark" style={{ background: "rgba(255,255,255,.18)" }}>U</div>
           <span>UniPlan</span>
         </div>
-        <h1>Biết nhóm sẽ trễ deadline <span className="hl">trước khi quá muộn</span> – cứu bằng 1 chạm.</h1>
-        <p>Trello, Notion giúp bạn <i>ghi</i> việc. UniPlan giúp bạn <b>cứu</b> deadline: dự báo ngày về đích, chỉ ra ai đang im lặng, việc nào kéo cả nhóm chậm lại – và đề xuất kế hoạch cứu cụ thể.</p>
+        <h1><span className="hl">Google Maps</span> cho bài nhóm.</h1>
+        <p>Trello, Notion giúp bạn <i>ghi</i> việc. UniPlan cho bạn biết <b>nhóm về đích ngày nào</b>, <b>đang kẹt ở đâu</b>, và <b>đường nhanh hơn</b> để kịp deadline – trước khi quá muộn.</p>
         <HeroSlider slides={SLIDES} />
         <ul className="value-list">
           {VALUES.map(([icon, t, d]) => (

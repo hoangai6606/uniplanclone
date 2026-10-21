@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty } from "./ui.jsx";
 import { addDays, daysBetween, formatDate, formatShort, todayStr, parseDate } from "../lib/date.js";
 import { isDone, memberName, roleOf, isAssignedTo } from "../lib/task.js";
-import { buildRescuePlan, simulatePlan, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
+import { buildRescuePlan, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
 
 const LEVEL = {
@@ -20,6 +20,9 @@ export function verdict(f) {
   if (f.slack <= 1) return { text: f.slack === 0 ? "Sát nút – không còn dự phòng" : "Kịp nhưng chỉ dư 1 ngày", tone: "warn" };
   return { text: `Kịp hạn · dư ${f.slack} ngày`, tone: "ok" };
 }
+
+const WEEKDAY = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+export const niceDate = d => `${WEEKDAY[parseDate(d).getDay()]}, ${formatShort(d)}`;
 
 // ---------- Vòng điểm nguy cơ ----------
 export function ScoreRing({ score, level, size = 46 }) {
@@ -44,26 +47,26 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
   const span = Math.max(1, daysBetween(today, end) + 1);
   const pos = d => `${Math.min(100, Math.max(0, (daysBetween(today, d) / span) * 100))}%`;
 
+  const status = { bad: "Trễ hạn", warn: "Sát nút", ok: "Đúng tiến độ" }[v.tone];
+  const sub = !f.finish ? v.text
+    : f.slack < 0 ? `Trễ ${-f.slack} ngày so với deadline ${formatShort(project.deadline)}`
+      : f.slack === 0 ? `Đúng ngày deadline ${formatShort(project.deadline)} – không còn dự phòng`
+        : `Sớm ${f.slack} ngày trước deadline ${formatShort(project.deadline)}`;
+
   return (
-    <div className={`forecast-strip tone-${v.tone} ${compact ? "compact" : ""}`}>
-      <div className="fc-numbers">
-        <div className="fc-block">
-          <span>Còn đến deadline</span>
-          <b>{f.daysLeft == null ? "—" : f.daysLeft < 0 ? `Quá ${-f.daysLeft} ngày` : `${f.daysLeft} ngày`}</b>
-          <small>{formatDate(project.deadline)}</small>
+    <div className={`eta tone-${v.tone} ${compact ? "compact" : ""}`}>
+      <div className="eta-row">
+        <div className="eta-main">
+          <span className="eta-pill"><i />{status}</span>
+          <div className="eta-label">Về đích dự kiến</div>
+          <div className="eta-date">{f.finish ? niceDate(f.finish) : "—"}</div>
+          <div className="eta-sub">{sub}</div>
         </div>
-        <div className="fc-block fc-main">
-          <span>Dự kiến về đích</span>
-          <b>{f.finish ? formatShort(f.finish) : "✓"}</b>
-          <small className={`fc-verdict ${v.tone}`}>{v.text}</small>
+        <div className="eta-side">
+          <b>{f.daysLeft == null ? "—" : Math.max(0, f.daysLeft)}</b>
+          <span>{f.daysLeft < 0 ? "đã qua deadline" : "ngày đến deadline"}</span>
+          {!compact && f.lateCount > 0 && <small>{f.lateCount}/{f.openCount} việc dự kiến trễ</small>}
         </div>
-        {!compact && (
-          <div className="fc-block">
-            <span>Việc dự kiến trễ</span>
-            <b>{f.lateCount}/{f.openCount}</b>
-            <small>việc chưa xong</small>
-          </div>
-        )}
       </div>
       {f.finish && project.deadline && (
         <div className="fc-track" aria-label="Dòng thời gian dự báo">
@@ -114,120 +117,100 @@ export function NudgeHistory({ task }) {
   );
 }
 
-// ---------- Thẻ việc có nguy cơ ----------
-export function RescueTaskCard({ project, task, f, canAct }) {
-  const { openModal } = useApp();
-  const lv = LEVEL[f.level];
-  return (
-    <div className={`rescue-card ${lv.cls}`}>
-      <ScoreRing score={f.score} level={f.level} />
-      <div className="rescue-body">
-        <div className="rescue-head">
-          <span className={`lv-chip ${lv.cls}`}>{lv.label}</span>
-          {f.critical && <span className="lv-chip crit-path" title="Trễ việc này là trễ cả nhóm">Đường găng</span>}
-          <span className="rescue-title">{task.title}</span>
-        </div>
-        <div className="rescue-meta">
-          <Avatar name={memberName(project, task.assigneeId)} id={task.assigneeId} size={20} />
-          {memberName(project, task.assigneeId)} · hạn {formatShort(task.dueDate)} · dự kiến xong <b>{formatShort(f.finish)}</b> · tiến độ ~{Math.round(f.progress * 100)}%
-        </div>
-        {f.reasons.length > 0 && (
-          <ul className="reason-list">
-            {f.reasons.slice(0, 4).map(r => <li key={r.text} className={r.tone}><span>+{r.pts}</span>{r.text}</li>)}
-          </ul>
-        )}
-        <div className="rescue-actions">
-          {canAct && task.assigneeId && task.assigneeId !== "all" && task.status !== "submitted" && <NudgeButton project={project} task={task} />}
-          <NudgeHistory task={task} />
-          <button className="btn btn-outline btn-small" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: task.id })}>Chi tiết</button>
-        </div>
-      </div>
-    </div>
-  );
-}
+// ---------- "Đường nhanh hơn" – kế hoạch cứu tự tính sẵn, 1 nút áp dụng (như Google Maps) ----------
+const STEP_KIND = { reassign: "Giao lại", split: "Chia việc", extend: "Dùng dự phòng" };
 
-// ---------- Kế hoạch cứu 1 chạm ----------
-export function RescuePlan({ project }) {
-  const { tasksByProject, actions } = useApp();
+export function FasterRoute({ project }) {
+  const { tasksByProject, forecasts, actions } = useApp();
   const tasks = tasksByProject[project.id] || [];
-  const [plan, setPlan] = useState(null);
-  const [picked, setPicked] = useState(new Set());
+  const f = forecasts[project.id];
+  const plan = useMemo(() => buildRescuePlan(project, tasks), [project, tasks]);
   const [busy, setBusy] = useState(false);
-
-  const make = () => {
-    const p = buildRescuePlan(project, tasks);
-    setPlan(p);
-    setPicked(new Set(p.steps.map((_, i) => i)));
-  };
-  const chosen = plan ? plan.steps.filter((_, i) => picked.has(i)) : [];
-  const after = useMemo(() => (plan ? simulatePlan(project, tasks, chosen) : null), [plan, picked]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!f || (f.onTrack && !plan.nudges.length)) return null;
 
   const apply = async () => {
-    if (!chosen.length) return;
-    if (!window.confirm(`Áp dụng ${chosen.length} bước của kế hoạch cứu?\n\n${chosen.map((s, i) => `${i + 1}. ${s.title}`).join("\n")}`)) return;
+    if (!window.confirm(`Áp dụng ${plan.steps.length} thay đổi?\n\n${plan.steps.map((s, i) => `${i + 1}. ${s.title}`).join("\n")}`)) return;
     setBusy(true);
-    try { await actions.applyRescuePlan(project, chosen); setPlan(null); } catch { /* đã báo lỗi */ } finally { setBusy(false); }
+    try { await actions.applyRescuePlan(project, plan.steps); } catch { /* toast */ } finally { setBusy(false); }
   };
+  const gain = plan.after.finish && plan.before.finish ? daysBetween(plan.after.finish, plan.before.finish) : 0;
 
-  if (!plan) {
-    return (
-      <div className="plan-cta">
-        <div>
-          <b>Kế hoạch cứu 1 chạm</b>
-          <span>UniPlan thử các cách: giao lại, tách việc, dùng thời gian dự phòng – rồi chọn cách giúp nhóm về đích sớm nhất.</span>
-        </div>
-        <button className="btn btn-primary" onClick={make}>⚡ Lập kế hoạch cứu</button>
-      </div>
-    );
-  }
-
-  const vb = verdict(plan.before);
-  const va = verdict(after);
   return (
-    <div className="plan-box">
-      <div className="plan-compare">
-        <div className={`plan-side tone-${vb.tone}`}><span>Hiện tại</span><b>{plan.before.finish ? formatShort(plan.before.finish) : "✓"}</b><small>{vb.text}</small></div>
-        <div className="plan-arrow">→</div>
-        <div className={`plan-side tone-${va.tone}`}><span>Sau kế hoạch</span><b>{after.finish ? formatShort(after.finish) : "✓"}</b><small>{va.text}</small></div>
-      </div>
-
-      {plan.steps.length ? (
-        <ol className="plan-steps">
-          {plan.steps.map((s, i) => (
-            <li key={s.title} className={picked.has(i) ? "on" : ""}>
-              <label>
-                <input type="checkbox" checked={picked.has(i)} onChange={() => setPicked(p => { const n = new Set(p); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
-                <span className={`step-kind k-${s.type}`}>{{ reassign: "Giao lại", split: "Tách việc", extend: "Dùng dự phòng" }[s.type]}</span>
-                <span className="step-text"><b>{s.title}</b><small>{s.why}</small></span>
-              </label>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <Empty>{plan.before.onTrack
-          ? "Nhóm đang kịp hạn – chưa cần thay đổi phân công. 🎉"
-          : "Chia lại việc trong nhóm vẫn chưa đủ để kịp hạn. Cân nhắc cắt bớt phạm vi, hoặc trao đổi với giảng viên về deadline."}</Empty>
+    <div className={`route-card ${plan.steps.length ? "" : "no-route"}`}>
+      {plan.steps.length > 0 ? (
+        <div className="route-head">
+          <span className="route-icon" aria-hidden="true">↱</span>
+          <div className="route-text">
+            <b>Có đường nhanh hơn: về đích {niceDate(plan.after.finish)}{plan.after.onTrack ? " – kịp hạn" : ""}</b>
+            <span>{gain > 0 ? `Nhanh hơn ${gain} ngày` : "Bớt trễ cho từng việc"} · {plan.steps.length} thay đổi trong phân công</span>
+          </div>
+          <button className="btn btn-primary" disabled={busy} onClick={apply}>{busy ? "Đang áp dụng..." : "Đi đường này"}</button>
+        </div>
+      ) : !f.onTrack && (
+        <div className="route-head">
+          <span className="route-icon" aria-hidden="true">!</span>
+          <div className="route-text">
+            <b>Chia lại việc trong nhóm vẫn chưa đủ để kịp hạn</b>
+            <span>Cân nhắc giảm bớt phạm vi bài, hoặc trao đổi sớm với giảng viên về deadline.</span>
+          </div>
+        </div>
       )}
-
+      {plan.steps.length > 0 && (
+        <ol className="route-steps">
+          {plan.steps.map(s => <li key={s.title}><span className={`step-kind k-${s.type}`}>{STEP_KIND[s.type]}</span>{s.title}</li>)}
+        </ol>
+      )}
       {plan.nudges.length > 0 && (
-        <div className="plan-nudges">
-          <div className="dep-label">Nên nhắc ngay</div>
+        <div className="route-nudges">
           {plan.nudges.map(n => {
             const t = tasks.find(x => x.id === n.taskId);
             return t && (
-              <div key={n.taskId} className="plan-nudge">
-                <span><b>{n.title}</b><small>{n.why}</small></span>
+              <div key={n.taskId} className="route-nudge">
+                <span>🔕 <b>{memberName(project, t.assigneeId)}</b> im lặng {f.tasks[t.id]?.silentDays} ngày ở “{t.title}”</span>
                 <NudgeButton project={project} task={t} />
               </div>
             );
           })}
         </div>
       )}
+    </div>
+  );
+}
 
-      <div className="modal-actions">
-        <button className="btn btn-outline" onClick={() => setPlan(null)}>Đóng</button>
-        {plan.steps.length > 0 && <button className="btn btn-primary" disabled={busy || !chosen.length} onClick={apply}>{busy ? "Đang áp dụng..." : `✓ Áp dụng ${chosen.length} bước`}</button>}
+// ---------- "Chỗ đang kẹt" – các việc kéo cả nhóm chậm lại ----------
+export function Bottlenecks({ project, f, tasks, isLeader }) {
+  const { user, openModal } = useApp();
+  const [all, setAll] = useState(false);
+  const list = tasks.filter(t => !isDone(t) && f.tasks[t.id] && f.tasks[t.id].score >= 25 && (isLeader || isAssignedTo(t, user.id)))
+    .sort((a, b) => f.tasks[b.id].score - f.tasks[a.id].score);
+  const shown = all ? list : list.slice(0, 3);
+
+  return (
+    <div className="jam">
+      <div className="jam-head">
+        <b>{isLeader ? "Chỗ đang kẹt" : "Việc của bạn cần chú ý"}</b>
+        <span>{list.length ? `${list.length} việc · xếp theo mức ảnh hưởng` : ""}</span>
       </div>
+      {!list.length && <div className="jam-empty">Không có chỗ nào kẹt – nhóm đang chạy trơn tru 🎉</div>}
+      {shown.map(t => {
+        const x = f.tasks[t.id];
+        const lv = LEVEL[x.level];
+        const mine = isAssignedTo(t, user.id) && t.status !== "submitted";
+        return (
+          <div key={t.id} className={`jam-row ${lv.cls}`}>
+            <ScoreRing score={x.score} level={x.level} size={40} />
+            <div className="jam-body" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: t.id })}>
+              <b>{t.title}</b>
+              <span>{memberName(project, t.assigneeId)} · {x.reasons[0]?.text || lv.label}{x.reasons.length > 1 ? ` · +${x.reasons.length - 1} lý do` : ""}</span>
+            </div>
+            <div className="jam-actions">
+              {isLeader && t.assigneeId && t.assigneeId !== "all" && t.status !== "submitted" && <NudgeButton project={project} task={t} />}
+              {!isLeader && mine && <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: t.id, checkin: true })}>Cập nhật nhanh</button>}
+            </div>
+          </div>
+        );
+      })}
+      {list.length > 3 && <button className="jam-more" onClick={() => setAll(a => !a)}>{all ? "Thu gọn" : `Xem thêm ${list.length - 3} việc`}</button>}
     </div>
   );
 }
@@ -324,29 +307,17 @@ export function RescueRoom({ project }) {
     );
   }
 
-  const risky = tasks.filter(t => !isDone(t) && f.tasks[t.id] && f.tasks[t.id].score >= 25)
-    .sort((a, b) => f.tasks[b.id].score - f.tasks[a.id].score);
-  const shown = isLeader ? risky : risky.filter(t => isAssignedTo(t, user.id));
-
   return (
     <div className="rescue-room">
       <ForecastStrip project={project} forecast={f} />
-      {isLeader && <RescuePlan project={project} />}
+      {isLeader && <FasterRoute project={project} />}
       {!isLeader && <MyImpact project={project} />}
-
-      <div className="room-section">
-        <h4 className="section-label">{isLeader ? `Việc có nguy cơ (${shown.length})` : "Việc của bạn đang có nguy cơ"}</h4>
-        <p className="muted" style={{ marginBottom: 10 }}>Điểm 0–100 cộng dồn từ các dấu hiệu bên dưới mỗi việc. Từ 70 điểm là nguy cấp.</p>
-        {shown.length
-          ? <div className="rescue-list">{shown.map(t => <RescueTaskCard key={t.id} project={project} task={t} f={f.tasks[t.id]} canAct={isLeader} />)}</div>
-          : <Empty>{isLeader ? "Không có việc nào đáng lo. Nhóm đang đi đúng hướng 🎉" : "Việc của bạn đang ổn. Cứ giữ nhịp này nhé!"}</Empty>}
-      </div>
-
+      {isLeader && <Bottlenecks project={project} f={f} tasks={tasks} isLeader />}
       {isLeader && f.members.length > 0 && (
-        <div className="room-section">
-          <h4 className="section-label">Khối lượng từng người cần làm mỗi ngày để kịp hạn</h4>
+        <details className="room-more">
+          <summary><b>Ai đang quá tải?</b><span>Số giờ mỗi người cần làm mỗi ngày để kịp hạn</span></summary>
           <WorkloadHeatmap project={project} forecast={f} />
-        </div>
+        </details>
       )}
     </div>
   );
