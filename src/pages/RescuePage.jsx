@@ -3,7 +3,7 @@ import { Card, Empty } from "../components/ui.jsx";
 import { roleOf } from "../lib/task.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
-import { RescueRoom, verdict } from "../components/Rescue.jsx";
+import { RescueRoom, RescueIntro, verdict } from "../components/Rescue.jsx";
 import { formatShort } from "../lib/date.js";
 
 export default function RescuePage() {
@@ -26,11 +26,12 @@ export default function RescuePage() {
               { icon: "!", tone: "yellow", value: critical, label: "việc nguy cấp" }
             ]} />
         : <PageHero art="celebrate" tone="green" eyebrow="Phòng cứu hộ"
-            title={active.length ? "Mọi nhóm đều dự kiến kịp hạn" : "Chưa có nhóm nào để theo dõi"}
+            title={!active.length ? "Chưa có nhóm nào để theo dõi" : active.some(p => forecasts[p.id]?.hasTasks) ? "Mọi nhóm đều dự kiến kịp hạn" : "Nhóm của bạn chưa có việc nào"}
             text={active.length
-              ? "UniPlan vẫn theo dõi liên tục: ai im lặng, việc nào chậm hơn kế hoạch – và báo ngay khi có nguy cơ."
-              : "Tạo nhóm hoặc nhập mã nhóm. UniPlan sẽ dự báo ngày về đích và cảnh báo trễ trước khi xảy ra."}
-            actions={!active.length && <button className="btn btn-primary" onClick={() => navigate("/projects")}>Đến Nhóm của tôi</button>} />}
+              ? active.some(p => forecasts[p.id]?.hasTasks)
+                ? "UniPlan vẫn theo dõi liên tục: ai im lặng, việc nào chậm hơn kế hoạch – và báo ngay khi có nguy cơ."
+                : "Giao việc kèm hạn và số giờ ước tính – UniPlan sẽ bắt đầu dự báo ngày về đích ngay."
+              : "Khi nhóm của bạn có việc, UniPlan sẽ dự báo ngày về đích và cảnh báo ở đây trước khi trễ xảy ra."} />}
 
       {active.length > 1 && (
         <div className="room-index">
@@ -46,7 +47,7 @@ export default function RescuePage() {
         </div>
       )}
 
-      {!active.length && <Card><Empty>Bạn chưa tham gia nhóm nào.</Empty></Card>}
+      {!active.length && <Card title="Cứu tiến độ làm được gì cho nhóm bạn?"><RescueIntro /></Card>}
 
       {ordered.map(p => (
         <Card key={p.id} className="room-card" style={{ marginBottom: 20 }}

@@ -15,7 +15,7 @@ const LEVEL = {
 };
 
 export function verdict(f) {
-  if (!f.finish) return { text: "Đã xong hết việc", tone: "ok" };
+  if (!f.finish) return f.openCount === 0 && !f.hasTasks ? { text: "Chưa có việc", tone: "ok" } : { text: "Đã xong hết việc", tone: "ok" };
   if (f.slack < 0) return { text: `Trễ ${-f.slack} ngày`, tone: "bad" };
   if (f.slack <= 1) return { text: f.slack === 0 ? "Sát nút – không còn dự phòng" : "Kịp nhưng chỉ dư 1 ngày", tone: "warn" };
   return { text: `Kịp hạn · dư ${f.slack} ngày`, tone: "ok" };
@@ -271,14 +271,58 @@ export function WorkloadHeatmap({ project, forecast: f, days = 10 }) {
   );
 }
 
+// ---------- Giới thiệu cho người chưa có nhóm (không dùng dữ liệu giả) ----------
+const FEATURES = [
+  ["⚡", "Dự báo ngày về đích", "Từ số giờ còn lại và tốc độ từng người, UniPlan cho biết nhóm có kịp deadline không – trước khi quá muộn."],
+  ["◎", "Điểm nguy cơ có lý do", "Mỗi việc được chấm 0–100 kèm lý do cụ thể: quá hạn, chậm hơn kế hoạch, im lặng nhiều ngày, đang chặn người khác."],
+  ["✓", "Kế hoạch cứu 1 chạm", "Khi nhóm có nguy cơ trễ, UniPlan đề xuất chia lại việc và cho xem trước: áp dụng xong có kịp hạn không."],
+  ["✉", "Không ai im lặng được", "Thành viên cập nhật 10 giây; người lâu không cập nhật sẽ được nhắc theo 4 mức, có lịch sử."]
+];
+
+export function RescueIntro() {
+  const { openModal } = useApp();
+  return (
+    <div className="rescue-intro">
+      <div className="intro-grid">
+        {FEATURES.map(([icon, title, text]) => (
+          <div key={title} className="intro-card">
+            <i>{icon}</i>
+            <b>{title}</b>
+            <span>{text}</span>
+          </div>
+        ))}
+      </div>
+      <div className="intro-steps">
+        <b>Bắt đầu trong 1 phút</b>
+        <ol>
+          <li><span>1</span><div><b>Tạo nhóm</b> hoặc <b>nhập mã nhóm</b> bạn được mời.</div></li>
+          <li><span>2</span><div><b>Giao việc</b> kèm hạn và số giờ ước tính.</div></li>
+          <li><span>3</span><div>UniPlan <b>tự dự báo</b> và báo ngay ở trang này khi nhóm có nguy cơ trễ.</div></li>
+        </ol>
+        <div className="hero-actions">
+          <button className="btn btn-primary" onClick={() => openModal("project")}>+ Tạo nhóm</button>
+          <button className="btn btn-outline" onClick={() => openModal("join")}>Nhập mã nhóm</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Phòng cứu hộ của một nhóm ----------
 export function RescueRoom({ project }) {
-  const { forecasts, tasksByProject, user } = useApp();
+  const { forecasts, tasksByProject, user, openModal } = useApp();
   const f = forecasts[project.id];
   const tasks = tasksByProject[project.id] || [];
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   if (!f) return null;
+  if (!tasks.length) {
+    return (
+      <Empty action={isLeader && <button className="btn btn-primary btn-small" onClick={() => openModal("taskForm", { project })}>+ Giao việc đầu tiên</button>}>
+        Nhóm chưa có việc nào. {isLeader ? "Giao việc kèm hạn và số giờ ước tính" : "Khi nhóm trưởng giao việc"} – UniPlan sẽ bắt đầu dự báo ngày về đích ngay.
+      </Empty>
+    );
+  }
 
   const risky = tasks.filter(t => !isDone(t) && f.tasks[t.id] && f.tasks[t.id].score >= 25)
     .sort((a, b) => f.tasks[b.id].score - f.tasks[a.id].score);

@@ -40,22 +40,6 @@ export default function Login() {
         </div>
         <h1>Biết nhóm sẽ trễ deadline <span className="hl">trước khi quá muộn</span> – cứu bằng 1 chạm.</h1>
         <p>Trello, Notion giúp bạn <i>ghi</i> việc. UniPlan giúp bạn <b>cứu</b> deadline: dự báo ngày về đích, chỉ ra ai đang im lặng, việc nào kéo cả nhóm chậm lại – và đề xuất kế hoạch cứu cụ thể.</p>
-        <div className="usp-demo" aria-label="Ví dụ dự báo">
-          <div className="usp-row">
-            <span className="usp-tag bad">Hiện tại</span>
-            <span>Nhóm Marketing 01 dự kiến về đích <b>27/10</b></span>
-            <span className="usp-verdict bad">Trễ 2 ngày</span>
-          </div>
-          <div className="usp-steps">
-            <span>⚡ Tách một nửa “Tổng hợp số liệu” cho Ánh</span>
-            <span>⚡ Nhắc Đạt – 4 ngày không cập nhật</span>
-          </div>
-          <div className="usp-row">
-            <span className="usp-tag ok">Sau kế hoạch</span>
-            <span>Về đích <b>25/10</b> – đúng deadline</span>
-            <span className="usp-verdict ok">Kịp hạn ✓</span>
-          </div>
-        </div>
         <HeroSlider slides={SLIDES} />
         <ul className="value-list">
           {VALUES.map(([icon, t, d]) => (

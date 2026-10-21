@@ -217,7 +217,7 @@ export function forecastProject(project, tasks, today = todayStr()) {
     finish, deadline, slack, onTrack: !finish || slack >= 0,
     daysLeft: deadline ? daysBetween(today, deadline) : null,
     tasks: out, criticalPath, members, heat, days,
-    openCount: open.length, lateCount: open.filter(t => out[t.id].slack < 0).length
+    openCount: open.length, lateCount: open.filter(t => out[t.id].slack < 0).length, hasTasks: tasks.length > 0
   };
 }
 

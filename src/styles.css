@@ -2106,3 +2106,26 @@ kbd { padding: 2px 6px; color: #5e6277; background: #f1f2f7; border: 1px solid #
   .rescue-card { flex-direction: column; }
 }
 .search-trigger em { font-style: normal; }
+
+/* Giới thiệu Cứu tiến độ cho tài khoản chưa có nhóm */
+.rescue-intro { display: flex; flex-direction: column; gap: 18px; }
+.intro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.intro-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; background: linear-gradient(160deg, #f6f4ff, #fff); border: 1px solid #e4e1fb; border-radius: 14px; transition: transform .2s ease, box-shadow .2s ease; animation: rise .45s ease both; }
+.intro-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.intro-card:nth-child(2) { animation-delay: .05s; } .intro-card:nth-child(3) { animation-delay: .1s; } .intro-card:nth-child(4) { animation-delay: .15s; }
+.intro-card i { display: grid; place-items: center; width: 38px; height: 38px; color: white; background: var(--grad-primary); border-radius: 11px; font-style: normal; font-weight: 900; }
+.intro-card b { font-size: 14px; }
+.intro-card span { color: #5b5f7a; font-size: 12.5px; line-height: 1.55; }
+.intro-steps { padding: 16px 18px; background: #fafbfe; border: 1px dashed #d6d9ea; border-radius: 14px; }
+.intro-steps > b { display: block; margin-bottom: 10px; }
+.intro-steps ol { display: flex; flex-direction: column; gap: 10px; margin: 0 0 6px; padding: 0; list-style: none; }
+.intro-steps li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.intro-steps li > span { display: grid; flex: 0 0 auto; place-items: center; width: 26px; height: 26px; color: var(--primary); background: var(--primary-soft); border-radius: 50%; font-weight: 900; font-size: 12px; }
+
+/* Điện thoại: trang đăng nhập gọn hơn để ô đăng nhập hiện sớm */
+@media (max-width: 900px) {
+  .login-hero { gap: 14px; padding-bottom: 28px; }
+  .login-hero .hero-slider, .login-hero .value-list li span { display: none; }
+  .value-list { gap: 8px; }
+  .value-list li { padding: 10px 12px; }
+}
