@@ -36,6 +36,8 @@ export default function DocsPage() {
   const [kind, setKind] = useState("all");
   const [pid, setPid] = useState("all");
   const [composing, setComposing] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [noting, setNoting] = useState(null);
 
   const postable = projects.filter(p => ["leader", "teacher"].includes(roleOf(p, user.id)));
   const isNew = a => a.by !== user.id && !seen.has(a.id);
@@ -90,9 +92,17 @@ export default function DocsPage() {
         <div className="ann-list">
           {list.map(a => {
             const project = projects.find(p => p.id === a.projectId);
+            const isLeader = roleOf(project, user.id) === "leader";
+            // Người đăng sửa được bài của mình; nhóm trưởng sửa được bài trong nhóm,
+            // trừ bài của giảng viên (giữ nguyên văn đề) – khi đó nhóm trưởng dùng "Bổ sung cho nhóm".
+            const canEdit = a.by === user.id || (isLeader && a.byRole !== "teacher");
             return (
               <AnnCard key={a.projectId + a.id} a={a} project={project} isNew={isNew(a)}
-                canManage={a.by === user.id || roleOf(project, user.id) === "leader"}
+                canManage={a.by === user.id || isLeader}
+                canEdit={canEdit}
+                canNote={isLeader && a.byRole === "teacher"}
+                onEdit={() => setEditing({ project, post: a })}
+                onNote={() => setNoting({ project, post: a })}
                 canSchedule={roleOf(project, user.id) !== "teacher"}
                 scheduled={inMyCalendar(a)} />
             );
@@ -124,11 +134,17 @@ export default function DocsPage() {
 
       {composing && <Composer targets={postable} onClose={() => setComposing(false)}
         onSubmit={async (chosen, item) => { await actions.postAnnouncement(chosen, item); setComposing(false); }} />}
+      {editing && <Composer targets={[editing.project]} initial={editing.post} onClose={() => setEditing(null)}
+        onSubmit={async (_, item) => {
+          await actions.updateAnnouncement(editing.project, editing.post.id, { ...item, editedAt: new Date().toISOString() }, "Đã lưu thay đổi");
+          setEditing(null);
+        }} />}
+      {noting && <TeamNoteModal project={noting.project} post={noting.post} onClose={() => setNoting(null)} />}
     </>
   );
 }
 
-function AnnCard({ a, project, isNew: fresh, canManage, canSchedule, scheduled }) {
+function AnnCard({ a, project, isNew: fresh, canManage, canEdit, canNote, onEdit, onNote, canSchedule, scheduled }) {
     const { user, actions } = useApp();
     const k = ANNOUNCE_KINDS[a.kind] || ANNOUNCE_KINDS.notice;
     const n = a.dueDate ? daysUntil(a.dueDate) : null;
@@ -144,7 +160,7 @@ function AnnCard({ a, project, isNew: fresh, canManage, canSchedule, scheduled }
         <h3 className="ann-title">{a.title}</h3>
         <div className="ann-meta">
           <Avatar name={a.byName} id={a.by} size={24} />
-          <span><b>{a.byName}</b> · {ROLE[a.byRole] || ""} · {formatDateTime(a.at)}</span>
+          <span><b>{a.byName}</b> · {ROLE[a.byRole] || ""} · {formatDateTime(a.at)}{a.editedAt ? " · đã sửa" : ""}</span>
         </div>
         {a.body && <p className="ann-body">{a.body}</p>}
         {a.dueDate && (
@@ -165,11 +181,32 @@ function AnnCard({ a, project, isNew: fresh, canManage, canSchedule, scheduled }
             })}
           </div>
         )}
+        {a.teamNote && (a.teamNote.text || (a.teamNote.links || []).length > 0) && (
+          <div className="team-note">
+            <div className="team-note-head">📝 Nhóm trưởng bổ sung cho nhóm <small>{a.teamNote.byName} · {formatDateTime(a.teamNote.at)}</small></div>
+            {a.teamNote.text && <p>{a.teamNote.text}</p>}
+            {(a.teamNote.links || []).length > 0 && (
+              <div className="ann-files">
+                {a.teamNote.links.map(l => {
+                  const [label, cls] = fileBadge(l);
+                  return (
+                    <a key={l.id} className="ann-file" href={l.url} target="_blank" rel="noopener noreferrer">
+                      <i className={`ann-file-icon ${cls}`}>{label}</i>
+                      <span className="ann-file-name">{l.name}<small>{linkKind(l.url)} ↗</small></span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         <div className="ann-actions">
           {fresh && <button className="btn btn-soft btn-small" onClick={seenIt}>✓ Đã xem</button>}
           {a.dueDate && canSchedule && n >= 0 && (scheduled
             ? <span className="chip chip-ok">✓ Đã có trong lịch của bạn</span>
             : <button className="btn btn-outline btn-small" onClick={() => actions.addPersonal({ title: `Nộp: ${a.title}`, type: "Bài tập", level: "Vừa", dueDate: a.dueDate, hours: 4 })}>+ Thêm hạn nộp vào lịch của tôi</button>)}
+          {canEdit && project && <button className="btn btn-outline btn-small" onClick={onEdit}>✎ Sửa</button>}
+          {canNote && project && <button className="btn btn-soft btn-small" onClick={onNote}>📝 {a.teamNote ? "Sửa phần bổ sung" : "Bổ sung cho nhóm"}</button>}
           {canManage && project && <>
             <button className="btn btn-outline btn-small" onClick={() => actions.updateAnnouncement(project, a.id, { pinned: !a.pinned }, a.pinned ? "Đã bỏ ghim" : "Đã ghim lên đầu")}>{a.pinned ? "Bỏ ghim" : "Ghim"}</button>
             <button className="btn btn-danger btn-small" onClick={() => { if (window.confirm(`Xoá bài "${a.title}"?`)) actions.deleteAnnouncement(project, a); }}>Xoá</button>
@@ -179,10 +216,14 @@ function AnnCard({ a, project, isNew: fresh, canManage, canSchedule, scheduled }
     );
 }
 
-function Composer({ targets, onClose, onSubmit }) {
+function Composer({ targets, initial, onClose, onSubmit }) {
+  const editing = Boolean(initial);
   const [chosen, setChosen] = useState(() => new Set(targets.map(p => p.id)));
-  const [form, setForm] = useState({ kind: "topic", title: "", body: "", dueDate: "", pinned: false });
-  const [links, setLinks] = useState([{ id: uid("l"), name: "", url: "" }]);
+  const [form, setForm] = useState({
+    kind: initial?.kind || "topic", title: initial?.title || "", body: initial?.body || "",
+    dueDate: initial?.dueDate || "", pinned: Boolean(initial?.pinned)
+  });
+  const [links, setLinks] = useState(() => (initial?.links?.length ? initial.links.map(l => ({ ...l })) : [{ id: uid("l"), name: "", url: "" }]));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
@@ -210,9 +251,9 @@ function Composer({ targets, onClose, onSubmit }) {
   };
 
   return (
-    <Modal title="Đăng đề tài / tài liệu" onClose={onClose} wide>
+    <Modal title={editing ? "Sửa bài đăng" : "Đăng đề tài / tài liệu"} onClose={onClose} wide>
       <form onSubmit={submit}>
-        {targets.length > 1 && (
+        {!editing && targets.length > 1 && (
           <Field label="Gửi cho nhóm" hint="Giảng viên dạy nhiều nhóm có thể đăng một lần cho tất cả.">
             <div className="dep-list">
               {targets.map(p => (
@@ -260,7 +301,60 @@ function Composer({ targets, onClose, onSubmit }) {
         {error && <div className="form-error">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={onClose}>Huỷ</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Đang đăng..." : "Đăng bài"}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? "Đang lưu..." : editing ? "Lưu thay đổi" : "Đăng bài"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// Nhóm trưởng bổ sung ghi chú + link riêng cho nhóm vào bài của giảng viên (không sửa nội dung gốc)
+function TeamNoteModal({ project, post, onClose }) {
+  const { user, actions } = useApp();
+  const [text, setText] = useState(post.teamNote?.text || "");
+  const [links, setLinks] = useState(() => (post.teamNote?.links?.length ? post.teamNote.links.map(l => ({ ...l })) : [{ id: uid("l"), name: "", url: "" }]));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const setLink = (id, k) => e => setLinks(ls => ls.map(l => (l.id === id ? { ...l, [k]: e.target.value } : l)));
+
+  const save = async e => {
+    e.preventDefault();
+    const filled = links.filter(l => l.url.trim());
+    const bad = filled.find(l => !isValidUrl(l.url));
+    if (bad) return setError(`Link "${bad.url}" không hợp lệ.`);
+    const clean = filled.map(l => ({ id: l.id, url: normalizeUrl(l.url), name: l.name.trim() || linkKind(normalizeUrl(l.url)) }));
+    const teamNote = text.trim() || clean.length ? { text: text.trim(), links: clean, by: user.id, byName: user.name, at: new Date().toISOString() } : null;
+    setBusy(true);
+    try {
+      await actions.updateAnnouncement(project, post.id, { teamNote }, teamNote ? "Đã lưu phần bổ sung cho nhóm" : "Đã xoá phần bổ sung");
+      onClose();
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title="Bổ sung cho nhóm" onClose={onClose} wide>
+      <form onSubmit={save}>
+        <div className="callout callout-purple">
+          Bài gốc của <b>{post.byName}</b> được giữ nguyên. Phần bổ sung hiện ngay bên dưới bài, dành cho <b>{project.name}</b> (giảng viên của nhóm cũng xem được).
+        </div>
+        <Field label="Ghi chú cho nhóm" htmlFor="tn-text" hint="VD: Nhóm mình chọn chủ đề Gen Z & TikTok Shop. Lan làm slide, Đạt làm khảo sát.">
+          <textarea id="tn-text" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Phân công, cách hiểu đề, lưu ý riêng của nhóm..." />
+        </Field>
+        <div className="dep-label">Link thêm của nhóm (tuỳ chọn)</div>
+        <div className="ann-link-rows">
+          {links.map(l => (
+            <div key={l.id} className="ann-link-row">
+              <input value={l.url} onChange={setLink(l.id, "url")} placeholder="Link Google Docs/Drive của nhóm..." aria-label="Link" />
+              <input value={l.name} onChange={setLink(l.id, "name")} placeholder="Tên hiển thị (tuỳ chọn)" aria-label="Tên" />
+              {links.length > 1 && <button type="button" className="icon-mini" onClick={() => setLinks(ls => ls.filter(x => x.id !== l.id))} title="Bỏ">×</button>}
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn btn-soft btn-small" onClick={() => setLinks(ls => [...ls, { id: uid("l"), name: "", url: "" }])}>+ Thêm link</button>
+        {error && <div className="form-error">{error}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Huỷ</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? "Đang lưu..." : "Lưu phần bổ sung"}</button>
         </div>
       </form>
     </Modal>
