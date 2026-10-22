@@ -46,9 +46,15 @@ async function guard(promise) {
   try { return await promise; } catch (e) { throw friendly(e); }
 }
 
+// Tên vừa nhập khi đăng ký: Firebase báo "đã đăng nhập" trước khi kịp lưu displayName,
+// nên giữ tạm tên này để không lấy nhầm phần đầu email làm tên.
+let pendingName = "";
+const profileNames = {};
+
 function toUser(fbUser) {
   if (!fbUser) return null;
-  return { id: fbUser.uid, name: fbUser.displayName || fbUser.email.split("@")[0], email: fbUser.email };
+  const name = fbUser.displayName || pendingName || profileNames[fbUser.uid] || fbUser.email.split("@")[0];
+  return { id: fbUser.uid, name, email: fbUser.email };
 }
 
 async function uniqueCode() {
@@ -68,7 +74,13 @@ export const backend = {
   // ---------- Xác thực ----------
   onAuth(cb) {
     authListeners.add(cb);
-    const unsub = onAuthStateChanged(auth, u => cb(toUser(u)));
+    const unsub = onAuthStateChanged(auth, async u => {
+      // Tài khoản cũ chưa có displayName: lấy tên từ hồ sơ users/{uid}
+      if (u && !u.displayName && !pendingName && !profileNames[u.uid]) {
+        try { const snap = await getDoc(doc(fs, "users", u.uid)); if (snap.exists() && snap.data().name) profileNames[u.uid] = snap.data().name; } catch { /* bỏ qua */ }
+      }
+      cb(toUser(u));
+    });
     return () => { authListeners.delete(cb); unsub(); };
   },
 
@@ -79,8 +91,11 @@ export const backend = {
   },
 
   async signUp(name, email, password) {
-    const cred = await guard(createUserWithEmailAndPassword(auth, email.trim(), password));
+    pendingName = name.trim();
+    let cred;
+    try { cred = await guard(createUserWithEmailAndPassword(auth, email.trim(), password)); } catch (e) { pendingName = ""; throw e; }
     await updateProfile(cred.user, { displayName: name.trim() });
+    pendingName = "";
     await setDoc(doc(fs, "users", cred.user.uid), { name: name.trim(), email: cred.user.email, createdAt: nowIso() });
     const user = toUser(auth.currentUser);
     authListeners.forEach(fn => fn(user)); // cập nhật tên hiển thị ngay sau khi đăng ký
