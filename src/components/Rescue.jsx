@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty, Modal } from "./ui.jsx";
 import { suggestHelper } from "../lib/risk.js";
-import { addDays, daysBetween, formatDate, formatShort, todayStr, parseDate } from "../lib/date.js";
+import { addDays, daysBetween, daysUntil, formatDate, formatShort, todayStr, parseDate } from "../lib/date.js";
 import { isDone, memberName, roleOf, isAssignedTo, workers } from "../lib/task.js";
 import { buildRescuePlan, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
@@ -385,6 +385,92 @@ export function RescueIntro() {
 }
 
 // ---------- Phòng cứu hộ của một nhóm ----------
+// ---------- Trung tâm điều phối hằng ngày: luôn có việc cụ thể để làm, kể cả khi nhóm đang kịp ----------
+export function TodayBoard({ project }) {
+  const { tasksByProject, forecasts, user, openModal, notify } = useApp();
+  const tasks = tasksByProject[project.id] || [];
+  const f = forecasts[project.id];
+  const today = todayStr();
+  const isLeader = roleOf(project, user.id) === "leader";
+  const open = tasks.filter(t => !isDone(t) && f.tasks[t.id]);
+  const owner = t => memberName(project, t.assigneeId);
+
+  // Hôm nay ai làm việc gì (theo lịch UniPlan xếp: mỗi người làm lần lượt, ~2 giờ/ngày)
+  const todayWork = open
+    .filter(t => t.status !== "submitted" && f.tasks[t.id].duration > 0 && f.tasks[t.id].start <= today && f.tasks[t.id].finish >= today)
+    .sort((a, b) => owner(a).localeCompare(owner(b)));
+  // Sắp đến hạn mà chưa nộp kết quả
+  const dueNoResult = open
+    .filter(t => t.status !== "submitted" && !(t.handoffs || []).length && daysUntil(t.dueDate) <= 3)
+    .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
+  // Lâu không cập nhật
+  const quiet = open
+    .filter(t => t.status !== "submitted" && t.assigneeId && t.assigneeId !== "all" && f.tasks[t.id].silentDays >= 2)
+    .sort((a, b) => f.tasks[b.id].silentDays - f.tasks[a.id].silentDays);
+  const done = tasks.filter(isDone).length;
+
+  const sendDigest = async () => {
+    const v = verdict(f);
+    const lines = [
+      `📊 [${project.name}] Bản tin tiến độ ${formatShort(today)}`,
+      `⏱ Về đích dự kiến: ${f.finish ? niceDate(f.finish) : "—"} (deadline ${formatShort(project.deadline)}) – ${v.text}`,
+      `✅ Đã xong: ${done}/${tasks.length} việc`,
+      "",
+      "📌 Hôm nay:",
+      ...(todayWork.length ? todayWork.map(t => `- ${owner(t)}: ${t.title} (~${Math.min(DAILY_HOURS, Math.ceil(f.tasks[t.id].remaining))} giờ)`) : ["- Không có việc nào xếp cho hôm nay"]),
+      ...(dueNoResult.length ? ["", "⚠️ Sắp hạn mà chưa nộp kết quả:", ...dueNoResult.map(t => `- ${t.title} (${owner(t)}) – hạn ${formatShort(t.dueDate)}`)] : []),
+      ...(quiet.length ? ["", "🔕 Chưa cập nhật: " + [...new Set(quiet.map(t => `${owner(t)} (${f.tasks[t.id].silentDays} ngày)`))].join(", ")] : []),
+      "",
+      `👉 Mở UniPlan bấm "Cập nhật nhanh" (10 giây): ${window.location.origin}`
+    ];
+    const ok = await copyText(lines.join("\n"));
+    notify(ok ? "Đã sao chép bản tin – dán vào nhóm Zalo." : "Không sao chép được.", ok ? "success" : "error");
+  };
+
+  const openTask = t => openModal("taskDetail", { projectId: project.id, taskId: t.id, checkin: isAssignedTo(t, user.id) });
+  const Row = ({ t, right, tone }) => (
+    <button className={`tb-row ${tone || ""}`} onClick={() => openTask(t)}>
+      <Avatar name={owner(t)} id={t.assigneeId} size={26} />
+      <span className="tb-text"><b>{t.title}</b><small>{owner(t)}{t.assigneeId === user.id ? " (bạn)" : ""}</small></span>
+      <span className="tb-right">{right}</span>
+    </button>
+  );
+
+  return (
+    <div className="today-board">
+      <div className="tb-head">
+        <div><b>Hôm nay nhóm cần làm gì?</b><span>UniPlan tự xếp lịch từ số giờ còn lại của từng việc – bấm vào việc để cập nhật hoặc nhắc.</span></div>
+        {isLeader && <button className="btn btn-primary" onClick={sendDigest}>📋 Gửi bản tin vào Zalo</button>}
+      </div>
+      <div className="tb-cols">
+        <div className="tb-col">
+          <div className="tb-col-head"><i className="tb-dot blue" />Việc của hôm nay <em>{todayWork.length}</em></div>
+          {todayWork.length ? todayWork.map(t => <Row key={t.id} t={t} right={`~${Math.min(DAILY_HOURS, Math.ceil(f.tasks[t.id].remaining))} giờ`} />)
+            : <div className="tb-empty">Không có việc nào xếp cho hôm nay.</div>}
+        </div>
+        <div className="tb-col">
+          <div className="tb-col-head"><i className="tb-dot red" />Sắp hạn, chưa nộp <em>{dueNoResult.length}</em></div>
+          {dueNoResult.length ? dueNoResult.map(t => { const n = daysUntil(t.dueDate); return <Row key={t.id} t={t} tone={n < 0 ? "bad" : n <= 1 ? "warn" : ""} right={n < 0 ? `quá ${-n} ngày` : n === 0 ? "hôm nay" : `còn ${n} ngày`} />; })
+            : <div className="tb-empty">3 ngày tới không có việc nào sắp hạn mà chưa nộp.</div>}
+        </div>
+        <div className="tb-col">
+          <div className="tb-col-head"><i className="tb-dot amber" />Chưa cập nhật <em>{quiet.length}</em></div>
+          {quiet.length ? quiet.map(t => (
+            <div key={t.id} className="tb-row-wrap">
+              <Row t={t} tone={f.tasks[t.id].silentDays >= SILENT_DAYS ? "warn" : ""} right={`${f.tasks[t.id].silentDays} ngày`} />
+              {isLeader && <NudgeButton project={project} task={t} />}
+            </div>
+          )) : <div className="tb-empty">Mọi người đều cập nhật trong 2 ngày qua.</div>}
+        </div>
+      </div>
+      <details className="tb-how">
+        <summary>UniPlan tính dự báo thế nào?</summary>
+        <p>Mỗi việc còn lại = <b>số giờ ước tính × (1 − % đã làm)</b>. Mỗi người làm khoảng <b>{DAILY_HOURS} giờ/ngày</b>, lần lượt từng việc; việc phải chờ thì bắt đầu sau khi việc trước xong. Từ đó ra ngày xong của từng việc và cả nhóm. Dự báo tự cập nhật mỗi khi có người <b>bấm “Cập nhật nhanh”, nộp kết quả hoặc đổi phân công</b> – nhập số giờ khi giao việc càng sát thì dự báo càng đúng.</p>
+      </details>
+    </div>
+  );
+}
+
 export function RescueRoom({ project }) {
   const { forecasts, tasksByProject, user, openModal } = useApp();
   const f = forecasts[project.id];
@@ -403,6 +489,7 @@ export function RescueRoom({ project }) {
   return (
     <div className="rescue-room">
       <ForecastStrip project={project} forecast={f} />
+      <TodayBoard project={project} />
       {isLeader && <FasterRoute project={project} />}
       {!isLeader && <MyImpact project={project} />}
       {isLeader && <Bottlenecks project={project} f={f} tasks={tasks} isLeader />}
