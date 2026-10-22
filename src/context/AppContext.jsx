@@ -205,9 +205,9 @@ export function AppProvider({ children }) {
       setChecklist: (project, task, checklist) => run(() => backend.updateTask(project.id, task.id, {
         checklist, ...(isAssignedTo(task, user.id) ? { lastUpdateAt: nowIso() } : {})
       })),
-      recordNudge: async (project, task, level) => {
-        const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, at: nowIso(), level }];
-        await run(() => backend.updateTask(project.id, task.id, { nudges }));
+      recordNudge: async (project, task, level, { msg = "", channel = "app" } = {}, success) => {
+        const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, byName: user.name, at: nowIso(), level, msg, channel }];
+        await run(() => backend.updateTask(project.id, task.id, { nudges }), success);
         log(project.id, `đã nhắc ${memberName(project, task.assigneeId)} (mức ${level}) về "${task.title}"`);
       },
       applyRescuePlan: async (project, steps) => {

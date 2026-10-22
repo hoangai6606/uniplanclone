@@ -1,5 +1,5 @@
 // PHÒNG CỨU HỘ – giao diện của tính năng cứu tiến độ (dự báo, điểm nguy cơ, kế hoạch cứu, nhắc leo thang).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty, Modal } from "./ui.jsx";
 import { suggestHelper } from "../lib/risk.js";
@@ -8,6 +8,7 @@ import { isDone, memberName, roleOf, isAssignedTo, workers } from "../lib/task.j
 import { buildRescuePlan, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
 import { navigate } from "../lib/router.js";
+import { pendingNudge, nudgesFor } from "../lib/nudges.js";
 
 const LEVEL = {
   critical: { label: "Nguy cấp", cls: "lv-critical" },
@@ -95,18 +96,63 @@ export function NudgeButton({ project, task, small = true }) {
   const tasks = tasksByProject[project.id] || [];
   const impact = [...new Set(tasks.filter(t => !isDone(t) && (t.dependsOn || []).includes(task.id)).map(t => memberName(project, t.assigneeId)))];
 
-  const send = async () => {
-    const msg = nudgeMessage(level, project, task, { impact, fmtDate: formatDate, link: window.location.origin });
-    const ok = await copyText(msg);
-    if (!ok) return notify("Không sao chép được, hãy thử lại.", "error");
-    await actions.recordNudge(project, task, level);
-    notify(`Đã sao chép tin "${info.label}". Dán vào Zalo/Messenger ${level === 3 ? "nhóm" : level === 4 ? "gửi giảng viên" : `cho ${memberName(project, task.assigneeId)}`}.`, "success");
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const owner = memberName(project, task.assigneeId);
+  const ownerEmail = project.members?.[task.assigneeId]?.email || "";
+  const teacherEmails = Object.values(project.members || {}).filter(m => m.role === "teacher").map(m => m.email).filter(Boolean);
+  // Mức 4 (báo giảng viên): email gửi giảng viên, đồng gửi người làm
+  const to = level === 4 && teacherEmails.length ? teacherEmails.join(",") : ownerEmail;
+  const cc = level === 4 && teacherEmails.length && ownerEmail ? ownerEmail : "";
+
+  const start = () => { setMsg(nudgeMessage(level, project, task, { impact, fmtDate: formatDate, link: window.location.origin })); setOpen(true); };
+  const send = async channel => {
+    setBusy(true);
+    try {
+      if (channel === "zalo") {
+        const ok = await copyText(msg);
+        if (!ok) { notify("Không sao chép được, hãy thử lại.", "error"); return; }
+      }
+      if (channel === "email") {
+        const subject = `[UniPlan] ${level === 4 ? "Báo cáo" : "Nhắc"}: ${task.title} – hạn ${formatDate(task.dueDate)}`;
+        window.location.href = `mailto:${to}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
+      }
+      await actions.recordNudge(project, task, level, { msg, channel },
+        channel === "zalo" ? `Đã gửi trong UniPlan và sao chép tin – dán vào Zalo cho ${owner}.`
+          : channel === "email" ? `Đã gửi trong UniPlan và mở thư gửi ${level === 4 && teacherEmails.length ? "giảng viên" : owner}.`
+            : `Đã gửi thông báo tới ${owner}. Họ sẽ thấy ngay khi mở UniPlan.`);
+      setOpen(false);
+    } catch { /* toast */ } finally { setBusy(false); }
   };
 
   return (
-    <button className={`btn ${small ? "btn-small" : ""} nudge-btn nudge-${info.tone}`} onClick={send} title="Sao chép tin nhắn và ghi lại lần nhắc">
-      ✉ {info.label}
-    </button>
+    <>
+      <button className={`btn ${small ? "btn-small" : ""} nudge-btn nudge-${info.tone}`} onClick={start} title={`Gửi thông báo nhắc tới ${owner}`}>
+        ✉ {info.label}
+      </button>
+      {open && (
+        <Modal title={`📣 ${info.label} – ${owner}`} onClose={() => setOpen(false)}>
+          <div className="nudge-modal">
+            <div className="nm-task"><b>{task.title}</b><span>Hạn {formatDate(task.dueDate)} · đã nhắc {(task.nudges || []).length} lần</span></div>
+            <label htmlFor="nm-msg">Nội dung (sửa được)</label>
+            <textarea id="nm-msg" rows={6} value={msg} onChange={e => setMsg(e.target.value)} />
+            <div className="nm-channels">
+              <button className="nm-ch primary" disabled={busy || !msg.trim()} onClick={() => send("app")}>
+                <b>🔔 Gửi trong UniPlan</b><span>{owner} thấy ngay trên chuông, banner đỏ và thông báo trên máy</span>
+              </button>
+              <button className="nm-ch" disabled={busy || !msg.trim() || !to} onClick={() => send("email")}>
+                <b>✉ Gửi kèm email</b><span>{to ? `Mở thư tới ${to}` : "Thành viên chưa có email"}</span>
+              </button>
+              <button className="nm-ch" disabled={busy || !msg.trim()} onClick={() => send("zalo")}>
+                <b>💬 Gửi kèm Zalo</b><span>Sao chép tin để dán vào Zalo</span>
+              </button>
+            </div>
+            <small className="field-hint">Cả 3 cách đều lưu thông báo trong UniPlan. Thông báo tự biến mất khi {owner} cập nhật tiến độ hoặc nộp kết quả.</small>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -385,9 +431,63 @@ export function RescueIntro() {
 }
 
 // ---------- Phòng cứu hộ của một nhóm ----------
+// ---------- Hộp thư nhắc của người được giao việc (hiện ở mọi trang) ----------
+const NOTIFIED_KEY = uid => `uniplan_notified_${uid}`;
+
+export function NudgeInbox() {
+  const { user, projects, tasksByProject, openModal } = useApp();
+  const list = useMemo(() => (user ? nudgesFor(user.id, projects, tasksByProject) : []), [user, projects, tasksByProject]);
+  const [expanded, setExpanded] = useState(null);
+  const [perm, setPerm] = useState(() => (typeof Notification === "undefined" ? "unsupported" : Notification.permission));
+
+  // Thông báo bật lên trên máy cho lời nhắc mới (mỗi lời nhắc chỉ báo 1 lần)
+  useEffect(() => {
+    if (!user || !list.length || perm !== "granted") return;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(NOTIFIED_KEY(user.id)) || "[]"); } catch { /* bỏ qua */ }
+    const fresh = list.filter(x => !seen.includes(x.nudge.id));
+    for (const x of fresh) {
+      try {
+        const n = new Notification(`📣 ${x.nudge.byName || "Nhóm trưởng"} nhắc bạn`, { body: `${x.task.title} – hạn ${formatShort(x.task.dueDate)} (${x.project.name})`, tag: x.nudge.id, icon: "/favicon.svg" });
+        n.onclick = () => { window.focus(); openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id, checkin: true }); };
+      } catch { /* trình duyệt chặn */ }
+    }
+    if (fresh.length) try { localStorage.setItem(NOTIFIED_KEY(user.id), JSON.stringify([...seen, ...fresh.map(x => x.nudge.id)].slice(-200))); } catch { /* bỏ qua */ }
+  }, [list, perm, user, openModal]);
+
+  if (!list.length) return null;
+  const askPermission = async () => { try { setPerm(await Notification.requestPermission()); } catch { /* bỏ qua */ } };
+
+  return (
+    <div className="nudge-inbox" role="alert">
+      <div className="ni-head">
+        <span className="ni-bell">📣</span>
+        <div><b>Bạn đang được nhắc {list.length > 1 ? `ở ${list.length} việc` : ""}</b><span>Cập nhật tiến độ hoặc nộp kết quả là thông báo tự tắt.</span></div>
+        {perm === "default" && <button className="btn btn-glass btn-small" onClick={askPermission}>Bật thông báo trên máy</button>}
+      </div>
+      {list.map(x => {
+        const d = daysUntil(x.task.dueDate);
+        return (
+          <div key={x.nudge.id} className="ni-item">
+            <div className="ni-text">
+              <b>{x.task.title}</b>
+              <small>{x.nudge.byName || "Nhóm trưởng"} nhắc{x.count > 1 ? ` (lần ${x.count})` : ""} · {x.project.name} · {d < 0 ? `quá hạn ${-d} ngày` : d === 0 ? "hạn hôm nay" : `còn ${d} ngày`}</small>
+              {x.nudge.msg && (expanded === x.nudge.id ? <p className="ni-msg">{x.nudge.msg}</p> : <button className="link-btn ni-more" onClick={() => setExpanded(x.nudge.id)}>Xem lời nhắn</button>)}
+            </div>
+            <div className="ni-actions">
+              <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id, checkin: true })}>⏱ Cập nhật nhanh</button>
+              <button className="btn btn-outline btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id })}>Nộp kết quả / Cần hỗ trợ</button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---------- Trung tâm điều phối hằng ngày: luôn có việc cụ thể để làm, kể cả khi nhóm đang kịp ----------
 export function TodayBoard({ project }) {
-  const { tasksByProject, forecasts, user, openModal, notify } = useApp();
+  const { tasksByProject, forecasts, user, openModal, notify, actions } = useApp();
   const tasks = tasksByProject[project.id] || [];
   const f = forecasts[project.id];
   const today = todayStr();
@@ -408,6 +508,20 @@ export function TodayBoard({ project }) {
     .filter(t => t.status !== "submitted" && t.assigneeId && t.assigneeId !== "all" && f.tasks[t.id].silentDays >= 2)
     .sort((a, b) => f.tasks[b.id].silentDays - f.tasks[a.id].silentDays);
   const done = tasks.filter(isDone).length;
+  // Gửi thông báo trong UniPlan cho mọi việc trễ / sắp hạn chưa nộp / im lặng – bỏ qua việc đang có lời nhắc chưa phản hồi
+  const toNudge = [...new Map([...dueNoResult, ...quiet].map(t => [t.id, t])).values()]
+    .filter(t => t.assigneeId && t.assigneeId !== "all" && !pendingNudge(t));
+  const nudgeAll = async () => {
+    const names = [...new Set(toNudge.map(owner))].join(", ");
+    if (!window.confirm(`Gửi thông báo nhắc trong UniPlan tới: ${names}?\n\n${toNudge.map(t => `• ${t.title} (${owner(t)})`).join("\n")}`)) return;
+    try {
+      for (const t of toNudge) {
+        const level = nextNudgeLevel(t);
+        await actions.recordNudge(project, t, level, { msg: nudgeMessage(level, project, t, { fmtDate: formatDate, link: window.location.origin }), channel: "app" });
+      }
+      notify(`Đã gửi thông báo tới ${names}.`, "success");
+    } catch { /* toast */ }
+  };
 
   const sendDigest = async () => {
     const v = verdict(f);
@@ -440,7 +554,12 @@ export function TodayBoard({ project }) {
     <div className="today-board">
       <div className="tb-head">
         <div><b>Hôm nay nhóm cần làm gì?</b><span>UniPlan tự xếp lịch từ số giờ còn lại của từng việc – bấm vào việc để cập nhật hoặc nhắc.</span></div>
-        {isLeader && <button className="btn btn-primary" onClick={sendDigest}>📋 Gửi bản tin vào Zalo</button>}
+        {isLeader && (
+          <div className="tb-actions">
+            {toNudge.length > 0 && <button className="btn btn-danger" onClick={nudgeAll}>📣 Nhắc tất cả ({toNudge.length})</button>}
+            <button className="btn btn-primary" onClick={sendDigest}>📋 Gửi bản tin vào Zalo</button>
+          </div>
+        )}
       </div>
       <div className="tb-cols">
         <div className="tb-col">

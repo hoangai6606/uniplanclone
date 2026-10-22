@@ -7,6 +7,8 @@ import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
 import { isDone, roleOf, memberName } from "../lib/task.js";
 import { useSeen } from "../lib/seen.js";
+import { nudgesFor } from "../lib/nudges.js";
+import { NudgeInbox } from "./Rescue.jsx";
 
 const NAV = [
   { path: "/", icon: "⌂", label: "Tổng quan" },
@@ -24,6 +26,10 @@ function useNotifications() {
   return useMemo(() => {
     if (!user) return [];
     const items = [];
+    nudgesFor(user.id, projects, tasksByProject).forEach(x => items.push({
+      id: `nd:${x.nudge.id}`, level: "high", title: `📣 ${x.nudge.byName || "Nhóm trưởng"} nhắc bạn: ${x.task.title}`,
+      meta: x.project.name, go: `/projects/${x.project.id}?tab=tasks&task=${x.task.id}`
+    }));
     projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).forEach(p => items.push({
       id: `fc:${p.id}`, level: "high", title: `${p.name} dự kiến trễ ${-forecasts[p.id].slack} ngày`,
       meta: "Mở phòng cứu hộ để lập kế hoạch cứu", go: roleOf(p, user.id) === "leader" ? "/rescue" : `/projects/${p.id}?tab=rescue`
@@ -261,6 +267,7 @@ export default function Layout({ title, subtitle, children }) {
             <button className="btn btn-primary hide-mobile" onClick={() => openModal("deadline")}>+ Thêm deadline</button>
           </div>
         </header>
+        <NudgeInbox />
         {children}
       </main>
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
