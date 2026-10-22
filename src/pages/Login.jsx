@@ -39,7 +39,8 @@ export default function Login() {
           <span>UniPlan</span>
         </div>
         <h1><span className="hl">Google Maps</span> cho bài nhóm.</h1>
-        <p>Trello, Notion giúp bạn <i>ghi</i> việc. UniPlan cho bạn biết <b>nhóm về đích ngày nào</b>, <b>đang kẹt ở đâu</b>, và <b>đường nhanh hơn</b> để kịp deadline – trước khi quá muộn.</p>
+        <p><b>Phát hiện ai chưa làm và giúp nhóm xử lý trước khi trễ deadline.</b> Trello, Notion, ClickUp làm được nhưng nhóm phải tự thiết lập – UniPlan có sẵn một luồng duy nhất:</p>
+        <ol className="flow-mini">{["Giao việc", "Nộp kết quả", "Cảnh báo", "Cứu deadline"].map((s, i) => <li key={s}><b>{i + 1}</b>{s}</li>)}</ol>
         <HeroSlider slides={SLIDES} />
         <ul className="value-list">
           {VALUES.map(([icon, t, d]) => (

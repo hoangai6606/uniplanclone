@@ -122,7 +122,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
       )}
 
       {task.expectedOutput && (
-        <div className="output-box"><span>Đầu ra cần bàn giao</span>{task.expectedOutput}</div>
+        <div className="output-box"><span>Đầu ra cần bàn giao</span>{task.expectedOutput}<small className="output-rule">Việc chỉ tính hoàn thành khi đã nộp file/link kết quả và nhóm trưởng duyệt.</small></div>
       )}
       {task.description && <p className="detail-desc">{task.description}</p>}
       {task.link && <p><ExternalLink href={task.link}>↗ Mở tài liệu liên quan ({linkKind(task.link)})</ExternalLink></p>}

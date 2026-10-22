@@ -197,6 +197,7 @@ export const backend = {
       course: input.course || "",
       description: input.description || "",
       deadline: input.deadline,
+      bufferDays: input.bufferDays ?? 2,
       leaderId: user.id,
       memberIds: [user.id],
       members: { [user.id]: { name: user.name, email: user.email, role: "leader" } },

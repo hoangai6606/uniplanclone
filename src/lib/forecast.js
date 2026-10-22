@@ -12,6 +12,13 @@ import { PRIORITY } from "./constants.js";
 
 export const DAILY_HOURS = 2;
 export const SILENT_DAYS = 3;
+// "Deadline an toàn": hạn nội bộ của nhóm sớm hơn hạn nộp thật, để còn thời gian ghép bài và sửa
+export const DEFAULT_BUFFER_DAYS = 2;
+export function safeDeadlineOf(project) {
+  if (!project?.deadline) return null;
+  const buffer = Number.isFinite(Number(project.bufferDays)) ? Number(project.bufferDays) : DEFAULT_BUFFER_DAYS;
+  return addDays(project.deadline, -Math.max(0, buffer));
+}
 
 const maxDate = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
 const dayOf = iso => (iso ? toDateStr(new Date(iso)) : null);
@@ -127,6 +134,8 @@ export function forecastProject(project, tasks, today = todayStr()) {
   const finish = order.reduce((m, t) => maxDate(m, out[t.id].finish), null);
   const deadline = project.deadline || null;
   const slack = finish && deadline ? daysBetween(finish, deadline) : 0;
+  const safeDeadline = safeDeadlineOf(project);
+  const safeSlack = finish && safeDeadline ? daysBetween(finish, safeDeadline) : 0;
 
   // Đường găng: lần ngược từ việc xong muộn nhất theo "nguyên nhân" bắt đầu muộn
   const criticalPath = [];
@@ -163,6 +172,14 @@ export function forecastProject(project, tasks, today = todayStr()) {
       add(Math.min(25, 10 + 3 * (f.silentDays - SILENT_DAYS)), `${owner} ${f.silentDays} ngày không cập nhật`, "bad");
     }
     if (t.checkpointDate && t.checkpointDate < today && !(t.handoffs || []).length && t.status !== "submitted") add(15, "Lỡ mốc bàn giao nháp");
+    // Vấn đề "báo đã làm nhưng chưa có kết quả": tự báo tiến độ cao mà chưa nộp file/link nào
+    const ckNow = lastCheckin(t);
+    const noResult = !(t.handoffs || []).length && t.status !== "submitted";
+    if (noResult && ckNow && Number(ckNow.pct) >= 70 && dueIn <= 2) {
+      add(15, `Báo đã làm ${ckNow.pct}% nhưng chưa nộp kết quả nào`, "bad");
+    } else if (noResult && dueIn >= 0 && dueIn <= 2 && t.assigneeId !== ALL) {
+      add(10, `Còn ${dueIn === 0 ? "hôm nay" : `${dueIn} ngày`} mà chưa nộp file/link kết quả`);
+    }
     if (t.status === "help") add(10, t.helpNote ? `Đang cần hỗ trợ: “${t.helpNote}”` : "Thành viên đang báo cần hỗ trợ");
     if (t.status === "changes" && dueIn <= 2) add(10, "Bị yêu cầu sửa và sắp hết hạn");
     const lateDep = (t.dependsOn || []).map(id => byId[id]).find(d => d && !isDone(d) && out[d.id] && (out[d.id].slack < 0 || out[d.id].finish >= t.dueDate));
@@ -214,7 +231,7 @@ export function forecastProject(project, tasks, today = todayStr()) {
   });
 
   return {
-    finish, deadline, slack, onTrack: !finish || slack >= 0,
+    finish, deadline, slack, onTrack: !finish || slack >= 0, safeDeadline, safeSlack,
     daysLeft: deadline ? daysBetween(today, deadline) : null,
     tasks: out, criticalPath, members, heat, days,
     openCount: open.length, lateCount: open.filter(t => out[t.id].slack < 0).length, hasTasks: tasks.length > 0

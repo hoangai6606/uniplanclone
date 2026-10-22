@@ -8,7 +8,7 @@ import { PRIORITY, STATUS } from "../lib/constants.js";
 import { normalizeUrl, isValidUrl } from "../lib/utils.js";
 import { navigate } from "../lib/router.js";
 import TaskDetail from "./TaskDetail.jsx";
-import { previewAssignment } from "../lib/forecast.js";
+import { previewAssignment, safeDeadlineOf, DEFAULT_BUFFER_DAYS } from "../lib/forecast.js";
 
 function Actions({ onCancel, submitLabel, busy }) {
   return (
@@ -101,6 +101,7 @@ function ProjectModal({ onClose, project }) {
     course: project?.course || "",
     description: project?.description || "",
     deadline: project?.deadline || addDays(todayStr(), 14),
+    bufferDays: project?.bufferDays ?? DEFAULT_BUFFER_DAYS,
     template: ""
   });
   const [busy, wrap] = useBusy();
@@ -111,7 +112,7 @@ function ProjectModal({ onClose, project }) {
   return (
     <Modal title={editing ? "Sửa thông tin nhóm" : "Tạo nhóm mới"} onClose={onClose}>
       <form onSubmit={wrap(async () => {
-        const input = { name: form.name.trim(), course: form.course.trim(), description: form.description.trim(), deadline: form.deadline };
+        const input = { name: form.name.trim(), course: form.course.trim(), description: form.description.trim(), deadline: form.deadline, bufferDays: Math.max(0, Number(form.bufferDays) || 0) };
         if (editing) {
           await actions.updateProject(project, input, "đã cập nhật thông tin nhóm");
           onClose();
@@ -130,6 +131,9 @@ function ProjectModal({ onClose, project }) {
           </Field>
           <Field label="Deadline chung" htmlFor="pj-deadline">
             <input id="pj-deadline" type="date" required value={form.deadline} onChange={set("deadline")} />
+          </Field>
+          <Field label="Hạn an toàn: xong trước deadline" htmlFor="pj-buffer" hint={`Nhóm nên xong mọi việc trước ${formatDate(addDays(form.deadline, -(Number(form.bufferDays) || 0)))} để còn thời gian ghép bài, sửa lỗi.`}>
+            <select id="pj-buffer" value={form.bufferDays} onChange={set("bufferDays")}>{[0, 1, 2, 3, 5, 7].map(n => <option key={n} value={n}>{n === 0 ? "Không đặt" : `${n} ngày`}</option>)}</select>
           </Field>
           <Field label="Mô tả bài / dự án" htmlFor="pj-desc" full>
             <textarea id="pj-desc" value={form.description} onChange={set("description")} placeholder="Đề bài, yêu cầu chính của giảng viên..." />
@@ -194,6 +198,8 @@ function TaskFormModal({ onClose, project, task }) {
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const toggleDep = id => setForm(f => ({ ...f, dependsOn: f.dependsOn.includes(id) ? f.dependsOn.filter(x => x !== id) : [...f.dependsOn, id] }));
   const afterDeadline = project.deadline && daysBetween(project.deadline, form.dueDate) > 0;
+  const safe = safeDeadlineOf(project);
+  const afterSafe = !afterDeadline && safe && safe < project.deadline && form.dueDate > safe;
 
   return (
     <Modal title={editing ? "Sửa công việc" : "Giao việc cho thành viên"} onClose={onClose} wide>
@@ -218,6 +224,7 @@ function TaskFormModal({ onClose, project, task }) {
         }
         onClose();
       })}>
+        {/* Bắt đầu nhanh: chỉ cần tên việc, đầu ra, người làm, hạn */}
         <div className="form-grid">
           <Field label="Tên công việc" htmlFor="tk-title" full>
             <input id="tk-title" required autoFocus value={form.title} onChange={set("title")} placeholder="Ví dụ: Viết phần phân tích đối thủ" />
@@ -232,19 +239,8 @@ function TaskFormModal({ onClose, project, task }) {
               <option value={ALL}>Cả nhóm</option>
             </select>
           </Field>
-          <Field label="Mức độ ưu tiên" htmlFor="tk-priority">
-            <select id="tk-priority" value={form.priority} onChange={set("priority")}>
-              {Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Mốc bàn giao nháp" htmlFor="tk-checkpoint" hint="Nộp bản nháp trước để phát hiện trễ sớm.">
-            <input id="tk-checkpoint" type="date" value={form.checkpointDate} onChange={set("checkpointDate")} />
-          </Field>
-          <Field label="Hạn hoàn thành" htmlFor="tk-due" hint={afterDeadline ? `⚠ Sau deadline chung (${formatDate(project.deadline)})` : ""}>
+          <Field label="Hạn hoàn thành" htmlFor="tk-due" hint={afterDeadline ? `⚠ Sau deadline chung (${formatDate(project.deadline)})` : afterSafe ? `⚠ Sau hạn an toàn của nhóm (${formatDate(safe)}) – sát deadline, khó kịp ghép bài` : ""}>
             <input id="tk-due" type="date" required value={form.dueDate} onChange={set("dueDate")} />
-          </Field>
-          <Field label="Ước tính số giờ làm" htmlFor="tk-hours" hint="Dùng để dự báo ngày xong. Sinh viên làm ~2 giờ/ngày cho một môn.">
-            <input id="tk-hours" type="number" min="1" max="200" value={form.hours} onChange={set("hours")} />
           </Field>
           {preview?.task && (
             <div className={`assign-preview full ${preview.task.slack < 0 ? "bad" : preview.after.slack < preview.before.slack ? "warn" : "ok"}`}>
@@ -261,26 +257,42 @@ function TaskFormModal({ onClose, project, task }) {
               )}
             </div>
           )}
-          <Field label="Link tài liệu liên quan" htmlFor="tk-link" full>
-            <input id="tk-link" value={form.link} onChange={set("link")} placeholder="https://docs.google.com/..." />
-          </Field>
-          <Field label="Mô tả / hướng dẫn" htmlFor="tk-desc" full>
-            <textarea id="tk-desc" value={form.description} onChange={set("description")} placeholder="Yêu cầu chi tiết, lưu ý..." />
-          </Field>
-          {others.length > 0 && (
-            <Field label="Cần chờ việc nào xong trước? (phụ thuộc)" full>
-              <div className="dep-list">
-                {others.map(o => (
-                  <label key={o.id} className="dep-item">
-                    <input type="checkbox" checked={form.dependsOn.includes(o.id)} onChange={() => toggleDep(o.id)} />
-                    <span>{o.title}</span>
-                    <small>{memberName(project, o.assigneeId)} · {STATUS[o.status]?.label}</small>
-                  </label>
-                ))}
-              </div>
-            </Field>
-          )}
         </div>
+        <details className="more-fields" open={editing}>
+          <summary>Thêm tuỳ chọn <span>ưu tiên, mốc nháp, số giờ, link, mô tả, việc phải chờ</span></summary>
+          <div className="form-grid">
+            <Field label="Mức độ ưu tiên" htmlFor="tk-priority">
+              <select id="tk-priority" value={form.priority} onChange={set("priority")}>
+                {Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Mốc bàn giao nháp" htmlFor="tk-checkpoint" hint="Nộp bản nháp trước để phát hiện trễ sớm.">
+              <input id="tk-checkpoint" type="date" value={form.checkpointDate} onChange={set("checkpointDate")} />
+            </Field>
+            <Field label="Ước tính số giờ làm" htmlFor="tk-hours" hint="Dùng để dự báo ngày xong. Sinh viên làm ~2 giờ/ngày cho một môn.">
+              <input id="tk-hours" type="number" min="1" max="200" value={form.hours} onChange={set("hours")} />
+            </Field>
+            <Field label="Link tài liệu liên quan" htmlFor="tk-link" full>
+              <input id="tk-link" value={form.link} onChange={set("link")} placeholder="https://docs.google.com/..." />
+            </Field>
+            <Field label="Mô tả / hướng dẫn" htmlFor="tk-desc" full>
+              <textarea id="tk-desc" value={form.description} onChange={set("description")} placeholder="Yêu cầu chi tiết, lưu ý..." />
+            </Field>
+            {others.length > 0 && (
+              <Field label="Cần chờ việc nào xong trước? (phụ thuộc)" full>
+                <div className="dep-list">
+                  {others.map(o => (
+                    <label key={o.id} className="dep-item">
+                      <input type="checkbox" checked={form.dependsOn.includes(o.id)} onChange={() => toggleDep(o.id)} />
+                      <span>{o.title}</span>
+                      <small>{memberName(project, o.assigneeId)} · {STATUS[o.status]?.label}</small>
+                    </label>
+                  ))}
+                </div>
+              </Field>
+            )}
+          </div>
+        </details>
         {error && <div className="form-error">{error}</div>}
         <Actions onCancel={onClose} submitLabel={editing ? "Lưu thay đổi" : "Giao việc"} busy={busy} />
       </form>

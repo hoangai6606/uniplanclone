@@ -1,11 +1,13 @@
 // PHÒNG CỨU HỘ – giao diện của tính năng cứu tiến độ (dự báo, điểm nguy cơ, kế hoạch cứu, nhắc leo thang).
 import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { Avatar, Empty } from "./ui.jsx";
+import { Avatar, Empty, Modal } from "./ui.jsx";
+import { suggestHelper } from "../lib/risk.js";
 import { addDays, daysBetween, formatDate, formatShort, todayStr, parseDate } from "../lib/date.js";
-import { isDone, memberName, roleOf, isAssignedTo } from "../lib/task.js";
-import { buildRescuePlan, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
+import { isDone, memberName, roleOf, isAssignedTo, workers } from "../lib/task.js";
+import { buildRescuePlan, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
+import { navigate } from "../lib/router.js";
 
 const LEVEL = {
   critical: { label: "Nguy cấp", cls: "lv-critical" },
@@ -17,6 +19,7 @@ const LEVEL = {
 export function verdict(f) {
   if (!f.finish) return f.openCount === 0 && !f.hasTasks ? { text: "Chưa có việc", tone: "ok" } : { text: "Đã xong hết việc", tone: "ok" };
   if (f.slack < 0) return { text: `Trễ ${-f.slack} ngày`, tone: "bad" };
+  if (f.safeDeadline && f.safeSlack < 0) return { text: "Qua hạn an toàn – sát nút", tone: "warn" };
   if (f.slack <= 1) return { text: f.slack === 0 ? "Sát nút – không còn dự phòng" : "Kịp nhưng chỉ dư 1 ngày", tone: "warn" };
   return { text: `Kịp hạn · dư ${f.slack} ngày`, tone: "ok" };
 }
@@ -48,10 +51,12 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
   const pos = d => `${Math.min(100, Math.max(0, (daysBetween(today, d) / span) * 100))}%`;
 
   const status = { bad: "Trễ hạn", warn: "Sát nút", ok: "Đúng tiến độ" }[v.tone];
+  const safe = f.safeDeadline && f.safeDeadline < project.deadline ? f.safeDeadline : null;
   const sub = !f.finish ? v.text
     : f.slack < 0 ? `Trễ ${-f.slack} ngày so với deadline ${formatShort(project.deadline)}`
-      : f.slack === 0 ? `Đúng ngày deadline ${formatShort(project.deadline)} – không còn dự phòng`
-        : `Sớm ${f.slack} ngày trước deadline ${formatShort(project.deadline)}`;
+      : safe && f.safeSlack < 0 ? `Kịp deadline ${formatShort(project.deadline)} nhưng qua hạn an toàn ${formatShort(safe)} – không còn thời gian ghép bài, sửa lỗi`
+        : f.slack === 0 ? `Đúng ngày deadline ${formatShort(project.deadline)} – không còn dự phòng`
+          : `Sớm ${f.slack} ngày trước deadline ${formatShort(project.deadline)}${safe ? ` · kịp cả hạn an toàn ${formatShort(safe)}` : ""}`;
 
   return (
     <div className={`eta tone-${v.tone} ${compact ? "compact" : ""}`}>
@@ -73,6 +78,7 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
           <div className="fc-fill" style={{ width: pos(f.finish) }} />
           {f.slack < 0 && <div className="fc-over" style={{ left: pos(project.deadline), width: `calc(${pos(f.finish)} - ${pos(project.deadline)})` }} />}
           <i className="fc-mark today" style={{ left: 0 }}><em>Hôm nay</em></i>
+          {safe && <i className="fc-mark safe" style={{ left: pos(safe) }} title="Hạn an toàn: nhóm nên xong trước ngày này"><em>An toàn {formatShort(safe)}</em></i>}
           <i className="fc-mark deadline" style={{ left: pos(project.deadline) }}><em>Deadline {formatShort(project.deadline)}</em></i>
           <i className="fc-mark finish" style={{ left: pos(f.finish) }}><em>Về đích {formatShort(f.finish)}</em></i>
         </div>
@@ -181,6 +187,7 @@ export function FasterRoute({ project }) {
 export function Bottlenecks({ project, f, tasks, isLeader }) {
   const { user, openModal } = useApp();
   const [all, setAll] = useState(false);
+  const [rescuing, setRescuing] = useState(null);
   const list = tasks.filter(t => !isDone(t) && f.tasks[t.id] && f.tasks[t.id].score >= 25 && (isLeader || isAssignedTo(t, user.id)))
     .sort((a, b) => f.tasks[b.id].score - f.tasks[a.id].score);
   const shown = all ? list : list.slice(0, 3);
@@ -204,6 +211,7 @@ export function Bottlenecks({ project, f, tasks, isLeader }) {
               <span>{memberName(project, t.assigneeId)} · {x.reasons[0]?.text || lv.label}{x.reasons.length > 1 ? ` · +${x.reasons.length - 1} lý do` : ""}</span>
             </div>
             <div className="jam-actions">
+              {isLeader && t.assigneeId !== "all" && t.status !== "submitted" && <button className="btn btn-primary btn-small" onClick={() => setRescuing(t)}>🛟 Cứu deadline</button>}
               {isLeader && t.assigneeId && t.assigneeId !== "all" && t.status !== "submitted" && <NudgeButton project={project} task={t} />}
               {!isLeader && mine && <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: t.id, checkin: true })}>Cập nhật nhanh</button>}
             </div>
@@ -211,7 +219,92 @@ export function Bottlenecks({ project, f, tasks, isLeader }) {
         );
       })}
       {list.length > 3 && <button className="jam-more" onClick={() => setAll(a => !a)}>{all ? "Thu gọn" : `Xem thêm ${list.length - 3} việc`}</button>}
+      {rescuing && <RescueTaskModal project={project} task={rescuing} tasks={tasks} f={f} onClose={() => setRescuing(null)} />}
     </div>
+  );
+}
+
+// ---------- Luồng cứu deadline: Giao việc → Nộp kết quả → Cảnh báo → Cứu deadline ----------
+export function FlowStrip({ project }) {
+  const { tasksByProject, forecasts, user } = useApp();
+  const tasks = tasksByProject[project.id] || [];
+  const f = forecasts[project.id];
+  if (!f || !tasks.length) return null;
+  const isLeader = roleOf(project, user.id) === "leader";
+  const go = tab => navigate(`/projects/${project.id}?tab=${tab}`, { replace: true });
+  const delivered = tasks.filter(t => (t.handoffs || []).length || isDone(t)).length;
+  const waiting = tasks.filter(t => t.status === "submitted").length;
+  const notYet = tasks.filter(t => !isDone(t) && !(t.handoffs || []).length && t.status !== "submitted").length;
+  const alerts = Object.values(f.tasks).filter(x => x.score >= 45).length;
+  const steps = [
+    { n: 1, title: "Giao việc", value: tasks.length, sub: `${tasks.filter(t => !t.assigneeId).length ? `${tasks.filter(t => !t.assigneeId).length} việc chưa có người` : "đều có người, đầu ra, hạn"}`, tone: "ok", tab: "tasks" },
+    { n: 2, title: "Nộp kết quả", value: `${delivered}/${tasks.length}`, sub: `${waiting} chờ duyệt · ${notYet} chưa nộp`, tone: waiting ? "warn" : "ok", tab: "handoffs" },
+    { n: 3, title: "Cảnh báo", value: alerts, sub: alerts ? "việc có nguy cơ trễ" : "chưa có gì đáng lo", tone: alerts ? "bad" : "ok", tab: "rescue" },
+    { n: 4, title: "Cứu deadline", value: f.onTrack ? "✓" : "!", sub: f.onTrack ? "nhóm đang kịp hạn" : isLeader ? "có đường nhanh hơn – mở ngay" : "nhóm trưởng đang xử lý", tone: f.onTrack ? "ok" : "bad", tab: "rescue" }
+  ];
+  return (
+    <div className="flow-strip">
+      {steps.map(s => (
+        <button key={s.n} className={`flow-step tone-${s.tone}`} onClick={() => go(s.tab)}>
+          <span className="flow-n">{s.n}</span>
+          <span className="flow-body"><small>{s.title}</small><b>{s.value}</b><em>{s.sub}</em></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Nút "Cứu deadline" cho 1 việc: thêm người hỗ trợ hoặc chuyển việc ngay ----------
+function RescueTaskModal({ project, task, tasks, f, onClose }) {
+  const { actions } = useApp();
+  const x = f.tasks[task.id];
+  const helper = suggestHelper(project, tasks, task.assigneeId);
+  const people = workers(project).filter(p => p.id !== task.assigneeId);
+  const [to, setTo] = useState(helper?.id || people[0]?.id || "");
+  const [busy, setBusy] = useState(false);
+  const owner = memberName(project, task.assigneeId);
+  const name = memberName(project, to);
+  const remaining = Math.max(1, Math.round(estimateHours(task) * (1 - (x?.progress || 0))));
+  const tomorrow = addDays(todayStr(), 1);
+  const due = task.dueDate >= todayStr() ? task.dueDate : (project.deadline && tomorrow > project.deadline ? project.deadline : tomorrow);
+
+  const run = async fn => { setBusy(true); try { await fn(); onClose(); } catch { /* toast */ } finally { setBusy(false); } };
+  const addHelper = () => run(async () => {
+    const half = Math.max(1, Math.round(remaining / 2));
+    await actions.createTask(project, {
+      title: `Hỗ trợ: ${task.title}`, assigneeId: to, dueDate: due, checkpointDate: "", priority: task.priority, hours: half,
+      expectedOutput: task.expectedOutput ? `Phần chia từ: ${task.expectedOutput}` : `Hỗ trợ ${owner} hoàn thành “${task.title}”`,
+      description: `Cứu deadline: chia việc với ${owner}.`, dependsOn: []
+    });
+    await actions.updateTask(project, task, { hours: Math.max(1, Math.round(estimateHours(task) - half)) }, null, "Đã thêm người hỗ trợ");
+  });
+  const reassign = () => run(() => actions.updateTask(project, task, { assigneeId: to, status: task.status === "help" ? "todo" : task.status },
+    `chuyển "${task.title}" từ ${owner} sang ${name}`, `Đã chuyển việc cho ${name}`));
+
+  return (
+    <Modal title="🛟 Cứu deadline" onClose={onClose}>
+      <div className="rescue-modal">
+        <div className="rm-task">
+          <b>{task.title}</b>
+          <span>{owner} · hạn {formatShort(task.dueDate)} · còn ~{remaining} giờ{x ? ` · dự kiến xong ${formatShort(x.finish)}` : ""}</span>
+          {x?.reasons?.[0] && <span className="txt-bad">{x.reasons[0].text}</span>}
+        </div>
+        <label htmlFor="rm-to">Người nhận</label>
+        <select id="rm-to" value={to} onChange={e => setTo(e.target.value)}>
+          {people.map(p => <option key={p.id} value={p.id}>{p.name}{helper?.id === p.id ? " – gợi ý: ít việc gấp nhất" : ""}</option>)}
+        </select>
+        <div className="rm-options">
+          <button className="rm-option" disabled={busy || !to} onClick={addHelper}>
+            <b>➕ Thêm người hỗ trợ</b>
+            <span>{name} nhận một nửa phần còn lại (~{Math.max(1, Math.round(remaining / 2))} giờ), {owner} vẫn giữ việc.</span>
+          </button>
+          <button className="rm-option" disabled={busy || !to} onClick={reassign}>
+            <b>⇄ Chuyển việc</b>
+            <span>Giao hẳn việc này cho {name}. Dùng khi {owner} không thể tiếp tục.</span>
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

@@ -9,7 +9,8 @@ import { isDone, isOverdue, memberName, roleOf, workers, lastHandoff } from "../
 import { HEALTH_LABEL } from "../lib/risk.js";
 import { STATUS, PRIORITY, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
 import { copyText, uid, normalizeUrl, isValidUrl, linkKind, nowIso } from "../lib/utils.js";
-import { RescueRoom, ForecastStrip, GanttChart, WorkloadHeatmap } from "../components/Rescue.jsx";
+import { RescueRoom, ForecastStrip, FlowStrip } from "../components/Rescue.jsx";
+import TaskSheet from "../components/TaskSheet.jsx";
 
 // ================= Tổng quan =================
 function Overview({ project, tasks, role }) {
@@ -31,6 +32,7 @@ function Overview({ project, tasks, role }) {
 
   return (
     <>
+      <FlowStrip project={project} />
       {fc?.finish && (
         <Card style={{ marginBottom: 18 }} title="Dự báo về đích"
           actions={role !== "teacher" && <button className={`btn btn-small ${fc.onTrack ? "btn-soft" : "btn-primary"}`} onClick={() => navigate(`/projects/${project.id}?tab=rescue`)}>{fc.onTrack ? "Xem chi tiết" : "⚡ Mở phòng cứu hộ"}</button>}>
@@ -40,7 +42,7 @@ function Overview({ project, tasks, role }) {
       <Card style={{ marginBottom: 18 }}>
         <div className="mini-stats">
           <div className="mini-stat"><div className="mini-stat-label">Tiến độ (đã duyệt)</div><div className="mini-stat-value">{progress}%</div></div>
-          <div className="mini-stat"><div className="mini-stat-label">Sức khỏe tiến độ</div><div className="mini-stat-value" style={{ color: a.status === "danger" ? "var(--red)" : a.status === "warning" ? "var(--yellow)" : "var(--green)" }}>{a.health}/100</div></div>
+          <div className="mini-stat"><div className="mini-stat-label">Việc dự kiến trễ</div><div className="mini-stat-value" style={{ color: fc?.lateCount ? "var(--red)" : "var(--green)" }}>{fc?.lateCount || 0}</div></div>
           <div className="mini-stat"><div className="mini-stat-label">Chờ duyệt</div><div className="mini-stat-value">{a.reviewQueue.length}</div></div>
           <div className="mini-stat"><div className="mini-stat-label">Quá hạn</div><div className="mini-stat-value" style={{ color: tasks.some(t => isOverdue(t)) ? "var(--red)" : "var(--green)" }}>{tasks.filter(t => isOverdue(t)).length}</div></div>
         </div>
@@ -48,15 +50,7 @@ function Overview({ project, tasks, role }) {
         <Progress value={progress} />
       </Card>
 
-      <div className="content-grid">
-        <Card title={<>Tình trạng <span className={`badge ${health.badge}`} style={{ marginLeft: 6, verticalAlign: "middle" }}>{health.text}</span></>}
-          description={a.risks.length ? "Các vấn đề UniPlan phát hiện tự động." : "Không phát hiện nguy cơ trễ."}
-          actions={role !== "teacher" && a.risks.length > 0 && <button className="btn btn-soft btn-small" onClick={() => navigate(`/projects/${project.id}?tab=rescue`)}>Xử lý</button>}>
-          <div className="risk-list">
-            {a.risks.length ? a.risks.slice(0, 4).map(r => <RiskCard key={r.id} project={project} risk={r} compact />) : <Empty>Nhóm đang đúng tiến độ.</Empty>}
-          </div>
-        </Card>
-
+      <div style={{ marginBottom: 18 }}>
         <Card title="Sắp đến hạn" description="Các việc chưa hoàn thành gần nhất.">
           <div className="task-list">
             {upcoming.length ? upcoming.map(t => (
@@ -91,92 +85,6 @@ function Overview({ project, tasks, role }) {
         </div>
       </Card>
     </>
-  );
-}
-
-// ================= Bảng công việc =================
-const TASK_FILTERS = [
-  ["all", "Tất cả", () => true],
-  ["open", "Chưa xong", t => !isDone(t)],
-  ["submitted", "Chờ duyệt", t => t.status === "submitted"],
-  ["help", "Cần hỗ trợ", t => t.status === "help"],
-  ["overdue", "Quá hạn", t => isOverdue(t) && t.status !== "submitted"],
-  ["done", "Đã duyệt", isDone]
-];
-const BOARD = ["todo", "doing", "help", "submitted", "changes", "approved"];
-
-function TasksTab({ project, tasks, role }) {
-  const { openModal, user } = useApp();
-  const [filter, setFilter] = useState("all");
-  const [member, setMember] = useState("");
-  const [view, setView] = useState("table");
-  const fn = TASK_FILTERS.find(f => f[0] === filter)[2];
-  const list = tasks.filter(fn).filter(t => !member || t.assigneeId === member || (member === "me" && (t.assigneeId === user.id || t.assigneeId === "all")));
-  const open = t => openModal("taskDetail", { projectId: project.id, taskId: t.id });
-
-  return (
-    <Card title="Bảng công việc" description="Mỗi việc có người phụ trách, mốc nháp, hạn chót và đầu ra cần bàn giao. Bấm vào việc để thao tác."
-      actions={<>
-        <div className="seg">
-          <button className={view === "table" ? "active" : ""} onClick={() => setView("table")}>Bảng</button>
-          <button className={view === "board" ? "active" : ""} onClick={() => setView("board")}>Kanban</button>
-        </div>
-        {role === "leader" && <button className="btn btn-primary" onClick={() => openModal("taskForm", { project })}>+ Giao việc</button>}
-      </>}>
-      <div className="filter-row">
-        {TASK_FILTERS.map(([id, label, f]) => (
-          <button key={id} className={`filter-btn ${filter === id ? "active" : ""}`} onClick={() => setFilter(id)}>{label} <span className="filter-count">{tasks.filter(f).length}</span></button>
-        ))}
-        <select className="filter-select" value={member} onChange={e => setMember(e.target.value)} aria-label="Lọc theo thành viên">
-          <option value="">Mọi thành viên</option>
-          {role !== "teacher" && <option value="me">Việc của tôi</option>}
-          {workers(project).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-          <option value="all">Cả nhóm</option>
-        </select>
-      </div>
-
-      {view === "table" ? (
-        <div className="table-wrapper">
-          <table className="task-table">
-            <thead><tr><th style={{ width: "30%" }}>Công việc</th><th>Ai thực hiện?</th><th>Mốc nháp</th><th>Hạn</th><th>Ưu tiên</th><th>Trạng thái</th><th>Bàn giao</th></tr></thead>
-            <tbody>
-              {list.length ? list.map(t => {
-                const h = lastHandoff(t);
-                const d = daysUntil(t.dueDate);
-                return (
-                  <tr key={t.id} className="clickable" onClick={() => open(t)}>
-                    <td><div className="cell-title">{t.title}</div>{t.expectedOutput && <div className="cell-sub">→ {t.expectedOutput}</div>}</td>
-                    <td><span className="cell-person"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={24} />{memberName(project, t.assigneeId)}</span></td>
-                    <td>{t.checkpointDate ? formatShort(t.checkpointDate) : "—"}</td>
-                    <td><div>{formatShort(t.dueDate)}</div>{!isDone(t) && <div className="cell-sub" style={{ color: d < 0 ? "var(--red)" : undefined }}>{dueLabel(t.dueDate)}</div>}</td>
-                    <td><span className={`badge ${PRIORITY[t.priority]?.badge}`}>{PRIORITY[t.priority]?.label}</span></td>
-                    <td><StatusBadge task={t} /></td>
-                    <td onClick={e => e.stopPropagation()}>{h ? <ExternalLink href={h.url}>Mở link</ExternalLink> : <span className="muted">Chưa có</span>}</td>
-                  </tr>
-                );
-              }) : <tr><td colSpan="7"><Empty>Không có công việc phù hợp.</Empty></td></tr>}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="board">
-          {BOARD.map(s => {
-            const col = list.filter(t => t.status === s);
-            return (
-              <div key={s} className="board-col">
-                <div className="board-head"><span className={`badge ${STATUS[s].badge}`}>{STATUS[s].label}</span><span className="muted">{col.length}</span></div>
-                {col.map(t => (
-                  <div key={t.id} className={`board-card ${isOverdue(t) && s !== "submitted" ? "late" : ""}`} onClick={() => open(t)}>
-                    <div className="board-title">{t.title}</div>
-                    <div className="board-meta"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={20} />{memberName(project, t.assigneeId)} · {dueLabel(t.dueDate)}</div>
-                  </div>
-                ))}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </Card>
   );
 }
 
@@ -324,28 +232,6 @@ function Rescue({ project, role }) {
   );
 }
 
-// ================= Gantt =================
-function GanttTab({ project, tasks }) {
-  const { forecasts } = useApp();
-  const f = forecasts[project.id];
-  return (
-    <>
-      <Card style={{ marginBottom: 18 }}>
-        <ForecastStrip project={project} forecast={f} compact />
-      </Card>
-      <Card title="Gantt & đường găng"
-        description="Thanh màu là lịch UniPlan dự báo (dựa trên giờ còn lại và thứ tự làm của từng người). Đường găng là chuỗi việc quyết định ngày về đích – chậm một việc trên đó là chậm cả nhóm.">
-        {tasks.length ? <GanttChart project={project} tasks={tasks} forecast={f} /> : <Empty>Chưa có công việc nào.</Empty>}
-      </Card>
-      {f.members.length > 0 && (
-        <Card style={{ marginTop: 18 }} title="Khối lượng theo người" description="Số giờ mỗi người cần làm mỗi ngày để kịp hạn các việc của mình.">
-          <WorkloadHeatmap project={project} forecast={f} days={14} />
-        </Card>
-      )}
-    </>
-  );
-}
-
 // ================= Hoạt động =================
 function Activity({ project }) {
   const { backend } = useApp();
@@ -453,18 +339,18 @@ export default function ProjectDetail({ id }) {
 
   const a = analysis[id];
   const fc = forecasts[id];
+  // 6 tab gọn; tên tab cũ vẫn dẫn tới đúng chỗ (link trong thông báo, nút "Xem Gantt"...)
   const tabs = [
     { id: "overview", label: "Tổng quan" },
-    { id: "tasks", label: "Công việc", count: tasks.filter(t => !isDone(t)).length },
-    { id: "gantt", label: "Gantt" },
-    { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
-    { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
+    { id: "tasks", label: "Bảng việc", count: tasks.filter(t => !isDone(t)).length },
     role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
-    { id: "contribution", label: "Đóng góp" },
-    { id: "activity", label: "Hoạt động" },
-    role !== "teacher" && { id: "settings", label: role === "leader" ? "Cài đặt & mời" : "Thành viên" }
+    { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
+    { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
+    { id: "members", label: "Thành viên" }
   ].filter(Boolean);
-  const tab = tabs.some(t => t.id === query.tab) ? query.tab : "overview";
+  const ALIAS = { gantt: "tasks", contribution: "members", activity: "members", settings: "members" };
+  const wanted = ALIAS[query.tab] || query.tab;
+  const tab = tabs.some(t => t.id === wanted) ? wanted : "overview";
 
   return (
     <>
@@ -485,14 +371,17 @@ export default function ProjectDetail({ id }) {
 
       <div className="tab-panel">
         {tab === "overview" && <Overview project={project} tasks={tasks} role={role} />}
-        {tab === "tasks" && <TasksTab project={project} tasks={tasks} role={role} />}
-        {tab === "gantt" && <GanttTab project={project} tasks={tasks} />}
+        {tab === "tasks" && <Card><TaskSheet key={query.tab} project={project} tasks={tasks} role={role} initialView={query.tab === "gantt" ? "gantt" : "sheet"} /></Card>}
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}
-        {tab === "contribution" && <Card title="Đóng góp của từng thành viên"><Contribution project={project} readOnly={role === "teacher"} /></Card>}
-        {tab === "activity" && <Activity project={project} />}
-        {tab === "settings" && <Settings project={project} role={role} />}
+        {tab === "members" && (
+          <>
+            {role !== "teacher" && <Settings project={project} role={role} />}
+            <Card style={{ margin: "18px 0" }} title="Đóng góp của từng thành viên"><Contribution project={project} readOnly={role === "teacher"} /></Card>
+            <Activity project={project} />
+          </>
+        )}
       </div>
     </>
   );

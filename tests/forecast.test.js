@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { forecastProject, buildRescuePlan, taskProgress, previewAssignment, nextNudgeLevel, nudgeMessage, DAILY_HOURS } from "../src/lib/forecast.js";
+import { forecastProject, buildRescuePlan, taskProgress, previewAssignment, nextNudgeLevel, nudgeMessage, DAILY_HOURS, safeDeadlineOf } from "../src/lib/forecast.js";
 import { addDays } from "../src/lib/date.js";
 
 const T = "2026-10-18";
@@ -89,6 +89,23 @@ test("cảnh báo ngay khi giao thêm việc gây quá tải", () => {
   const tasks = [task("t1", { hours: 8, dueDate: d(5) })];
   const p = previewAssignment(project, tasks, { title: "mới", assigneeId: "b", hours: 8, dueDate: d(4), priority: "medium" }, T);
   assert.ok(p.after.finish > p.before.finish);
+});
+
+test("hạn an toàn sớm hơn deadline, mặc định 2 ngày", () => {
+  assert.equal(safeDeadlineOf(project), d(4));
+  assert.equal(safeDeadlineOf({ ...project, bufferDays: 0 }), d(6));
+  // xong ngày d(5): kịp deadline d(6) nhưng qua hạn an toàn d(4)
+  const f = forecastProject(project, [task("t1", { hours: 12, dueDate: d(6) })], T);
+  assert.equal(f.finish, d(5));
+  assert.ok(f.onTrack);
+  assert.ok(f.safeSlack < 0);
+});
+
+test("phát hiện báo đã làm nhưng chưa nộp kết quả", () => {
+  const f = forecastProject(project, [task("t1", { status: "doing", dueDate: d(1), checkins: [{ pct: 90, at: iso(0) }] })], T);
+  assert.ok(f.tasks.t1.reasons.some(r => r.text.includes("chưa nộp kết quả")));
+  const ok = forecastProject(project, [task("t1", { status: "doing", dueDate: d(1), checkins: [{ pct: 90, at: iso(0) }], handoffs: [{ at: iso(0) }] })], T);
+  assert.ok(!ok.tasks.t1.reasons.some(r => r.text.includes("chưa nộp")));
 });
 
 test("nhắc nhở leo thang 4 mức", () => {
