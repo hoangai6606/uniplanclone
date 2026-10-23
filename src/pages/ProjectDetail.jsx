@@ -346,9 +346,10 @@ export default function ProjectDetail({ id }) {
     role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
+    { id: "contribution", label: "Đóng góp" },
     { id: "members", label: "Thành viên" }
   ].filter(Boolean);
-  const ALIAS = { gantt: "tasks", contribution: "members", activity: "members", settings: "members" };
+  const ALIAS = { gantt: "tasks", activity: "members", settings: "members" };
   const wanted = ALIAS[query.tab] || query.tab;
   const tab = tabs.some(t => t.id === wanted) ? wanted : "overview";
 
@@ -375,10 +376,16 @@ export default function ProjectDetail({ id }) {
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}
+        {tab === "contribution" && (
+          <Card title="Ai đóng góp bao nhiêu?" description="Tính trên việc đã được nhóm trưởng duyệt – minh bạch để đánh giá công bằng."
+            actions={<button className="btn btn-outline btn-small" onClick={() => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }}>🖨 In / lưu PDF</button>}>
+            <Contribution project={project} readOnly={role === "teacher"} />
+          </Card>
+        )}
         {tab === "members" && (
           <>
             {role !== "teacher" && <Settings project={project} role={role} />}
-            <Card style={{ margin: "18px 0" }} title="Đóng góp của từng thành viên"><Contribution project={project} readOnly={role === "teacher"} /></Card>
+            <div style={{ height: 18 }} />
             <Activity project={project} />
           </>
         )}

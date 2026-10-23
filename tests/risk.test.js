@@ -80,6 +80,21 @@ test("đóng góp tính theo trọng số ưu tiên", () => {
   assert.ok(!s.some(x => x.id === "g"));
 });
 
+test("việc cả nhóm chia đều điểm, xếp hạng và đánh dấu người làm ít", () => {
+  const s = memberStats(project, [
+    task("t1", { status: "approved", priority: "high", handoffs: [{ at: `${d(1)}T00:00:00Z` }] }),
+    task("t2", { assigneeId: "a", status: "approved", priority: "high", handoffs: [{ at: `${d(1)}T00:00:00Z` }] }),
+    task("t3", { assigneeId: "all", status: "approved", priority: "high", handoffs: [{ at: `${d(1)}T00:00:00Z` }] })
+  ], T);
+  // a, b: 3 + 1 = 4 điểm; c: 1 điểm → tổng 9
+  assert.equal(s.find(x => x.id === "a").wDone, 4);
+  assert.equal(s.find(x => x.id === "c").wDone, 1);
+  assert.equal(s.find(x => x.id === "c").share, 11);
+  assert.equal(s.find(x => x.id === "c").level, "low");
+  assert.equal(s[s.length - 1].id, "c", "xếp từ cao xuống thấp");
+  assert.equal(s.reduce((sum, x) => sum + x.share, 0) >= 99, true);
+});
+
 test("mẫu công việc chia đều thời gian và nối phụ thuộc", () => {
   const drafts = draftTasksFromTemplate("Báo cáo", ["a", "b"], d(12), T);
   assert.equal(drafts.length, 6);

@@ -4,10 +4,11 @@ import { StatusBadge, AvatarStack, Progress, Avatar, Empty } from "./ui.jsx";
 import { formatDate, dueLabel, daysUntil, toDateStr, todayStr, addDays } from "../lib/date.js";
 import { isDone, memberName, workers, roleOf } from "../lib/task.js";
 import { HEALTH_LABEL, suggestHelper, suggestExtension } from "../lib/risk.js";
-import { memberStats } from "../lib/contribution.js";
+import { memberStats, LEVEL_LABEL } from "../lib/contribution.js";
 import { ROLE } from "../lib/constants.js";
 import { navigate } from "../lib/router.js";
 import { copyText } from "../lib/utils.js";
+import { PRIORITY } from "../lib/constants.js";
 
 // ---------- Một dòng công việc (danh sách việc của tôi) ----------
 export function TaskRow({ task, showProject = true }) {
@@ -174,12 +175,26 @@ export function RiskCard({ project, risk, compact = false }) {
 }
 
 // ---------- Bảng đóng góp ----------
+// Màu riêng cho từng người trong biểu đồ đóng góp
+const SHARE_COLORS = ["#2f4bd3", "#f08c3c", "#19a875", "#8759d7", "#e8a317", "#df5361", "#3b9ec4", "#6b7280"];
+
 export function Contribution({ project, readOnly = false }) {
   const { tasksByProject, user, actions, notify } = useApp();
   const tasks = tasksByProject[project.id] || [];
   const stats = useMemo(() => memberStats(project, tasks), [project, tasks]);
   const isLeader = !readOnly && roleOf(project, user.id) === "leader";
-  const shared = tasks.filter(t => t.assigneeId === "all").length;
+  const [showHow, setShowHow] = useState(false);
+  const approved = tasks.filter(isDone).length;
+  const hasDone = stats.some(m => m.wDone > 0);
+  const key = hasDone ? "share" : "planShare";
+  const colored = stats.map((m, i) => ({ ...m, color: SHARE_COLORS[i % SHARE_COLORS.length] }));
+  const fair = Math.round(100 / Math.max(1, stats.length));
+  const top = colored[0];
+  const low = [...colored].reverse().find(m => m.level === "low");
+
+  // Biểu đồ tròn
+  const R = 62, C = 2 * Math.PI * R;
+  let offset = 0;
 
   const nudge = async m => {
     const lines = m.pending.map(t => `- ${t.title} (hạn ${formatDate(t.dueDate)})`).join("\n");
@@ -188,37 +203,107 @@ export function Contribution({ project, readOnly = false }) {
     actions.log(project.id, `đã nhắc ${m.name}`);
   };
 
+  if (!stats.length) return <Empty>Nhóm chưa có thành viên nào.</Empty>;
+
   return (
-    <div>
-      <p className="card-description" style={{ marginBottom: 12 }}>
-        Tính trên việc giao riêng, trọng số theo ưu tiên (Cao ×3, Vừa ×2, Thấp ×1). Chỉ việc <b>đã được duyệt</b> mới tính là hoàn thành.
-        {shared ? ` ${shared} việc chung của cả nhóm không tính.` : ""}
-      </p>
-      {stats.map(m => {
-        let flag = <span className="contrib-flag ok">Đúng tiến độ</span>;
-        if (!m.total) flag = <span className="contrib-flag warn">Chưa được giao việc</span>;
-        else if (m.overdue) flag = <span className="contrib-flag bad">{m.overdue} việc quá hạn</span>;
-        else if (m.done === m.total) flag = <span className="contrib-flag ok">Hoàn thành hết</span>;
-        return (
-          <div className="contrib-row" key={m.id}>
-            <div className="contrib-person"><Avatar name={m.name} id={m.id} />{m.name}{m.role === "leader" && <span className="role-chip">NT</span>}</div>
-            <div>
-              <Progress value={m.percent} tone={m.overdue ? "red" : "green"} />
-              <div className="contrib-meta">
-                {m.done}/{m.total} việc đã duyệt · {m.percent}% · tỷ trọng {m.share}% · đúng hạn {m.onTime}/{m.done} {flag}
-              </div>
-            </div>
-            <div style={{ textAlign: "right" }}>
-              {isLeader && m.pending.length > 0 && m.id !== user.id && <button className="btn btn-soft btn-small" onClick={() => nudge(m)}>Nhắc việc</button>}
-            </div>
+    <div className="contrib">
+      {/* Tóm tắt 1 câu */}
+      <div className={`contrib-summary ${hasDone ? "" : "plan"}`}>
+        {hasDone ? (
+          <>
+            <b>{top.name}</b> đang đóng góp nhiều nhất với <b>{top.share}%</b>
+            {low ? <> · <b>{low.name}</b> mới đóng góp <b>{low.share}%</b> (chia đều mỗi người ~{fair}%)</> : <> · các thành viên khá đều tay (chia đều ~{fair}%)</>}
+          </>
+        ) : (
+          <>Chưa có việc nào được duyệt nên chưa có % đóng góp thật. Bên dưới là <b>phần việc đang được giao</b> cho mỗi người – % đóng góp sẽ hiện khi nhóm trưởng duyệt bài.</>
+        )}
+      </div>
+
+      {/* Thanh 100% chia theo người */}
+      <div className="share-bar" aria-label="Tỷ lệ đóng góp">
+        {colored.filter(m => m[key] > 0).map(m => (
+          <div key={m.id} style={{ width: `${m[key]}%`, background: m.color }} title={`${m.name}: ${m[key]}%`}>
+            {m[key] >= 8 && <span>{m.name.split(" ").slice(-1)[0]} {m[key]}%</span>}
           </div>
-        );
-      })}
+        ))}
+        {colored.every(m => !m[key]) && <div className="share-empty">Chưa có việc nào</div>}
+      </div>
+      <div className="share-fair">Vạch đứt = mức chia đều {fair}% mỗi người<i style={{ left: `${fair}%` }} /></div>
+
+      <div className="contrib-top">
+        {/* Biểu đồ tròn */}
+        <div className="share-donut">
+          <svg width="160" height="160" viewBox="0 0 160 160" aria-hidden="true">
+            <circle cx="80" cy="80" r={R} fill="none" stroke="#eef0f6" strokeWidth="22" />
+            {colored.filter(m => m[key] > 0).map(m => {
+              const len = (m[key] / 100) * C;
+              const el = <circle key={m.id} cx="80" cy="80" r={R} fill="none" stroke={m.color} strokeWidth="22" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} transform="rotate(-90 80 80)" />;
+              offset += len;
+              return el;
+            })}
+          </svg>
+          <div className="share-donut-center"><b>{approved}</b><span>việc đã duyệt</span></div>
+        </div>
+
+        {/* Bảng xếp hạng */}
+        <ol className="share-rank">
+          {colored.map((m, i) => {
+            const lv = LEVEL_LABEL[m.level];
+            return (
+              <li key={m.id}>
+                <span className="rank-no">{i + 1}</span>
+                <i className="rank-dot" style={{ background: m.color }} />
+                <Avatar name={m.name} id={m.id} size={30} />
+                <span className="rank-name"><b>{m.name}{m.id === user.id ? " (bạn)" : ""}</b><small>{m.role === "leader" ? "Nhóm trưởng · " : ""}{m.done}/{m.total} việc đã duyệt · {m.wDone} điểm</small></span>
+                <span className={`rank-lv ${lv.cls}`}>{lv.text}</span>
+                <b className="rank-pct" style={{ color: m.color }}>{m[key]}%</b>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* Bảng chi tiết */}
+      <div className="contrib-table-wrap">
+        <table className="contrib-table">
+          <thead>
+            <tr>
+              <th>Thành viên</th><th>Đóng góp</th><th title="Phần việc được giao (theo trọng số)">Được giao</th><th>Điểm</th>
+              <th>Việc xong</th><th>Đúng hạn</th><th>Trễ / quá hạn</th><th>Bị yêu cầu sửa</th><th>Bị nhắc</th>{isLeader && <th />}
+            </tr>
+          </thead>
+          <tbody>
+            {colored.map(m => (
+              <tr key={m.id}>
+                <td><span className="cell-person"><i className="rank-dot" style={{ background: m.color }} />{m.name}</span></td>
+                <td><b style={{ color: m.color }}>{m.share}%</b></td>
+                <td>{m.planShare}%</td>
+                <td>{m.wDone}<small> / {m.wTotal}</small></td>
+                <td>{m.done}/{m.total}</td>
+                <td>{m.done ? `${m.onTime}/${m.done}` : "—"}</td>
+                <td className={m.late + m.overdue ? "txt-bad" : ""}>{m.late + m.overdue || "—"}</td>
+                <td className={m.changes ? "txt-warn" : ""}>{m.changes || "—"}</td>
+                <td className={m.nudged ? "txt-warn" : ""}>{m.nudged || "—"}</td>
+                {isLeader && <td>{m.pending.length > 0 && m.id !== user.id && <button className="btn btn-soft btn-small" onClick={() => nudge(m)}>Nhắc</button>}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <button className="link-btn contrib-how-btn" onClick={() => setShowHow(s => !s)}>{showHow ? "Ẩn cách tính" : "Cách tính % đóng góp?"}</button>
+      {showHow && (
+        <div className="contrib-how">
+          <p><b>1. Điểm mỗi việc</b> theo mức ưu tiên: Cao = {PRIORITY.high.weight} điểm, Vừa = {PRIORITY.medium.weight}, Thấp = {PRIORITY.low.weight}. Chỉ việc <b>đã nộp kết quả và được nhóm trưởng duyệt</b> mới được tính điểm. Việc "Cả nhóm" chia đều điểm cho mọi người.</p>
+          <p><b>2. % đóng góp</b> = điểm của bạn ÷ tổng điểm cả nhóm. VD: An 6 điểm, Bình 3, Chi 1 → An 60%, Bình 30%, Chi 10%.</p>
+          <p><b>3. Mức</b> so với phần chia đều ({fair}%/người): ≥ 1,3 lần là <b>Gánh nhiều</b>, ≤ 0,6 lần là <b>Làm ít</b>.</p>
+          <p><b>4. Được giao</b> = phần việc (theo điểm) đang được giao cho người đó – để so "được giao bao nhiêu, làm được bao nhiêu".</p>
+        </div>
+      )}
     </div>
   );
 }
 
-/** Mở cửa sổ in bảng đóng góp (lưu thành PDF từ hộp thoại in). */
 export function printContribution(project, tasks) {
   const stats = memberStats(project, tasks);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -226,15 +311,15 @@ export function printContribution(project, tasks) {
     <tr><td><b>${esc(m.name)}</b></td>
     <td><ul>${m.doneList.map(t => `<li>${esc(t.title)}${t.handoffs?.length ? ` – <a href="${esc(t.handoffs[t.handoffs.length - 1].url)}">${esc(t.handoffs[t.handoffs.length - 1].url)}</a>` : ""}</li>`).join("") || "<li>Chưa có</li>"}</ul></td>
     <td><ul>${m.pending.map(t => `<li>${esc(t.title)} (hạn ${formatDate(t.dueDate)})</li>`).join("") || "<li>Không còn</li>"}</ul></td>
-    <td>${m.percent}%</td><td>${m.share}%</td><td>${m.onTime}/${m.done}</td></tr>`).join("");
+    <td><b>${m.share}%</b></td><td>${m.planShare}%</td><td>${m.wDone}/${m.wTotal}</td><td>${m.onTime}/${m.done}</td><td>${m.late + m.overdue}</td><td>${m.changes}</td></tr>`).join("");
   const w = window.open("", "_blank");
   if (!w) return false;
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bảng đóng góp – ${esc(project.name)}</title>
     <style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}td,th{border:1px solid #999;padding:8px;vertical-align:top;font-size:12px;text-align:left}ul{margin:0;padding-left:16px}a{color:#333;word-break:break-all}small{color:#555}</style></head><body>
     <h1>Bảng đóng góp: ${esc(project.name)}</h1>
     <p>${esc(project.course)} · ${esc(project.description)}<br/>Deadline chung: ${formatDate(project.deadline)} · Xuất ngày ${formatDate(todayStr())}</p>
-    <small>Hoàn thành = việc đã được nhóm trưởng duyệt. Trọng số ưu tiên: Cao ×3, Vừa ×2, Thấp ×1. Tỷ trọng = phần đóng góp trong tổng việc đã duyệt. Bằng chứng là link bàn giao cuối cùng.</small>
-    <table><tr><th>Thành viên</th><th>Việc đã duyệt & bằng chứng</th><th>Việc chưa xong</th><th>Hoàn thành</th><th>Tỷ trọng</th><th>Đúng hạn</th></tr>${rows}</table>
+    <small>Điểm = tổng trọng số việc đã được nhóm trưởng duyệt (Cao 3, Vừa 2, Thấp 1; việc cả nhóm chia đều). Đóng góp = điểm ÷ tổng điểm cả nhóm. Được giao = phần việc được giao theo điểm. Bằng chứng là link bàn giao cuối cùng.</small>
+    <table><tr><th>Thành viên</th><th>Việc đã duyệt & bằng chứng</th><th>Việc chưa xong</th><th>Đóng góp</th><th>Được giao</th><th>Điểm</th><th>Đúng hạn</th><th>Trễ/quá hạn</th><th>Bị yêu cầu sửa</th></tr>${rows}</table>
     <script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
   return true;
