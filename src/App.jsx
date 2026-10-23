@@ -2,6 +2,7 @@ import { useApp } from "./context/AppContext.jsx";
 import { useRoute, match } from "./lib/router.js";
 import Layout from "./components/Layout.jsx";
 import ModalHost from "./components/Modals.jsx";
+import { Mark } from "./components/Brand.jsx";
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import MyTasks from "./pages/MyTasks.jsx";
@@ -18,10 +19,10 @@ function Toast() {
   return <div key={toast.key} className={`toast show toast-${toast.type}`} role="status">{toast.message}</div>;
 }
 
-function Splash({ text = "Đang tải UniPlan..." }) {
+function Splash({ text = "Đang tải ONTA..." }) {
   return (
     <div className="splash">
-      <div className="brand-mark">U</div>
+      <Mark size={60} className="splash-mark" />
       <p>{text}</p>
     </div>
   );

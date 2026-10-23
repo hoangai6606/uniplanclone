@@ -261,7 +261,7 @@ function Settings({ project, role }) {
     const ok = await copyText(text);
     notify(ok ? `Đã sao chép ${label}` : "Không sao chép được", ok ? "success" : "error");
   };
-  const inviteMessage = code => `Mời bạn vào nhóm "${project.name}" trên UniPlan.\n1. Mở ${window.location.origin}\n2. Đăng nhập → bấm "Nhập mã nhóm"\n3. Nhập mã: ${code}`;
+  const inviteMessage = code => `Mời bạn vào nhóm "${project.name}" trên ONTA.\n1. Mở ${window.location.origin}\n2. Đăng nhập → bấm "Nhập mã nhóm"\n3. Nhập mã: ${code}`;
 
   return (
     <>

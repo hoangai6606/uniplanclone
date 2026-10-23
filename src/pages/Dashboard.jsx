@@ -70,13 +70,13 @@ export default function Dashboard() {
   if (projectsLoaded && !projects.length && !myTasks.length) {
     return (
       <>
-      <PageHero art="team" eyebrow="Chào mừng đến UniPlan" title="Cùng nhóm bắt đầu dự án đầu tiên"
+      <PageHero art="team" eyebrow="Chào mừng đến ONTA" title="Cùng nhóm bắt đầu dự án đầu tiên"
         text="Tạo nhóm, mời bạn bè bằng mã 6 ký tự và giao việc có đầu ra rõ ràng." />
-      <Card title="Bắt đầu với UniPlan" description="3 bước để nhóm bạn chạy trơn tru.">
+      <Card title="Bắt đầu với ONTA" description="3 bước để nhóm bạn chạy trơn tru.">
         <ol className="steps">
           <li><b>Tạo nhóm</b> và chọn mẫu công việc (Báo cáo / Thuyết trình / Dự án).</li>
           <li><b>Gửi mã mời</b> cho thành viên qua Zalo để họ tham gia.</li>
-          <li><b>Giao việc có đầu ra</b>, thành viên bàn giao link, bạn duyệt – UniPlan tự cảnh báo khi có nguy cơ trễ.</li>
+          <li><b>Giao việc có đầu ra</b>, thành viên bàn giao link, bạn duyệt – ONTA tự cảnh báo khi có nguy cơ trễ.</li>
         </ol>
         <EmptyProjects />
       </Card>
@@ -121,7 +121,7 @@ export default function Dashboard() {
       </div>
 
       {tracked.length > 0 && (
-        <Card style={{ marginBottom: 22 }} title="Dự báo về đích" description="UniPlan tính từ khối lượng còn lại, tốc độ từng người và chuỗi phụ thuộc – cập nhật liên tục.">
+        <Card style={{ marginBottom: 22 }} title="Dự báo về đích" description="ONTA tính từ khối lượng còn lại, tốc độ từng người và chuỗi phụ thuộc – cập nhật liên tục.">
           <div className="fc-list">
             {tracked.map(p => (
               <div key={p.id} className="fc-list-item clickable" onClick={() => navigate(`/projects/${p.id}?tab=rescue`)}>

@@ -16,7 +16,7 @@ export default function RescuePage() {
     return (
       <>
         <PageHero art="planner" tone="violet" eyebrow="Cứu tiến độ" title="Biết trước nhóm có kịp deadline không"
-          text="Như Google Maps cho bài nhóm: UniPlan cho biết ngày về đích, chỗ đang kẹt, và đường nhanh hơn để kịp hạn." />
+          text="Như Google Maps cho bài nhóm: ONTA cho biết ngày về đích, chỗ đang kẹt, và đường nhanh hơn để kịp hạn." />
         <Card title="Cứu tiến độ làm được gì cho nhóm bạn?"><RescueIntro /></Card>
       </>
     );
@@ -27,7 +27,7 @@ export default function RescuePage() {
       <div className={`rescue-summary ${late.length ? "is-bad" : "is-ok"}`}>
         <div className="rs-text">
           <b>{late.length ? `${late.length}/${active.length} nhóm đang trên đường trễ deadline` : `Cả ${active.length} nhóm đang đúng hướng về đích`}</b>
-          <span>UniPlan tính lại ngày về đích mỗi khi có người cập nhật tiến độ, bàn giao hay đổi phân công.</span>
+          <span>ONTA tính lại ngày về đích mỗi khi có người cập nhật tiến độ, bàn giao hay đổi phân công.</span>
         </div>
         {active.length > 1 && (
           <div className="room-index">

@@ -150,7 +150,7 @@ export function AppProvider({ children }) {
     return {
       // Xác thực
       signIn: (email, pw) => run(() => backend.signIn(email, pw)),
-      signUp: (name, email, pw) => run(() => backend.signUp(name, email, pw), "Đã tạo tài khoản. Chào mừng bạn đến UniPlan!"),
+      signUp: (name, email, pw) => run(() => backend.signUp(name, email, pw), "Đã tạo tài khoản. Chào mừng bạn đến ONTA!"),
       signInDemo: id => run(() => backend.signInDemo(id)),
       signOut: () => run(() => backend.signOut()),
       resetPassword: email => run(() => backend.resetPassword(email), "Đã gửi email đặt lại mật khẩu."),

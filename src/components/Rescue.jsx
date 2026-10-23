@@ -115,13 +115,13 @@ export function NudgeButton({ project, task, small = true }) {
         if (!ok) { notify("Không sao chép được, hãy thử lại.", "error"); return; }
       }
       if (channel === "email") {
-        const subject = `[UniPlan] ${level === 4 ? "Báo cáo" : "Nhắc"}: ${task.title} – hạn ${formatDate(task.dueDate)}`;
+        const subject = `[ONTA] ${level === 4 ? "Báo cáo" : "Nhắc"}: ${task.title} – hạn ${formatDate(task.dueDate)}`;
         window.location.href = `mailto:${to}?${cc ? `cc=${encodeURIComponent(cc)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
       }
       await actions.recordNudge(project, task, level, { msg, channel },
-        channel === "zalo" ? `Đã gửi trong UniPlan và sao chép tin – dán vào Zalo cho ${owner}.`
-          : channel === "email" ? `Đã gửi trong UniPlan và mở thư gửi ${level === 4 && teacherEmails.length ? "giảng viên" : owner}.`
-            : `Đã gửi thông báo tới ${owner}. Họ sẽ thấy ngay khi mở UniPlan.`);
+        channel === "zalo" ? `Đã gửi trong ONTA và sao chép tin – dán vào Zalo cho ${owner}.`
+          : channel === "email" ? `Đã gửi trong ONTA và mở thư gửi ${level === 4 && teacherEmails.length ? "giảng viên" : owner}.`
+            : `Đã gửi thông báo tới ${owner}. Họ sẽ thấy ngay khi mở ONTA.`);
       setOpen(false);
     } catch { /* toast */ } finally { setBusy(false); }
   };
@@ -139,7 +139,7 @@ export function NudgeButton({ project, task, small = true }) {
             <textarea id="nm-msg" rows={6} value={msg} onChange={e => setMsg(e.target.value)} />
             <div className="nm-channels">
               <button className="nm-ch primary" disabled={busy || !msg.trim()} onClick={() => send("app")}>
-                <b>🔔 Gửi trong UniPlan</b><span>{owner} thấy ngay trên chuông, banner đỏ và thông báo trên máy</span>
+                <b>🔔 Gửi trong ONTA</b><span>{owner} thấy ngay trên chuông, banner đỏ và thông báo trên máy</span>
               </button>
               <button className="nm-ch" disabled={busy || !msg.trim() || !to} onClick={() => send("email")}>
                 <b>✉ Gửi kèm email</b><span>{to ? `Mở thư tới ${to}` : "Thành viên chưa có email"}</span>
@@ -148,7 +148,7 @@ export function NudgeButton({ project, task, small = true }) {
                 <b>💬 Gửi kèm Zalo</b><span>Sao chép tin để dán vào Zalo</span>
               </button>
             </div>
-            <small className="field-hint">Cả 3 cách đều lưu thông báo trong UniPlan. Thông báo tự biến mất khi {owner} cập nhật tiến độ hoặc nộp kết quả.</small>
+            <small className="field-hint">Cả 3 cách đều lưu thông báo trong ONTA. Thông báo tự biến mất khi {owner} cập nhật tiến độ hoặc nộp kết quả.</small>
           </div>
         </Modal>
       )}
@@ -395,9 +395,9 @@ export function WorkloadHeatmap({ project, forecast: f, days = 10 }) {
 
 // ---------- Giới thiệu cho người chưa có nhóm (không dùng dữ liệu giả) ----------
 const FEATURES = [
-  ["⚡", "Dự báo ngày về đích", "Từ số giờ còn lại và tốc độ từng người, UniPlan cho biết nhóm có kịp deadline không – trước khi quá muộn."],
+  ["⚡", "Dự báo ngày về đích", "Từ số giờ còn lại và tốc độ từng người, ONTA cho biết nhóm có kịp deadline không – trước khi quá muộn."],
   ["◎", "Điểm nguy cơ có lý do", "Mỗi việc được chấm 0–100 kèm lý do cụ thể: quá hạn, chậm hơn kế hoạch, im lặng nhiều ngày, đang chặn người khác."],
-  ["✓", "Kế hoạch cứu 1 chạm", "Khi nhóm có nguy cơ trễ, UniPlan đề xuất chia lại việc và cho xem trước: áp dụng xong có kịp hạn không."],
+  ["✓", "Kế hoạch cứu 1 chạm", "Khi nhóm có nguy cơ trễ, ONTA đề xuất chia lại việc và cho xem trước: áp dụng xong có kịp hạn không."],
   ["✉", "Không ai im lặng được", "Thành viên cập nhật 10 giây; người lâu không cập nhật sẽ được nhắc theo 4 mức, có lịch sử."]
 ];
 
@@ -419,7 +419,7 @@ export function RescueIntro() {
         <ol>
           <li><span>1</span><div><b>Tạo nhóm</b> hoặc <b>nhập mã nhóm</b> bạn được mời.</div></li>
           <li><span>2</span><div><b>Giao việc</b> kèm hạn và số giờ ước tính.</div></li>
-          <li><span>3</span><div>UniPlan <b>tự dự báo</b> và báo ngay ở trang này khi nhóm có nguy cơ trễ.</div></li>
+          <li><span>3</span><div>ONTA <b>tự dự báo</b> và báo ngay ở trang này khi nhóm có nguy cơ trễ.</div></li>
         </ol>
         <div className="hero-actions">
           <button className="btn btn-primary" onClick={() => openModal("project")}>+ Tạo nhóm</button>
@@ -495,7 +495,7 @@ export function TodayBoard({ project }) {
   const open = tasks.filter(t => !isDone(t) && f.tasks[t.id]);
   const owner = t => memberName(project, t.assigneeId);
 
-  // Hôm nay ai làm việc gì (theo lịch UniPlan xếp: mỗi người làm lần lượt, ~2 giờ/ngày)
+  // Hôm nay ai làm việc gì (theo lịch ONTA xếp: mỗi người làm lần lượt, ~2 giờ/ngày)
   const todayWork = open
     .filter(t => t.status !== "submitted" && f.tasks[t.id].duration > 0 && f.tasks[t.id].start <= today && f.tasks[t.id].finish >= today)
     .sort((a, b) => owner(a).localeCompare(owner(b)));
@@ -508,12 +508,12 @@ export function TodayBoard({ project }) {
     .filter(t => t.status !== "submitted" && t.assigneeId && t.assigneeId !== "all" && f.tasks[t.id].silentDays >= 2)
     .sort((a, b) => f.tasks[b.id].silentDays - f.tasks[a.id].silentDays);
   const done = tasks.filter(isDone).length;
-  // Gửi thông báo trong UniPlan cho mọi việc trễ / sắp hạn chưa nộp / im lặng – bỏ qua việc đang có lời nhắc chưa phản hồi
+  // Gửi thông báo trong ONTA cho mọi việc trễ / sắp hạn chưa nộp / im lặng – bỏ qua việc đang có lời nhắc chưa phản hồi
   const toNudge = [...new Map([...dueNoResult, ...quiet].map(t => [t.id, t])).values()]
     .filter(t => t.assigneeId && t.assigneeId !== "all" && !pendingNudge(t));
   const nudgeAll = async () => {
     const names = [...new Set(toNudge.map(owner))].join(", ");
-    if (!window.confirm(`Gửi thông báo nhắc trong UniPlan tới: ${names}?\n\n${toNudge.map(t => `• ${t.title} (${owner(t)})`).join("\n")}`)) return;
+    if (!window.confirm(`Gửi thông báo nhắc trong ONTA tới: ${names}?\n\n${toNudge.map(t => `• ${t.title} (${owner(t)})`).join("\n")}`)) return;
     try {
       for (const t of toNudge) {
         const level = nextNudgeLevel(t);
@@ -535,7 +535,7 @@ export function TodayBoard({ project }) {
       ...(dueNoResult.length ? ["", "⚠️ Sắp hạn mà chưa nộp kết quả:", ...dueNoResult.map(t => `- ${t.title} (${owner(t)}) – hạn ${formatShort(t.dueDate)}`)] : []),
       ...(quiet.length ? ["", "🔕 Chưa cập nhật: " + [...new Set(quiet.map(t => `${owner(t)} (${f.tasks[t.id].silentDays} ngày)`))].join(", ")] : []),
       "",
-      `👉 Mở UniPlan bấm "Cập nhật nhanh" (10 giây): ${window.location.origin}`
+      `👉 Mở ONTA bấm "Cập nhật nhanh" (10 giây): ${window.location.origin}`
     ];
     const ok = await copyText(lines.join("\n"));
     notify(ok ? "Đã sao chép bản tin – dán vào nhóm Zalo." : "Không sao chép được.", ok ? "success" : "error");
@@ -553,7 +553,7 @@ export function TodayBoard({ project }) {
   return (
     <div className="today-board">
       <div className="tb-head">
-        <div><b>Hôm nay nhóm cần làm gì?</b><span>UniPlan tự xếp lịch từ số giờ còn lại của từng việc – bấm vào việc để cập nhật hoặc nhắc.</span></div>
+        <div><b>Hôm nay nhóm cần làm gì?</b><span>ONTA tự xếp lịch từ số giờ còn lại của từng việc – bấm vào việc để cập nhật hoặc nhắc.</span></div>
         {isLeader && (
           <div className="tb-actions">
             {toNudge.length > 0 && <button className="btn btn-danger" onClick={nudgeAll}>📣 Nhắc tất cả ({toNudge.length})</button>}
@@ -583,7 +583,7 @@ export function TodayBoard({ project }) {
         </div>
       </div>
       <details className="tb-how">
-        <summary>UniPlan tính dự báo thế nào?</summary>
+        <summary>ONTA tính dự báo thế nào?</summary>
         <p>Mỗi việc còn lại = <b>số giờ ước tính × (1 − % đã làm)</b>. Mỗi người làm khoảng <b>{DAILY_HOURS} giờ/ngày</b>, lần lượt từng việc; việc phải chờ thì bắt đầu sau khi việc trước xong. Từ đó ra ngày xong của từng việc và cả nhóm. Dự báo tự cập nhật mỗi khi có người <b>bấm “Cập nhật nhanh”, nộp kết quả hoặc đổi phân công</b> – nhập số giờ khi giao việc càng sát thì dự báo càng đúng.</p>
       </details>
     </div>
@@ -600,7 +600,7 @@ export function RescueRoom({ project }) {
   if (!tasks.length) {
     return (
       <Empty action={isLeader && <button className="btn btn-primary btn-small" onClick={() => openModal("taskForm", { project })}>+ Giao việc đầu tiên</button>}>
-        Nhóm chưa có việc nào. {isLeader ? "Giao việc kèm hạn và số giờ ước tính" : "Khi nhóm trưởng giao việc"} – UniPlan sẽ bắt đầu dự báo ngày về đích ngay.
+        Nhóm chưa có việc nào. {isLeader ? "Giao việc kèm hạn và số giờ ước tính" : "Khi nhóm trưởng giao việc"} – ONTA sẽ bắt đầu dự báo ngày về đích ngay.
       </Empty>
     );
   }
@@ -721,7 +721,7 @@ export function Checklist({ project, task, canEdit, canTick }) {
           <button className="btn btn-soft btn-small">Thêm</button>
         </form>
       )}
-      <small className="field-hint">Chia việc thành bước nhỏ giúp UniPlan đo tiến độ chính xác hơn.</small>
+      <small className="field-hint">Chia việc thành bước nhỏ giúp ONTA đo tiến độ chính xác hơn.</small>
     </div>
   );
 }

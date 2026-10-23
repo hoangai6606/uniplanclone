@@ -101,7 +101,7 @@ export function RiskCard({ project, risk, compact = false }) {
   const nudge = async target => {
     if (!target) return;
     const owner = memberName(project, target.assigneeId);
-    const msg = `Chào ${owner}, nhóm "${project.name}" nhắc bạn việc "${target.title}" (hạn ${formatDate(target.dueDate)}${target.expectedOutput ? `, đầu ra: ${target.expectedOutput}` : ""}).\nBạn cập nhật tiến độ hoặc bàn giao trên UniPlan giúp nhóm nhé! Nếu đang vướng, bấm "Cần hỗ trợ" để mình xử lý cùng.`;
+    const msg = `Chào ${owner}, nhóm "${project.name}" nhắc bạn việc "${target.title}" (hạn ${formatDate(target.dueDate)}${target.expectedOutput ? `, đầu ra: ${target.expectedOutput}` : ""}).\nBạn cập nhật tiến độ hoặc bàn giao trên ONTA giúp nhóm nhé! Nếu đang vướng, bấm "Cần hỗ trợ" để mình xử lý cùng.`;
     const ok = await copyText(msg);
     notify(ok ? `Đã sao chép tin nhắc ${owner}. Dán vào Zalo/Messenger.` : "Không sao chép được, hãy thử lại.", ok ? "success" : "error");
     actions.log(project.id, `đã nhắc ${owner} về "${target.title}"`);
@@ -183,7 +183,7 @@ export function Contribution({ project, readOnly = false }) {
 
   const nudge = async m => {
     const lines = m.pending.map(t => `- ${t.title} (hạn ${formatDate(t.dueDate)})`).join("\n");
-    const ok = await copyText(`Chào ${m.name}, nhóm "${project.name}" nhắc bạn còn ${m.pending.length} việc chưa xong:\n${lines}\nDeadline chung: ${formatDate(project.deadline)}. Bạn cập nhật trên UniPlan giúp nhóm nhé!`);
+    const ok = await copyText(`Chào ${m.name}, nhóm "${project.name}" nhắc bạn còn ${m.pending.length} việc chưa xong:\n${lines}\nDeadline chung: ${formatDate(project.deadline)}. Bạn cập nhật trên ONTA giúp nhóm nhé!`);
     notify(ok ? `Đã sao chép tin nhắc ${m.name}. Dán vào Zalo/Messenger.` : "Không sao chép được.", ok ? "success" : "error");
     actions.log(project.id, `đã nhắc ${m.name}`);
   };

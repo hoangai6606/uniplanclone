@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar } from "../components/ui.jsx";
 import { ART } from "../components/Hero.jsx";
+import { Logo, Mark } from "../components/Brand.jsx";
 
 const NAV = [["#tinh-nang", "Tính năng"], ["#cach-dung", "Cách dùng"], ["#so-sanh", "So sánh"], ["#bang-gia", "Bảng giá"]];
 
@@ -14,7 +15,7 @@ const FEATURES = [
 ];
 
 const FLOW = [
-  ["Giao việc", "Chỉ cần tên việc, đầu ra, người làm, hạn. UniPlan báo ngay người nhận có kịp không."],
+  ["Giao việc", "Chỉ cần tên việc, đầu ra, người làm, hạn. ONTA báo ngay người nhận có kịp không."],
   ["Nộp kết quả", "Bắt buộc nộp file/link, nhóm trưởng duyệt mới tính xong – không “báo xong suông”."],
   ["Cảnh báo", "Gần hạn chưa nộp, im lặng nhiều ngày, đang chặn người khác – báo trước khi trễ."],
   ["Cứu deadline", "Đề xuất cách chia lại việc để cả nhóm về đích đúng hạn, áp dụng bằng 1 nút."]
@@ -38,7 +39,7 @@ const PLANS = [
 function AppPreview() {
   return (
     <div className="lp-preview" aria-hidden="true">
-      <div className="pv-side"><i className="pv-logo">U</i><i /><i className="on" /><i /><i /><i /></div>
+      <div className="pv-side"><Mark size={34} className="pv-logo-img" /><i /><i className="on" /><i /><i /><i /></div>
       <div className="pv-main">
         <div className="pv-top"><span className="pv-search">⌕ Tìm nhanh...</span><span className="pv-bell">🔔</span></div>
         <div className="pv-eta">
@@ -85,11 +86,11 @@ function AuthPanel({ initialTab, onClose }) {
 
   return (
     <div className="lp-auth-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="lp-auth" role="dialog" aria-label="Đăng nhập UniPlan">
+      <aside className="lp-auth" role="dialog" aria-label="Đăng nhập ONTA">
         <button className="lp-auth-close" onClick={onClose} aria-label="Đóng">×</button>
-        <div className="lp-brand"><i>U</i>UniPlan</div>
+        <div className="lp-brand"><Logo height={34} /></div>
         <h2>{tab === "signup" ? "Tạo tài khoản" : tab === "demo" ? "Thử ngay" : "Chào mừng trở lại"}</h2>
-        <p className="lp-auth-sub">{tab === "signup" ? "Miễn phí cho nhóm sinh viên. Mất chưa tới 1 phút." : tab === "demo" ? "Chọn một tài khoản mẫu để xem UniPlan hoạt động." : "Đăng nhập để tiếp tục với nhóm của bạn."}</p>
+        <p className="lp-auth-sub">{tab === "signup" ? "Miễn phí cho nhóm sinh viên. Mất chưa tới 1 phút." : tab === "demo" ? "Chọn một tài khoản mẫu để xem ONTA hoạt động." : "Đăng nhập để tiếp tục với nhóm của bạn."}</p>
 
         <div className="tabs" style={{ margin: "18px 0" }}>
           {mode === "demo" && <button className={`tab ${tab === "demo" ? "active" : ""}`} onClick={() => setTab("demo")}>Tài khoản mẫu</button>}
@@ -166,7 +167,7 @@ export default function Login() {
     <div className="lp">
       <header className={`lp-nav ${scrolled ? "scrolled" : ""}`}>
         <div className="lp-wrap lp-nav-in">
-          <a className="lp-brand" href="#top" onClick={go}><i>U</i>UniPlan</a>
+          <a className="lp-brand" href="#top" onClick={go}><Logo height={36} /></a>
           <nav className="lp-links">{NAV.map(([h, t]) => <a key={h} href={h} onClick={go}>{t}</a>)}</nav>
           <div className="lp-nav-cta">
             <button className="lp-btn ghost" onClick={() => open("signin")}>Đăng nhập</button>
@@ -199,7 +200,7 @@ export default function Login() {
           <div className="lp-feat-head">
             <span className="lp-tag">TÍNH NĂNG</span>
             <h2>Mọi thứ để nhóm về đích đúng hạn</h2>
-            <p>Không phải thêm một bảng ghi việc. UniPlan theo dõi tiến độ và báo trước khi có người làm trễ cả nhóm.</p>
+            <p>Không phải thêm một bảng ghi việc. ONTA theo dõi tiến độ và báo trước khi có người làm trễ cả nhóm.</p>
             <button className="lp-btn ghost" onClick={() => open("signup")}>Dùng thử ngay →</button>
           </div>
           <div className="lp-feat-grid">
@@ -242,10 +243,10 @@ export default function Login() {
       {/* SO SÁNH */}
       <section className="lp-sec" id="so-sanh">
         <div className="lp-wrap">
-          <div className="lp-center"><span className="lp-tag">SO SÁNH</span><h2>Khác gì Notion, Trello, ClickUp?</h2><p>Các công cụ đó làm được nhưng nhóm phải tự thiết lập. UniPlan có sẵn cho đúng một việc: cứu deadline.</p></div>
+          <div className="lp-center"><span className="lp-tag">SO SÁNH</span><h2>Khác gì Notion, Trello, ClickUp?</h2><p>Các công cụ đó làm được nhưng nhóm phải tự thiết lập. ONTA có sẵn cho đúng một việc: cứu deadline.</p></div>
           <div className="lp-table-wrap">
             <table className="lp-table">
-              <thead><tr><th /><th>Notion</th><th>Trello</th><th>ClickUp</th><th className="us">UniPlan</th></tr></thead>
+              <thead><tr><th /><th>Notion</th><th>Trello</th><th>ClickUp</th><th className="us">ONTA</th></tr></thead>
               <tbody>{COMPARE.map(([k, ...v]) => <tr key={k}><th>{k}</th>{v.map((x, i) => <td key={i} className={i === 3 ? "us" : ""}>{i === 3 ? <b>✓ {x}</b> : x}</td>)}</tr>)}</tbody>
             </table>
           </div>
@@ -274,18 +275,18 @@ export default function Login() {
       {/* CTA */}
       <section className="lp-wrap">
         <div className="lp-cta">
-          <div><h2>Sẵn sàng để nhóm không còn chạy deadline?</h2><p>Tạo nhóm, gửi mã mời qua Zalo, giao việc – UniPlan lo phần còn lại.</p></div>
+          <div><h2>Sẵn sàng để nhóm không còn chạy deadline?</h2><p>Tạo nhóm, gửi mã mời qua Zalo, giao việc – ONTA lo phần còn lại.</p></div>
           <button className="lp-btn white lg" onClick={() => open("signup")}>Bắt đầu miễn phí →</button>
         </div>
       </section>
 
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-in">
-          <div><a className="lp-brand" href="#top" onClick={go}><i>U</i>UniPlan</a><p>Công cụ bảo vệ deadline cho bài tập nhóm sinh viên.</p></div>
+          <div><a className="lp-brand" href="#top" onClick={go}><Logo height={36} /></a><p>Công cụ bảo vệ deadline cho bài tập nhóm sinh viên.</p></div>
           <div><b>Sản phẩm</b>{NAV.map(([h, t]) => <a key={h} href={h} onClick={go}>{t}</a>)}</div>
           <div><b>Tài khoản</b><a href="#dang-nhap" onClick={e => { e.preventDefault(); open("signin"); }}>Đăng nhập</a><a href="#dang-ky" onClick={e => { e.preventDefault(); open("signup"); }}>Đăng ký</a></div>
         </div>
-        <div className="lp-wrap lp-copy">© 2026 UniPlan · Dự án nhóm sinh viên</div>
+        <div className="lp-wrap lp-copy">© 2026 ONTA · Dự án nhóm sinh viên</div>
       </footer>
 
       {auth && <AuthPanel initialTab={auth} onClose={() => setAuth(null)} />}

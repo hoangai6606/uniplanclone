@@ -183,7 +183,7 @@ export default function DocsPage() {
               {!posts.length && (
                 <Empty>{announcements.length
                   ? "Không có bài nào khớp bộ lọc."
-                  : <>Chưa có đề tài hay tài liệu nào từ giảng viên.<br />Giảng viên chưa dùng UniPlan? <b>Nhóm trưởng</b> bấm “+ Đăng đề tài” để chuyển tiếp đề bài từ Zalo vào đây.</>}</Empty>
+                  : <>Chưa có đề tài hay tài liệu nào từ giảng viên.<br />Giảng viên chưa dùng ONTA? <b>Nhóm trưởng</b> bấm “+ Đăng đề tài” để chuyển tiếp đề bài từ Zalo vào đây.</>}</Empty>
               )}
             </div>
           </>

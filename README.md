@@ -1,4 +1,4 @@
-# UniPlan – MVP quản lý bài tập nhóm
+# ONTA (trước đây: UniPlan) – MVP quản lý bài tập nhóm
 
 Web giúp **nhóm trưởng** giao việc có đầu ra rõ ràng, nhận **bàn giao – duyệt**, và **phát hiện sớm nguy cơ trễ** (Rescue Dashboard). Xây bằng **React + Vite + Firebase**, phát triển tiếp từ bản `index.html` của nhóm (giữ nguyên giao diện).
 

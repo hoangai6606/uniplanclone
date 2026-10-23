@@ -1,4 +1,4 @@
-/* UniPlan – giao diện gốc của nhóm, được giữ lại và mở rộng */
+/* ONTA – giao diện gốc của nhóm, được giữ lại và mở rộng */
 :root {
       --primary: #5b5ce2;
       --primary-dark: #4849c5;
@@ -2670,3 +2670,39 @@ h1, h2, h3, .page-title, .card-title, .hero-title { letter-spacing: -0.01em; }
 
 .lp-sec { padding: 64px 0; }
 @media (max-width: 600px) { .lp-sec { padding: 44px 0; } .lp-feat-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .lp-fcard { padding: 16px 14px; } }
+
+/* ================================================================
+   THƯƠNG HIỆU ONTA – logo + màu xanh/cam theo logo
+   ================================================================ */
+:root {
+  --primary: #2f4bd3;
+  --primary-dark: #2338a8;
+  --primary-soft: #eaeefe;
+  --accent: #f08c3c;
+  --accent-soft: #fff1e6;
+  --grad-primary: linear-gradient(135deg, #4f68ec 0%, #2f4bd3 58%, #2a3fae 100%);
+}
+.brand-logo, .brand-mark-img { display: block; object-fit: contain; user-select: none; }
+.sidebar .brand { padding: 0 8px 26px; }
+.sidebar .brand-icon { display: none; }
+@media (max-width: 780px) {
+  .sidebar .brand-icon { display: block; }
+  .sidebar .brand-name { display: none; }
+}
+.splash .splash-mark { animation: appear .7s ease infinite alternate; }
+.lp-brand img { display: block; }
+.pv-side .pv-logo-img { margin-bottom: 4px; }
+
+/* Trang giới thiệu theo màu logo */
+.lp-grad { background: linear-gradient(90deg, #2f4bd3, #4f68ec 55%, #f08c3c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lp-orb.o1 { background: #b9c6ff; }
+.lp-orb.o3 { background: #ffd2ad; }
+.lp-chip b { color: var(--accent); background: var(--accent-soft); }
+.lp-plan-badge, .lp-tag { letter-spacing: .06em; }
+.lp-cta { background: radial-gradient(400px 200px at 90% 0%, rgba(240,140,60,.35), transparent 60%), linear-gradient(120deg, #4f68ec, #2f4bd3 55%, #2a3fae); }
+.lp-table thead .us { background: var(--grad-primary); }
+.lp-table .us { background: #eef1ff; }
+.lp-ticks li::before { color: var(--accent); }
+.nav-item.active { box-shadow: 0 8px 20px rgba(47, 75, 211, .3); }
+.btn-primary, .lp-btn.primary { box-shadow: 0 8px 20px rgba(47, 75, 211, .3); }
+

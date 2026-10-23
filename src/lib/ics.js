@@ -15,5 +15,5 @@ export function buildICS(events) {
     e.description ? `DESCRIPTION:${esc(e.description)}` : null,
     "END:VEVENT"
   ].filter(Boolean).join("\r\n"));
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//UniPlan//VI", "CALSCALE:GREGORIAN", ...body, "END:VCALENDAR"].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ONTA//VI", "CALSCALE:GREGORIAN", ...body, "END:VCALENDAR"].join("\r\n");
 }

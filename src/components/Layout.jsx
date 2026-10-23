@@ -7,6 +7,7 @@ import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
 import { isDone, roleOf, memberName } from "../lib/task.js";
 import { useSeen } from "../lib/seen.js";
+import { Logo, Mark } from "./Brand.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
 
@@ -90,8 +91,8 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
-        <div className="brand-mark">U</div>
-        <span className="brand-name">UniPlan</span>
+        <Mark size={38} className="brand-icon" />
+        <Logo height={30} className="brand-name" />
       </div>
 
       <div className="nav-label">Không gian làm việc</div>

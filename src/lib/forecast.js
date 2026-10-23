@@ -370,7 +370,7 @@ export function nudgeMessage(level, project, task, { impact = [], fmtDate = d =>
   const out = task.expectedOutput ? ` (đầu ra: ${task.expectedOutput})` : "";
   const hit = impact.length ? ` Việc này đang để ${impact.join(", ")} chờ làm tiếp.` : "";
   const open = link ? `\nCập nhật tại: ${link}` : "";
-  if (level === 1) return `Chào ${owner}, nhóm "${project.name}" nhắc bạn việc "${task.title}"${out}, hạn ${due}.${hit}\nBạn bấm "Cập nhật nhanh" trên UniPlan để báo đang làm tới đâu nhé (10 giây thôi). Vướng thì bấm "Cần hỗ trợ" để nhóm xử lý cùng!${open}`;
+  if (level === 1) return `Chào ${owner}, nhóm "${project.name}" nhắc bạn việc "${task.title}"${out}, hạn ${due}.${hit}\nBạn bấm "Cập nhật nhanh" trên ONTA để báo đang làm tới đâu nhé (10 giây thôi). Vướng thì bấm "Cần hỗ trợ" để nhóm xử lý cùng!${open}`;
   if (level === 2) return `${owner} ơi, mình nhắc lần 2: việc "${task.title}" hạn ${due} vẫn chưa có cập nhật.${hit}\nBạn cập nhật tiến độ trong hôm nay giúp nhóm nha. Nếu không kịp, báo sớm để mình chia lại việc, đỡ ảnh hưởng cả nhóm.${open}`;
   if (level === 3) return `[Cập nhật cho cả nhóm "${project.name}"] Việc "${task.title}" (${owner} phụ trách, hạn ${due}) đã được nhắc ${(task.nudges || []).length} lần nhưng chưa có cập nhật.${hit}\nHôm nay nhóm cần chốt: ${owner} báo tiến độ, hoặc nhóm chia lại việc để kịp deadline chung.${open}`;
   return `Kính gửi thầy/cô,\nNhóm "${project.name}" xin báo cáo: việc "${task.title}" giao cho ${owner} (hạn ${due}) đã được nhóm nhắc ${(task.nudges || []).length} lần nhưng chưa có phản hồi. Nhóm đang phân công lại để kịp deadline và xin ghi nhận để đánh giá đóng góp công bằng.\nEm cảm ơn thầy/cô.`;
