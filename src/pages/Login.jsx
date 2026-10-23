@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar } from "../components/ui.jsx";
 import { ART } from "../components/Hero.jsx";
-import { Logo, Mark } from "../components/Brand.jsx";
+import { Logo } from "../components/Brand.jsx";
+import heroStudy from "../assets/illustrations/hero-study.jpg";
 
 const NAV = [["#tinh-nang", "Tính năng"], ["#cach-dung", "Cách dùng"], ["#so-sanh", "So sánh"], ["#bang-gia", "Bảng giá"]];
 
@@ -35,32 +36,11 @@ const PLANS = [
   { name: "Semester", sub: "Theo học kỳ", price: "Theo nhóm", unit: "cho cả học kỳ · dự kiến", items: ["Toàn bộ gói Plus", "Cho cả nhóm trong 1 học kỳ", "Phù hợp làm bài theo môn"], cta: "Sắp ra mắt" }
 ];
 
-// Bản xem trước giao diện (minh hoạ, vẽ bằng CSS)
-function AppPreview() {
+// Ảnh minh hoạ đầu trang + 2 thẻ nổi nói rõ tính năng của ONTA
+function HeroVisual() {
   return (
-    <div className="lp-preview" aria-hidden="true">
-      <div className="pv-side"><Mark size={34} className="pv-logo-img" /><i /><i className="on" /><i /><i /><i /></div>
-      <div className="pv-main">
-        <div className="pv-top"><span className="pv-search">⌕ Tìm nhanh...</span><span className="pv-bell">🔔</span></div>
-        <div className="pv-eta">
-          <div><small>VỀ ĐÍCH DỰ KIẾN</small><b>Thứ Năm, 29/10</b><em>Trễ 2 ngày so với deadline 27/10</em></div>
-          <div className="pv-days"><b>5</b><small>ngày nữa</small></div>
-          <div className="pv-track"><i style={{ width: "62%" }} /><i className="over" /><span className="pv-dl" /></div>
-        </div>
-        <div className="pv-grid">
-          <div className="pv-card">
-            <small>Hôm nay nhóm cần làm</small>
-            {[["Lan", "Thiết kế slide", "~2 giờ"], ["Đạt", "Khảo sát 30 người", "quá 1 ngày"], ["Phương", "Phân tích thị trường", "~2 giờ"]].map(([n, t, r], i) => (
-              <div key={t} className={`pv-row ${i === 1 ? "bad" : ""}`}><i className={`pv-av a${i}`}>{n[0]}</i><span>{t}<small>{n}</small></span><em>{r}</em></div>
-            ))}
-          </div>
-          <div className="pv-card">
-            <small>Tiến độ nhóm</small>
-            <div className="pv-donut"><b>64%</b></div>
-            <div className="pv-legend"><span><i style={{ background: "#19a875" }} />Xong 4</span><span><i style={{ background: "#e8a317" }} />Đang 2</span><span><i style={{ background: "#df5361" }} />Trễ 1</span></div>
-          </div>
-        </div>
-      </div>
+    <div className="lp-visual">
+      <img src={heroStudy} alt="Nhóm sinh viên cùng theo dõi tiến độ bài tập trên ONTA" />
       <div className="pv-float pv-f1"><span>↱</span><div><b>Có đường nhanh hơn</b><small>về đích 26/10 – kịp hạn</small></div></div>
       <div className="pv-float pv-f2"><span>📣</span><div><b>Đã nhắc Đạt</b><small>4 ngày chưa cập nhật</small></div></div>
     </div>
@@ -190,7 +170,7 @@ export default function Login() {
             </div>
             <ul className="lp-ticks"><li>Miễn phí cho nhóm sinh viên</li><li>Không cần cài đặt</li><li>Dùng tốt trên điện thoại</li></ul>
           </div>
-          <AppPreview />
+          <HeroVisual />
         </div>
       </section>
 
