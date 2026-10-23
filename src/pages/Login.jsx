@@ -6,7 +6,7 @@ import { ART } from "../components/Hero.jsx";
 import { Logo } from "../components/Brand.jsx";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
 
-const NAV = [["#tinh-nang", "Tính năng"], ["#cach-dung", "Cách dùng"], ["#so-sanh", "So sánh"], ["#bang-gia", "Bảng giá"]];
+const NAV = [["#tinh-nang", "Tính năng"], ["#cach-dung", "Cách dùng"], ["#thong-bao", "Thông báo"], ["#bang-gia", "Bảng giá"]];
 
 const FEATURES = [
   { icon: "◷", tone: "violet", title: "Giờ về đích", text: "Biết nhóm xong bài ngày nào – tính từ việc còn lại và tốc độ từng người." },
@@ -22,12 +22,20 @@ const FLOW = [
   ["Cứu deadline", "Đề xuất cách chia lại việc để cả nhóm về đích đúng hạn, áp dụng bằng 1 nút."]
 ];
 
-const COMPARE = [
-  ["Nhắc trước deadline", "Tự dựng automation", "Butler, giới hạn lượt", "Cần cấu hình", "Có sẵn khi giao việc"],
-  ["Xong phải có kết quả", "Không bắt buộc", "Kéo thẻ là xong", "Cần cấu hình", "Bắt buộc nộp file/link"],
-  ["Phát hiện việc chưa nộp", "Tự lọc", "Thấy thẻ quá hạn", "Dashboard tự dựng", "Tự cảnh báo nhóm trưởng"],
-  ["Khi có người không làm", "Xử lý thủ công", "Tự giao lại thẻ", "Gói trả phí", "Nút Cứu deadline"],
-  ["Bắt đầu dùng", "Lâu – dựng template", "Nhanh", "Nhiều tính năng", "Nhanh – 4 ô là xong"]
+// Chuỗi thông báo minh hoạ chạy lần lượt trên điện thoại
+const NOTIFS = [
+  { icon: "📣", tone: "rose", title: "Ngọc Ánh nhắc bạn", text: "Khảo sát 30 người – quá hạn 1 ngày", time: "vừa xong" },
+  { icon: "⏰", tone: "amber", title: "Còn 1 ngày", text: "“Viết phần phân tích” chưa nộp kết quả", time: "8:00" },
+  { icon: "⇪", tone: "blue", title: "Lan đã nộp bài", text: "Thiết kế slide – chờ bạn duyệt", time: "9:15" },
+  { icon: "↺", tone: "violet", title: "Nhóm trưởng yêu cầu sửa", text: "“Thêm nguồn số liệu cho biểu đồ 2”", time: "10:02" },
+  { icon: "↱", tone: "green", title: "Có đường nhanh hơn", text: "Chia lại 2 việc → về đích 26/10, kịp hạn", time: "10:30" },
+  { icon: "✓", tone: "green", title: "Đạt đã cập nhật", text: "Khảo sát đạt 70% – hẹn xong ngày mai", time: "11:45" }
+];
+
+const ROLES = [
+  { who: "Thành viên", icon: "🙋", items: ["Bị nhắc khi việc sắp hạn hoặc quá hạn", "Biết ngay khi bài bị yêu cầu sửa", "Thấy việc của mình đang làm ai phải chờ"] },
+  { who: "Nhóm trưởng", icon: "🧭", items: ["Ai im lặng nhiều ngày, việc nào chưa nộp", "Bài mới nộp chờ duyệt", "Nhóm dự kiến trễ + đường nhanh hơn để kịp"] },
+  { who: "Giảng viên", icon: "🎓", items: ["Tiến độ từng nhóm, bài nộp cuối", "Ai đóng góp bao nhiêu %", "Đăng đề tài một lần cho cả lớp"] }
 ];
 
 const PLANS = [
@@ -43,6 +51,33 @@ function HeroVisual() {
       <img src={heroStudy} alt="Nhóm sinh viên cùng theo dõi tiến độ bài tập trên ONTA" />
       <div className="pv-float pv-f1"><span>↱</span><div><b>Có đường nhanh hơn</b><small>về đích 26/10 – kịp hạn</small></div></div>
       <div className="pv-float pv-f2"><span>📣</span><div><b>Đã nhắc Đạt</b><small>4 ngày chưa cập nhật</small></div></div>
+    </div>
+  );
+}
+
+// Điện thoại nhận thông báo lần lượt (hiệu ứng trượt xuống)
+function NotifyPhone() {
+  const [n, setN] = useState(3);
+  useEffect(() => {
+    const t = setInterval(() => setN(x => x + 1), 2400);
+    return () => clearInterval(t);
+  }, []);
+  const shown = Array.from({ length: 5 }, (_, i) => ({ ...NOTIFS[(n - i) % NOTIFS.length], key: n - i }));
+  return (
+    <div className="lp-phone" aria-hidden="true">
+      <div className="ph-notch" />
+      <div className="ph-status"><b>9:41</b><span>5G ▮▮▮</span></div>
+      <div className="ph-date"><small>Thứ Năm, 22 tháng 10</small><b>ONTA</b></div>
+      <div className="ph-list">
+        {shown.map((x, i) => (
+          <div key={x.key} className={`ph-notif t-${x.tone} ${i === 0 ? "new" : ""}`} style={{ opacity: 1 - i * 0.15, transform: `scale(${1 - i * 0.03})` }}>
+            <i>{x.icon}</i>
+            <div><b>{x.title}</b><span>{x.text}</span></div>
+            <small>{x.time}</small>
+          </div>
+        ))}
+      </div>
+      <div className="ph-bar" />
     </div>
   );
 }
@@ -220,17 +255,24 @@ export default function Login() {
         </div>
       </section>
 
-      {/* SO SÁNH */}
-      <section className="lp-sec" id="so-sanh">
-        <div className="lp-wrap">
-          <div className="lp-center"><span className="lp-tag">SO SÁNH</span><h2>Khác gì Notion, Trello, ClickUp?</h2><p>Các công cụ đó làm được nhưng nhóm phải tự thiết lập. ONTA có sẵn cho đúng một việc: cứu deadline.</p></div>
-          <div className="lp-table-wrap">
-            <table className="lp-table">
-              <thead><tr><th /><th>Notion</th><th>Trello</th><th>ClickUp</th><th className="us">ONTA</th></tr></thead>
-              <tbody>{COMPARE.map(([k, ...v]) => <tr key={k}><th>{k}</th>{v.map((x, i) => <td key={i} className={i === 3 ? "us" : ""}>{i === 3 ? <b>✓ {x}</b> : x}</td>)}</tr>)}</tbody>
-            </table>
+      {/* THÔNG BÁO */}
+      <section className="lp-sec lp-notify-sec" id="thong-bao">
+        <div className="lp-wrap lp-notify">
+          <div className="lp-notify-text">
+            <span className="lp-tag">THÔNG BÁO</span>
+            <h2>Không ai bỏ lỡ việc gì – <span className="lp-grad">kể cả người hay “quên”</span></h2>
+            <p>ONTA tự báo đúng người, đúng lúc: ai cần làm gì, bài nào cần sửa, việc nào sắp trễ. Không cần nhắc đi nhắc lại trong Zalo.</p>
+            <div className="lp-roles">
+              {ROLES.map(r => (
+                <div key={r.who} className="lp-role">
+                  <b><i>{r.icon}</i>{r.who} nhận được</b>
+                  <ul>{r.items.map(x => <li key={x}>{x}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+            <button className="lp-btn primary" onClick={() => open("signup")}>Bật thông báo cho nhóm →</button>
           </div>
-          <p className="lp-note">Theo tài liệu của từng hãng (10/2026), chưa phải kết quả thử nghiệm thực tế.</p>
+          <NotifyPhone />
         </div>
       </section>
 
