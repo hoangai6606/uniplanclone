@@ -149,6 +149,12 @@ export const backend = {
     setSession(null);
   },
 
+  async savePreferences(userId, prefs) {
+    if (!db.users[userId]) return;
+    db.users[userId].preferences = { ...(db.users[userId].preferences || {}), ...prefs };
+    persist();
+  },
+
   async resetPassword() {
     throw new Error("Chế độ demo không dùng mật khẩu.");
   },

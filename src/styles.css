@@ -2805,3 +2805,95 @@ h1, h2, h3, .page-title, .card-title, .hero-title { letter-spacing: -0.01em; }
   .lp-roles { grid-template-columns: 1fr; }
 }
 
+
+/* ================================================================
+   ONTA 2.0 – ĐỢT 1: P01 trang chủ, P02 giới thiệu, A01 đăng nhập
+   Education #2563EB · Work #334155 · Family #EA580C
+   ================================================================ */
+.pub-space-chip { padding: 5px 12px; color: var(--sp); background: color-mix(in srgb, var(--sp) 10%, white); border-radius: 20px; font-size: 12.5px; font-weight: 800; }
+
+/* P01 */
+.pub-hero { padding-bottom: 70px; }
+.pub-hero-in { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pub-hero h1 { margin: 22px 0 12px; }
+.pub-sub { margin: 0 auto 28px; color: var(--sub); font-size: 18px; }
+.pub-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; width: 100%; max-width: 1040px; }
+.pub-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 26px 24px; color: var(--ink); background: white; border: 1.5px solid var(--line); border-top: 5px solid var(--sp); border-radius: 22px; text-align: left; box-shadow: 0 14px 34px rgba(20,19,43,.06); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.pub-card:hover { transform: translateY(-6px); border-color: var(--sp); box-shadow: 0 24px 50px color-mix(in srgb, var(--sp) 22%, transparent); }
+.pub-card-ic { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 8px; background: var(--sp-soft); border-radius: 16px; font-size: 26px; }
+.pub-card > b { font-size: 22px; }
+.pub-card > small { color: var(--sub); font-size: 13px; }
+.pub-card-t { margin: 8px 0 14px; color: #3c4058; font-size: 14.5px; line-height: 1.55; }
+.pub-card-go { margin-top: auto; color: var(--sp); font-weight: 800; font-size: 14px; }
+
+.pub-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.pub-case { display: flex; flex-direction: column; gap: 10px; padding: 20px; background: white; border: 1px solid var(--line); border-radius: 20px; }
+.pub-case-h { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.pub-case-h em { margin-left: auto; padding: 2px 9px; color: var(--sub); background: #f1f2f7; border-radius: 10px; font-size: 11px; font-style: normal; font-weight: 800; }
+.pub-case-p, .pub-case-s { padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.pub-case-p { color: #6b2730; background: #fff3f4; }
+.pub-case-s { color: #1f2a44; background: var(--sp-soft); }
+.pub-case small { display: block; margin-bottom: 3px; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; opacity: .7; }
+.pub-case-arrow { color: var(--sp); font-weight: 900; text-align: center; }
+.lp-how-img { position: relative; }
+.pub-illus { position: absolute; top: 14px; right: 14px; padding: 4px 10px; color: white; background: rgba(20,19,43,.6); border-radius: 10px; font-size: 11.5px; font-weight: 700; }
+.lp-visual { position: relative; }
+
+.pub-faq { max-width: 760px; }
+.pub-faq-item { margin-bottom: 10px; background: white; border: 1px solid var(--line); border-radius: 16px; }
+.pub-faq-item button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 20px; color: var(--ink); background: transparent; text-align: left; font-size: 15px; }
+.pub-faq-item button span { color: var(--primary); font-size: 20px; font-weight: 800; }
+.pub-faq-item p { padding: 0 20px 16px; color: var(--sub); font-size: 14.5px; line-height: 1.6; }
+
+/* P02 không gian sắp mở */
+.pub-soon { margin: 18px 0 0; padding: 14px 16px; color: #4b4f66; background: #f6f7fb; border: 1px dashed #cfd3e3; border-radius: 14px; font-size: 14.5px; line-height: 1.55; }
+.pub-soon b { color: var(--sp, var(--primary)); }
+.pub-soon.small { margin: 0 0 14px; font-size: 13px; }
+.pub-soon.ok { color: #136f4f; background: var(--green-soft); border-color: #a7e3c8; }
+.pub-pg { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pub-pg-col { padding: 24px; border-radius: 22px; }
+.pub-pg-col b { display: block; margin-bottom: 12px; font-size: 18px; }
+.pub-pg-col ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.pub-pg-col.bad { background: #fff3f4; } .pub-pg-col.bad li::before { content: "✕ "; color: #e11d48; font-weight: 900; }
+.pub-pg-col.good { background: var(--sp-soft); } .pub-pg-col.good li::before { content: "✓ "; color: var(--sp); font-weight: 900; }
+
+/* A01 đăng nhập */
+.auth-page { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 100vh; background: #fbfbff; }
+.auth-art { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 100vh; padding: 40px; overflow: hidden; color: white; background: var(--sp); }
+.auth-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.auth-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--sp) 92%, black) 100%); }
+.auth-art > *:not(img) { position: relative; z-index: 1; }
+.auth-back { position: absolute !important; top: 28px; left: 32px; padding: 8px 14px; color: white; background: rgba(0,0,0,.28); backdrop-filter: blur(6px); border-radius: 12px; font-weight: 800; font-size: 13.5px; text-decoration: none; }
+.auth-art-text span { font-weight: 800; opacity: .9; }
+.auth-art-text h2 { margin: 10px 0 16px; max-width: 520px; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.2; }
+.auth-art-text ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; max-width: 520px; }
+.auth-art-text li { padding: 10px 14px; background: rgba(255,255,255,.16); backdrop-filter: blur(6px); border-radius: 12px; font-size: 14px; }
+.auth-main { display: grid; place-items: center; padding: 40px 20px; }
+.auth-card { width: min(440px, 100%); }
+.auth-card h1 { margin: 22px 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+.auth-sub { margin-bottom: 20px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.auth-spaces { display: flex; gap: 6px; margin-top: 22px; padding: 4px; background: #f1f2f7; border-radius: 14px; }
+.auth-spaces button { flex: 1; padding: 9px 6px; color: #5e6277; background: transparent; border-radius: 10px; font-size: 13px; font-weight: 800; }
+.auth-spaces button.on { color: var(--sp); background: white; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.auth-cta { background: var(--sp) !important; box-shadow: 0 10px 22px color-mix(in srgb, var(--sp) 30%, transparent) !important; }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 64px; }
+.pw-toggle { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); padding: 6px 10px; color: var(--sp); background: transparent; font-size: 12.5px; font-weight: 800; }
+.auth-switch { margin-top: 18px; color: var(--muted); font-size: 14px; text-align: center; }
+.auth-switch .link-btn { display: inline; margin: 0; padding: 0; color: var(--sp); font-size: 14px; }
+
+/* Trang chờ Work / Family trong app */
+.space-soon { max-width: 640px; padding: 34px; border-top: 5px solid var(--sp); }
+.space-soon-ic { display: grid; place-items: center; width: 60px; height: 60px; background: var(--sp-soft); border-radius: 18px; font-size: 30px; }
+.space-soon h2 { margin: 18px 0 8px; }
+.space-soon p { color: var(--muted); line-height: 1.6; }
+.space-soon ul { margin: 16px 0 22px; padding-left: 20px; line-height: 1.9; }
+
+@media (max-width: 900px) {
+  .pub-cards, .pub-cases, .pub-pg { grid-template-columns: 1fr; }
+  .auth-page { grid-template-columns: 1fr; }
+  .auth-art { min-height: 260px; padding: 24px; }
+  .auth-art-text ul { display: none; }
+  .auth-art-text h2 { font-size: 22px; margin-bottom: 0; }
+}
+

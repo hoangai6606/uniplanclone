@@ -103,6 +103,11 @@ export const backend = {
 
   async signOut() { await fbSignOut(auth); },
 
+  // Không gian mặc định (Education / Work / Family) – lưu trong hồ sơ users/{uid}
+  async savePreferences(userId, prefs) {
+    try { await setDoc(doc(fs, "users", userId), { preferences: prefs }, { merge: true }); } catch { /* không chặn người dùng nếu lỗi mạng */ }
+  },
+
   async resetPassword(email) {
     await guard(sendPasswordResetEmail(auth, email.trim()));
   },

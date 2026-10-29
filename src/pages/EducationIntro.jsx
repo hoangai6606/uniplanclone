@@ -1,9 +1,8 @@
 // TRANG GIỚI THIỆU (landing) – toàn màn hình; đăng nhập / đăng ký mở trong khung trượt bên phải.
 import { useEffect, useState } from "react";
-import { useApp } from "../context/AppContext.jsx";
-import { Avatar } from "../components/ui.jsx";
 import { ART } from "../components/Hero.jsx";
-import { Logo } from "../components/Brand.jsx";
+import { PublicHeader, PublicFooter } from "./Public.jsx";
+import { navigate } from "../lib/router.js";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
 
 const NAV = [["#tinh-nang", "Tính năng"], ["#cach-dung", "Cách dùng"], ["#thong-bao", "Thông báo"], ["#bang-gia", "Bảng giá"]];
@@ -82,114 +81,14 @@ function NotifyPhone() {
   );
 }
 
-function AuthPanel({ initialTab, onClose }) {
-  const { mode, backend, actions } = useApp();
-  const [tab, setTab] = useState(initialTab);
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
-  const [busy, setBusy] = useState(false);
-  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
-  const submit = fn => async e => {
-    e.preventDefault();
-    setBusy(true);
-    try { await fn(); } catch { /* toast */ } finally { setBusy(false); }
-  };
-  useEffect(() => {
-    const onKey = e => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className="lp-auth-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="lp-auth" role="dialog" aria-label="Đăng nhập ONTA">
-        <button className="lp-auth-close" onClick={onClose} aria-label="Đóng">×</button>
-        <div className="lp-brand"><Logo height={34} /></div>
-        <h2>{tab === "signup" ? "Tạo tài khoản" : tab === "demo" ? "Thử ngay" : "Chào mừng trở lại"}</h2>
-        <p className="lp-auth-sub">{tab === "signup" ? "Miễn phí cho nhóm sinh viên. Mất chưa tới 1 phút." : tab === "demo" ? "Chọn một tài khoản mẫu để xem ONTA hoạt động." : "Đăng nhập để tiếp tục với nhóm của bạn."}</p>
-
-        <div className="tabs" style={{ margin: "18px 0" }}>
-          {mode === "demo" && <button className={`tab ${tab === "demo" ? "active" : ""}`} onClick={() => setTab("demo")}>Tài khoản mẫu</button>}
-          {mode !== "demo" && <button className={`tab ${tab === "signin" ? "active" : ""}`} onClick={() => setTab("signin")}>Đăng nhập</button>}
-          <button className={`tab ${tab === "signup" ? "active" : ""}`} onClick={() => setTab("signup")}>Đăng ký</button>
-        </div>
-
-        {mode === "demo" && tab === "demo" && (
-          <>
-            <div className="demo-accounts">
-              {backend.demoUsers().map(u => (
-                <button key={u.id} className="account-option demo-account" disabled={busy}
-                  onClick={() => { setBusy(true); actions.signInDemo(u.id).finally(() => setBusy(false)); }}>
-                  <Avatar name={u.name} id={u.id} size={38} />
-                  <div className="account-option-info">
-                    <div className="account-option-name">{u.name}</div>
-                    <div className="account-option-email">{u.hint || u.email}</div>
-                  </div>
-                  <span className="demo-go">Vào →</span>
-                </button>
-              ))}
-            </div>
-            <button className="link-btn" onClick={() => { if (window.confirm("Xoá mọi thay đổi và khôi phục dữ liệu mẫu?")) actions.resetDemo(); }}>Khôi phục dữ liệu mẫu</button>
-          </>
-        )}
-
-        {mode !== "demo" && tab === "signin" && (
-          <form onSubmit={submit(() => actions.signIn(form.email, form.password))}>
-            <div className="form-group"><label htmlFor="si-email">Email</label>
-              <input id="si-email" type="email" autoComplete="email" required autoFocus value={form.email} onChange={set("email")} placeholder="ban@truong.edu.vn" /></div>
-            <div className="form-group"><label htmlFor="si-pw">Mật khẩu</label>
-              <input id="si-pw" type="password" autoComplete="current-password" required value={form.password} onChange={set("password")} /></div>
-            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Đang đăng nhập..." : "Đăng nhập"}</button>
-            <button type="button" className="link-btn" onClick={() => {
-              if (!form.email) return window.alert("Nhập email trước rồi bấm lại.");
-              actions.resetPassword(form.email);
-            }}>Quên mật khẩu?</button>
-          </form>
-        )}
-
-        {tab === "signup" && (
-          <form onSubmit={submit(() => (mode === "demo" ? actions.signUp(form.name, form.email) : actions.signUp(form.name, form.email, form.password)))}>
-            <div className="form-group"><label htmlFor="su-name2">Họ tên</label>
-              <input id="su-name2" required autoFocus value={form.name} onChange={set("name")} placeholder="Tên hiển thị với nhóm" /></div>
-            <div className="form-group"><label htmlFor="su-email2">Email</label>
-              <input id="su-email2" type="email" autoComplete="email" required value={form.email} onChange={set("email")} placeholder="ban@truong.edu.vn" /></div>
-            {mode !== "demo" && (
-              <div className="form-group"><label htmlFor="su-pw2">Mật khẩu (≥ 6 ký tự)</label>
-                <input id="su-pw2" type="password" autoComplete="new-password" minLength={6} required value={form.password} onChange={set("password")} /></div>
-            )}
-            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Đang tạo..." : "Tạo tài khoản"}</button>
-          </form>
-        )}
-
-        {mode === "demo" && <p className="demo-note">Đang chạy <b>chế độ demo</b>: dữ liệu chỉ lưu trên trình duyệt này.</p>}
-      </aside>
-    </div>
-  );
-}
-
-export default function Login() {
-  const { mode } = useApp();
-  const [auth, setAuth] = useState(null); // null | "signin" | "signup" | "demo"
-  const open = tab => setAuth(mode === "demo" && tab === "signin" ? "demo" : tab);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+// P02 – Giới thiệu không gian Education (đã dùng được thật)
+export default function EducationIntro() {
+  const open = tab => navigate(`/auth/education?tab=${tab}`);
   const go = e => { e.preventDefault(); document.querySelector(e.currentTarget.getAttribute("href"))?.scrollIntoView({ behavior: "smooth" }); };
 
   return (
     <div className="lp">
-      <header className={`lp-nav ${scrolled ? "scrolled" : ""}`}>
-        <div className="lp-wrap lp-nav-in">
-          <a className="lp-brand" href="#top" onClick={go}><Logo height={36} /></a>
-          <nav className="lp-links">{NAV.map(([h, t]) => <a key={h} href={h} onClick={go}>{t}</a>)}</nav>
-          <div className="lp-nav-cta">
-            <button className="lp-btn ghost" onClick={() => open("signin")}>Đăng nhập</button>
-            <button className="lp-btn primary" onClick={() => open("signup")}>Bắt đầu</button>
-          </div>
-        </div>
-      </header>
+      <PublicHeader space="education" links={NAV.map(([h, t]) => [h.slice(1), t])} />
 
       {/* HERO */}
       <section className="lp-hero" id="top">
@@ -201,7 +100,7 @@ export default function Login() {
             <p>Phát hiện ai chưa làm và giúp nhóm xử lý <b>trước khi</b> trễ deadline. Biết nhóm về đích ngày nào, đang kẹt ở đâu, và có đường nhanh hơn để kịp hạn.</p>
             <div className="lp-hero-cta">
               <button className="lp-btn primary lg" onClick={() => open("signup")}>Bắt đầu miễn phí →</button>
-              <a className="lp-btn ghost lg" href="#cach-dung" onClick={go}>▶ Xem cách hoạt động</a>
+              <a className="lp-btn ghost lg" href="#cach-dung" onClick={e => { e.preventDefault(); document.getElementById("cach-dung")?.scrollIntoView({ behavior: "smooth" }); }}>▶ Xem cách hoạt động</a>
             </div>
             <ul className="lp-ticks"><li>Miễn phí cho nhóm sinh viên</li><li>Không cần cài đặt</li><li>Dùng tốt trên điện thoại</li></ul>
           </div>
@@ -302,16 +201,8 @@ export default function Login() {
         </div>
       </section>
 
-      <footer className="lp-foot">
-        <div className="lp-wrap lp-foot-in">
-          <div><a className="lp-brand" href="#top" onClick={go}><Logo height={36} /></a><p>Công cụ bảo vệ deadline cho bài tập nhóm sinh viên.</p></div>
-          <div><b>Sản phẩm</b>{NAV.map(([h, t]) => <a key={h} href={h} onClick={go}>{t}</a>)}</div>
-          <div><b>Tài khoản</b><a href="#dang-nhap" onClick={e => { e.preventDefault(); open("signin"); }}>Đăng nhập</a><a href="#dang-ky" onClick={e => { e.preventDefault(); open("signup"); }}>Đăng ký</a></div>
-        </div>
-        <div className="lp-wrap lp-copy">© 2026 ONTA · Dự án nhóm sinh viên</div>
-      </footer>
+      <PublicFooter />
 
-      {auth && <AuthPanel initialTab={auth} onClose={() => setAuth(null)} />}
     </div>
   );
 }

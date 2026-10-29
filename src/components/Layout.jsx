@@ -86,7 +86,7 @@ function Sidebar() {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const active = p => (p === "/" ? path === "/" : path.startsWith(p));
+  const active = p => (p === "/" ? path === "/" || path === "/app/education" : path.startsWith(p));
 
   return (
     <aside className="sidebar">
