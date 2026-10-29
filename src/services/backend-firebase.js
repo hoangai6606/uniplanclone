@@ -291,5 +291,46 @@ export const backend = {
 
   async deletePersonal(userId, id) {
     await guard(deleteDoc(doc(fs, "users", userId, "personal", id)));
-  }
+  },
+  // ---------- Không gian Work / Family (dữ liệu riêng, không dùng chung với nhóm học tập) ----------
+  watchWorkspaces(userId, type, cb, onError) {
+    const q = query(collection(fs, "workspaces"), where("memberIds", "array-contains", userId));
+    return onSnapshot(q, snap => cb(snap.docs.map(withId).filter(w => w.type === type).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))), onError);
+  },
+
+  async createWorkspace(user, { type, name }) {
+    const ref = doc(collection(fs, "workspaces"));
+    let code = "";
+    for (let i = 0; i < 6 && !code; i++) { const c = inviteCode(); if (!(await getDoc(doc(fs, "wsInvites", c))).exists()) code = c; }
+    if (!code) throw new Error("Không tạo được mã mời, vui lòng thử lại.");
+    const ts = nowIso();
+    const batch = writeBatch(fs);
+    batch.set(ref, { type, name: name.trim(), ownerId: user.id, memberIds: [user.id], members: { [user.id]: { name: user.name, email: user.email, role: "owner" } }, inviteCode: code, createdAt: ts, updatedAt: ts });
+    batch.set(doc(fs, "wsInvites", code), { workspaceId: ref.id });
+    await guard(batch.commit());
+    return ref.id;
+  },
+
+  async joinWorkspace(user, rawCode) {
+    const code = String(rawCode).trim().toUpperCase();
+    const inv = await guard(getDoc(doc(fs, "wsInvites", code)));
+    if (!inv.exists()) throw new Error("Mã mời không đúng.");
+    const { workspaceId } = inv.data();
+    try {
+      await updateDoc(doc(fs, "workspaces", workspaceId), { memberIds: arrayUnion(user.id), [`members.${user.id}`]: { name: user.name, email: user.email, role: "member" }, lastJoinCode: code });
+    } catch (e) {
+      if (e?.code === "permission-denied") throw new Error("Không thể tham gia – có thể bạn đã ở trong không gian này.");
+      throw friendly(e);
+    }
+    return workspaceId;
+  },
+
+  async updateWorkspace(id, patch) { await guard(updateDoc(doc(fs, "workspaces", id), { ...patch, updatedAt: nowIso() })); },
+
+  watchItems(wsId, cb, onError) {
+    return onSnapshot(collection(fs, "workspaces", wsId, "items"), snap => cb(snap.docs.map(withId).sort((a, b) => ((a.createdAt || "") < (b.createdAt || "") ? -1 : 1))), onError);
+  },
+  async addItem(wsId, item) { const r = await guard(addDoc(collection(fs, "workspaces", wsId, "items"), { ...item, createdAt: nowIso(), updatedAt: nowIso() })); return r.id; },
+  async updateItem(wsId, id, patch) { await guard(updateDoc(doc(fs, "workspaces", wsId, "items", id), { ...patch, updatedAt: nowIso() })); },
+  async deleteItem(wsId, id) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "items", id))); }
 };

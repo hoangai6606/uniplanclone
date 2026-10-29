@@ -10,15 +10,15 @@ export const SPACES = {
     loginTitle: "Chào mừng trở lại lớp học", loginText: "Đăng nhập để xem việc hôm nay, bài chờ duyệt và nhóm đang làm."
   },
   work: {
-    id: "work", name: "Work", vi: "Công việc", color: "#334155", soft: "#F1F5F9", icon: "💼", art: "team", ready: false,
+    id: "work", name: "Work", vi: "Công việc", color: "#334155", soft: "#F1F5F9", icon: "💼", art: "team", ready: true,
     tagline: "Biết ai chịu trách nhiệm và deadline nào đang nguy hiểm.",
     who: "Người đi làm, nhóm dự án nhỏ",
     pains: ["Nhiều việc cùng lúc, không rõ ai đang giữ việc nào", "Deadline nguy hiểm chỉ lộ ra khi đã trễ", "Tiến độ nằm rải rác trong chat và bảng tính"],
-    gains: ["Dự án, việc, người phụ trách và hạn ở một chỗ", "Kanban và lịch cho cả nhóm", "Thấy ngay việc quá hạn và việc đang bị chặn"],
+    gains: ["Dự án, việc, người phụ trách và hạn ở một chỗ", "Bảng Kanban kéo thả cho cả team", "Thấy ngay việc quá hạn và tiến độ từng dự án"],
     loginTitle: "Chào mừng trở lại", loginText: "Đăng nhập để vào không gian làm việc của bạn."
   },
   family: {
-    id: "family", name: "Family", vi: "Gia đình", color: "#EA580C", soft: "#FFF4EC", icon: "🏡", art: "celebrate", ready: false,
+    id: "family", name: "Family", vi: "Gia đình", color: "#EA580C", soft: "#FFF4EC", icon: "🏡", art: "celebrate", ready: true,
     tagline: "Việc nhà rõ ai làm, lịch chung không ai quên.",
     who: "Gia đình, người ở chung",
     pains: ["Việc nhà không rõ hôm nay đến lượt ai", "Quên lịch chung của cả nhà", "Danh sách đi chợ mỗi người giữ một bản"],

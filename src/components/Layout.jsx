@@ -7,14 +7,14 @@ import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
 import { isDone, roleOf, memberName } from "../lib/task.js";
 import { useSeen } from "../lib/seen.js";
-import { Logo, Mark } from "./Brand.jsx";
+import { SpaceSwitcher } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
 
 const NAV = [
   { path: "/", icon: "⌂", label: "Tổng quan" },
   { path: "/tasks", icon: "✓", label: "Việc của tôi" },
-  { path: "/projects", icon: "▣", label: "Nhóm của tôi" },
+  { path: "/projects", icon: "▣", label: "Nhóm học tập" },
   { path: "/docs", icon: "❐", label: "Tủ tài liệu", key: "docs" },
   { path: "/rescue", icon: "⚑", label: "Cứu tiến độ", key: "rescue" },
   { path: "/calendar", icon: "▦", label: "Lịch" },
@@ -89,59 +89,35 @@ function Sidebar() {
   const active = p => (p === "/" ? path === "/" || path === "/app/education" : path.startsWith(p));
 
   return (
-    <aside className="sidebar">
-      <div className="brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
-        <Mark size={38} className="brand-icon" />
-        <Logo height={30} className="brand-name" />
-      </div>
-
-      <div className="nav-label">Không gian làm việc</div>
-      {NAV.filter(n => (n.key !== "teacher" || isTeacher) && (n.key !== "rescue" || isStudent)).map(n => (
-        <button key={n.path} className={`nav-item ${active(n.path) ? "active" : ""}`} onClick={() => navigate(n.path)} title={n.label}>
-          <span className="nav-icon">{n.icon}</span>
-          <span className="nav-text">{n.label}</span>
-          {n.key === "rescue" && (lateCount || criticalCount) > 0 && <span className="nav-count" title={lateCount ? `${lateCount} nhóm dự kiến trễ` : `${criticalCount} việc nguy cấp`}>{lateCount || criticalCount}</span>}
-          {n.key === "docs" && unreadDocs > 0 && <span className="nav-count">{unreadDocs}</span>}
-        </button>
-      ))}
-
-      <div className="sidebar-bottom" ref={menuRef}>
-        {mode === "demo" && <div className="mode-pill" title="Dữ liệu đang lưu trên trình duyệt này">Chế độ demo</div>}
-        <div className="profile">
-          <Avatar name={user.name} id={user.id} size={36} />
-          <div className="profile-info">
-            <div className="profile-name">{user.name}</div>
-            <div className="profile-role">{user.email}</div>
-          </div>
-          <button className="account-switch-btn" onClick={() => setMenu(m => !m)} title="Tài khoản" aria-label="Tài khoản">⋯</button>
-        </div>
-
-        {menu && (
-          <div className="account-menu show">
-            {mode === "demo" && (
-              <>
-                <div className="account-menu-title">Đổi tài khoản demo</div>
-                {backend.demoUsers().map(u => (
-                  <button key={u.id} className={`account-option ${u.id === user.id ? "active" : ""}`}
-                    onClick={() => { setMenu(false); actions.signInDemo(u.id); navigate("/"); }}>
-                    <Avatar name={u.name} id={u.id} size={33} />
-                    <div className="account-option-info">
-                      <div className="account-option-name">{u.name}</div>
-                      <div className="account-option-email">{u.hint || u.email}</div>
-                    </div>
-                  </button>
-                ))}
-                <div className="menu-sep" />
-              </>
-            )}
-            <button className="account-option" onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}>
-              <span className="nav-icon">⎋</span>
-              <div className="account-option-info"><div className="account-option-name">Đăng xuất</div></div>
+    <header className="e-top">
+      <div className="e-top-in">
+        <SpaceSwitcher current="education" />
+        <nav className="e-nav">
+          {NAV.filter(n => (n.key !== "teacher" || isTeacher) && (n.key !== "rescue" || isStudent)).map(n => (
+            <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => navigate(n.path === "/" ? "/app/education" : n.path)}>
+              <span>{n.icon}</span>{n.label}
+              {n.key === "rescue" && (lateCount || criticalCount) > 0 && <em className="hot">{lateCount || criticalCount}</em>}
+              {n.key === "docs" && unreadDocs > 0 && <em>{unreadDocs}</em>}
             </button>
-          </div>
-        )}
+          ))}
+        </nav>
+        <div className="e-me" ref={menuRef}>
+          {mode === "demo" && <span className="e-demo">Demo</span>}
+          <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>
+          {menu && (
+            <div className="e-menu">
+              <div className="e-menu-h"><b>{user.name}</b><small>{user.email}</small></div>
+              {mode === "demo" && backend.demoUsers().map(u => (
+                <button key={u.id} className={u.id === user.id ? "on" : ""} onClick={() => { setMenu(false); actions.signInDemo(u.id); navigate("/app/education"); }}>
+                  <Avatar name={u.name} id={u.id} size={26} /><span>{u.name}<small>{u.hint || u.email}</small></span>
+                </button>
+              ))}
+              <button onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}><span className="e-ic">⎋</span><span>Đăng xuất</span></button>
+            </div>
+          )}
+        </div>
       </div>
-    </aside>
+    </header>
   );
 }
 
@@ -250,26 +226,24 @@ export default function Layout({ title, subtitle, children }) {
   };
 
   return (
-    <div className="app">
+    <div className="e-app">
       <Sidebar />
-      <main className="main">
-        <header className="topbar">
-          <div style={{ minWidth: 0 }}>
-            <h1 className="page-title">{title}</h1>
-            {subtitle && <p className="page-subtitle">{subtitle}</p>}
+      <main className="e-main">
+        <section className="e-head">
+          <div className="e-head-t">
+            <h1>{title}</h1>
+            {subtitle && <p>{subtitle}</p>}
           </div>
-          <div className="top-actions">
-            <button className="search-trigger" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)">
-              <span>⌕<em className="hide-mobile"> Tìm nhanh</em></span><kbd className="hide-mobile">Ctrl K</kbd>
-            </button>
-            <button className="btn btn-outline btn-small hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>
-            <button className="btn btn-outline btn-small hide-mobile" onClick={exportICS}>Xuất lịch (.ics)</button>
+          <div className="e-head-a">
+            <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)">⌕ <span>Tìm việc, nhóm, tài liệu</span><kbd>Ctrl K</kbd></button>
             <NotificationBell />
-            <button className="btn btn-primary hide-mobile" onClick={() => openModal("deadline")}>+ Thêm deadline</button>
+            <button className="e-btn ghost hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>
+            <button className="e-btn ghost hide-mobile" onClick={exportICS}>Xuất lịch</button>
+            <button className="e-btn primary" onClick={() => openModal("deadline")}>＋ Deadline</button>
           </div>
-        </header>
+        </section>
         <NudgeInbox />
-        {children}
+        <div className="e-content">{children}</div>
       </main>
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
     </div>

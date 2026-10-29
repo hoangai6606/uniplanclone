@@ -4,9 +4,10 @@ import Layout from "./components/Layout.jsx";
 import ModalHost from "./components/Modals.jsx";
 import { Mark } from "./components/Brand.jsx";
 import { useEffect } from "react";
-import EducationIntro from "./pages/EducationIntro.jsx";
+import WorkApp from "./spaces/WorkApp.jsx";
+import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage } from "./pages/Public.jsx";
-import { SPACES, isSpace, getSpace, setSpace } from "./lib/spaces.js";
+import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
 import Dashboard from "./pages/Dashboard.jsx";
 import MyTasks from "./pages/MyTasks.jsx";
@@ -38,22 +39,7 @@ function Redirect({ to, onGo }) {
   return <Splash />;
 }
 
-// Trang chờ cho không gian chưa mở (Work / Family)
-function SpaceSoon({ space }) {
-  const s = SPACES[space];
-  return (
-    <div className="card space-soon" style={{ "--sp": s.color, "--sp-soft": s.soft }}>
-      <span className="space-soon-ic">{s.icon}</span>
-      <h2>ONTA {s.name} đang được xây dựng</h2>
-      <p>Tài khoản của bạn đã sẵn sàng và dùng chung cho mọi không gian. Khi {s.name} mở, bạn vào thẳng từ đây – không cần đăng nhập lại.</p>
-      <ul>{s.gains.map(g => <li key={g}>{g}</li>)}</ul>
-      <button className="btn btn-primary" onClick={() => { setSpace("education"); navigate("/app/education"); }}>Vào Education ngay →</button>
-    </div>
-  );
-}
-
 function resolve(path, user) {
-  if (path === "/app/work" || path === "/app/family") { const sp = path.slice(5); return { title: `ONTA ${SPACES[sp].name}`, subtitle: SPACES[sp].tagline, el: <SpaceSoon space={sp} /> }; }
   if (path === "/" || path === "/app/education") return { title: `Chào ${user.name.trim()}, hôm nay bạn cần làm gì?`, subtitle: "Theo dõi việc cá nhân, việc nhóm và những gì cần xử lý ở một nơi.", el: <Dashboard /> };
   if (path === "/tasks") return { title: "Việc của tôi", subtitle: "Việc được giao từ các nhóm và deadline cá nhân.", el: <MyTasks /> };
   if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: <Projects /> };
@@ -78,8 +64,7 @@ export default function App() {
     const authSpace = match("/auth/:space", path)?.space;
     let el;
     if (path === "/" || path === "/welcome") el = <Welcome />;
-    else if (path === "/education") el = <EducationIntro />;
-    else if (path === "/work" || path === "/family") el = <SpaceIntro space={path.slice(1)} />;
+    else if (path === "/education" || path === "/work" || path === "/family") el = <SpaceIntro key={path} space={path.slice(1)} />;
     else if (authSpace && isSpace(authSpace)) el = <AuthPage key={authSpace} space={authSpace} />;
     else {
       // Đường dẫn trong app (VD #/projects/abc): đăng nhập rồi quay lại đúng trang đó
@@ -102,6 +87,10 @@ export default function App() {
     const next = query.next && query.next.startsWith("/") && !query.next.startsWith("/auth") ? query.next : `/app/${sp}`;
     return <Redirect to={next} onGo={() => backend.savePreferences?.(user.id, { defaultSpace: sp })} />;
   }
+
+  // Work và Family có khung giao diện riêng, không dùng khung Education
+  if (path === "/app/work") return (<><WorkApp /><Toast /></>);
+  if (path === "/app/family") return (<><FamilyApp /><Toast /></>);
 
   const page = resolve(path, user);
   return (

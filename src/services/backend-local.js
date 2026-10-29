@@ -97,6 +97,10 @@ function requireProject(projectId) {
   return p;
 }
 
+function ensureWs() {
+  db.workspaces ||= {}; db.wsItems ||= {}; db.wsInvites ||= {};
+}
+
 function uniqueCode() {
   let code;
   do { code = inviteCode(); } while (db.invites[code]);
@@ -345,5 +349,31 @@ export const backend = {
   async deletePersonal(userId, id) {
     if (db.personal[userId]) delete db.personal[userId][id];
     persist();
-  }
+  },
+  // ---------- Không gian Work / Family ----------
+  watchWorkspaces(userId, type, cb) {
+    ensureWs();
+    return subscribe(() => clone(Object.values(db.workspaces).filter(w => w.type === type && w.memberIds.includes(userId))), cb);
+  },
+  async createWorkspace(user, { type, name }) {
+    ensureWs();
+    const id = uid("w"); let code; do { code = inviteCode(); } while (db.wsInvites[code] || db.invites[code]);
+    db.workspaces[id] = { id, type, name: name.trim(), ownerId: user.id, memberIds: [user.id], members: { [user.id]: { name: user.name, email: user.email, role: "owner" } }, inviteCode: code, createdAt: nowIso() };
+    db.wsInvites[code] = id; db.wsItems[id] = {};
+    persist(); return id;
+  },
+  async joinWorkspace(user, rawCode) {
+    ensureWs();
+    const id = db.wsInvites[String(rawCode).trim().toUpperCase()];
+    const w = id && db.workspaces[id];
+    if (!w) throw new Error("Mã mời không đúng.");
+    if (w.memberIds.includes(user.id)) throw new Error("Bạn đã ở trong không gian này.");
+    w.memberIds.push(user.id); w.members[user.id] = { name: user.name, email: user.email, role: "member" };
+    persist(); return id;
+  },
+  async updateWorkspace(id, patch) { ensureWs(); Object.assign(db.workspaces[id], clone(patch)); persist(); },
+  watchItems(wsId, cb) { ensureWs(); return subscribe(() => clone(Object.values(db.wsItems[wsId] || {})), cb); },
+  async addItem(wsId, item) { ensureWs(); const id = uid("i"); (db.wsItems[wsId] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
+  async updateItem(wsId, id, patch) { ensureWs(); const it = db.wsItems[wsId]?.[id]; if (!it) return; Object.assign(it, clone(patch), { updatedAt: nowIso() }); persist(); },
+  async deleteItem(wsId, id) { ensureWs(); if (db.wsItems[wsId]) delete db.wsItems[wsId][id]; persist(); }
 };
