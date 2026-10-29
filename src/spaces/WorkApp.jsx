@@ -3,25 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate } from "./shared.jsx";
+import { SpaceSwitcher, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
+import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments } from "./WorkTools.jsx";
 
-const STATUSES = [
-  { id: "backlog", label: "Backlog", dot: "#6b7280" },
-  { id: "todo", label: "Cần làm", dot: "#a1a1aa" },
-  { id: "doing", label: "Đang làm", dot: "#f59e0b" },
-  { id: "review", label: "Chờ review", dot: "#8b5cf6" },
-  { id: "done", label: "Hoàn thành", dot: "#22c55e" }
-];
-const SMAP = Object.fromEntries(STATUSES.map(s => [s.id, s]));
-const PRIOS = [
-  { id: "urgent", label: "Khẩn cấp", icon: "!!!", color: "#ef4444" },
-  { id: "high", label: "Cao", icon: "▲", color: "#f97316" },
-  { id: "medium", label: "Vừa", icon: "■", color: "#eab308" },
-  { id: "low", label: "Thấp", icon: "▼", color: "#64748b" }
-];
-const PMAP = Object.fromEntries(PRIOS.map(p => [p.id, p]));
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
-const PREFIX = "WRK";
 
 function StatusDot({ s }) { return <i className="w-dot" style={{ background: SMAP[s]?.dot }} />; }
 function Prio({ p }) { const x = PMAP[p] || PMAP.medium; return <span className="w-prio" style={{ color: x.color }} title={x.label}>{x.icon}</span>; }
@@ -38,8 +23,8 @@ function IssueForm({ w, initial, onClose }) {
   const editing = Boolean(initial?.id);
   const save = async e => {
     e.preventDefault();
-    if (editing) { const { id, kind, seq, createdAt, updatedAt, by, ...patch } = f; await w.update(initial.id, patch, "Đã lưu"); }
-    else { const seq = Math.max(0, ...w.items.filter(i => i.kind === "issue").map(i => i.seq || 0)) + 1; await w.add({ ...f, kind: "issue", seq }, `Đã tạo ${PREFIX}-${seq}`); }
+    if (editing) { const { id, kind, seq, createdAt, updatedAt, by, ...patch } = f; await w.update(initial.id, withDoneAt(patch, initial.status), "Đã lưu"); }
+    else { const seq = Math.max(0, ...w.items.filter(i => i.kind === "issue").map(i => i.seq || 0)) + 1; await w.add({ ...withDoneAt(f), kind: "issue", seq }, `Đã tạo ${PREFIX}-${seq}`); }
     onClose();
   };
   return (
@@ -54,6 +39,7 @@ function IssueForm({ w, initial, onClose }) {
           <label><span>Dự án</span><select value={f.projectId} onChange={set("projectId")}><option value="">Không thuộc dự án</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label><span>Hạn</span><input type="date" value={f.due} onChange={set("due")} /></label>
         </div>
+        {editing && <Comments w={w} issue={w.items.find(i => i.id === initial.id) || initial} />}
         <div className="w-form-foot">
           {editing && <button type="button" className="w-btn danger" onClick={async () => { if (window.confirm("Xoá việc này?")) { await w.remove(initial.id, "Đã xoá"); onClose(); } }}>Xoá</button>}
           <span />
@@ -87,7 +73,7 @@ function Board({ w, issues, onOpen }) {
     e.preventDefault(); setOver("");
     const id = e.dataTransfer.getData("text/plain");
     const it = issues.find(i => i.id === id);
-    if (it && it.status !== status) await w.update(id, { status });
+    if (it && it.status !== status) await w.update(id, withDoneAt({ status }, it.status));
   };
   return (
     <div className="w-board">
@@ -158,7 +144,7 @@ export default function WorkApp() {
   const w = useWorkspace("work");
   const { actions } = useApp();
   const { query } = useRoute();
-  const view = ["my", "board", "projects", "team"].includes(query.v) ? query.v : "my";
+  const view = ["my", "board", "load", "standup", "projects", "team"].includes(query.v) ? query.v : "my";
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
   const [proj, setProj] = useState(query.p || "");
@@ -186,7 +172,8 @@ export default function WorkApp() {
     );
   }
 
-  const NAV = [["my", "◎", "Việc của tôi", mine.length], ["board", "▦", "Bảng Kanban"], ["projects", "◆", "Dự án"], ["team", "◍", "Thành viên", w.members.length]];
+  const standupDue = !w.items.some(i => i.kind === "standup" && i.date === todayISO() && i.userId === w.user.id);
+  const NAV = [["my", "◎", "Việc của tôi", mine.length], ["board", "▦", "Bảng Kanban"], ["load", "◫", "Khối lượng"], ["standup", "☀", "Standup", standupDue ? "!" : 0],["projects", "◆", "Dự án"], ["team", "◍", "Thành viên", w.members.length]];
   const projects = w.items.filter(i => i.kind === "project");
 
   return (
@@ -251,6 +238,9 @@ export default function WorkApp() {
             <Board w={w} issues={issues} onOpen={setOpen} />
           </div>
         )}
+
+        {view === "load" && <Workload w={w} onOpen={setOpen} />}
+        {view === "standup" && <Standup w={w} />}
 
         {view === "projects" && <Projects w={w} onOpenProject={id => { setProj(id); go("board"); }} />}
 

@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { SpaceSwitcher, useWorkspace, WorkspaceGate, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
+import { Meals, Stars, SLOTS, starsOf } from "./FamilyTools.jsx";
 
 const DOW = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const DOW_FULL = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
@@ -30,18 +31,24 @@ function Ring({ value, total }) {
 function ChoreCard({ ch, f, date }) {
   const m = f.members.find(x => x.id === ch.assigneeId);
   const done = (ch.doneDates || []).includes(date);
-  const toggle = () => f.update(ch.id, { doneDates: done ? ch.doneDates.filter(d => d !== date) : [...(ch.doneDates || []), date] }, done ? null : "Giỏi quá! 🎉");
+  const stars = ch.stars || 1;
+  const toggle = () => {
+    const doneBy = { ...(ch.doneBy || {}) };
+    if (done) delete doneBy[date]; else doneBy[date] = f.user.id;
+    f.update(ch.id, { doneDates: done ? ch.doneDates.filter(d => d !== date) : [...(ch.doneDates || []), date], doneBy }, done ? null : `Giỏi quá! +${stars} ⭐`);
+  };
+  const doer = done && ch.doneBy?.[date] && ch.doneBy[date] !== ch.assigneeId ? f.members.find(x => x.id === ch.doneBy[date]) : null;
   return (
     <button className={`f-chore ${done ? "done" : ""}`} onClick={toggle}>
       <span className="f-chore-ic">{ch.icon || "🧹"}</span>
-      <span className="f-chore-t"><b>{ch.title}</b><small>{m ? m.name : "Ai rảnh thì làm"}</small></span>
+      <span className="f-chore-t"><b>{ch.title}</b><small>{doer ? `${doer.name} làm giúp` : m ? m.name : "Ai rảnh thì làm"} · {"⭐".repeat(stars)}</small></span>
       <span className="f-check">{done ? "✓" : ""}</span>
     </button>
   );
 }
 
 function ChoreForm({ f, onClose }) {
-  const [v, setV] = useState({ title: "", icon: "🧹", assigneeId: f.user.id, days: [dowOf(todayISO())] });
+  const [v, setV] = useState({ title: "", icon: "🧹", assigneeId: f.user.id, days: [dowOf(todayISO())], stars: 1 });
   const toggleDay = d => setV(x => ({ ...x, days: x.days.includes(d) ? x.days.filter(y => y !== d) : [...x.days, d].sort() }));
   return (
     <Sheet title="Thêm việc nhà" onClose={onClose} className="f-theme">
@@ -56,6 +63,8 @@ function ChoreForm({ f, onClose }) {
         <label className="f-lbl">Lặp lại vào</label>
         <div className="f-days">{DOW.map((d, i) => <button type="button" key={d} className={v.days.includes(i + 1) ? "on" : ""} onClick={() => toggleDay(i + 1)}>{d}</button>)}</div>
         <div className="f-quick"><button type="button" onClick={() => setV({ ...v, days: [1, 2, 3, 4, 5, 6, 7] })}>Hằng ngày</button><button type="button" onClick={() => setV({ ...v, days: [1, 3, 5] })}>T2 · T4 · T6</button><button type="button" onClick={() => setV({ ...v, days: [6, 7] })}>Cuối tuần</button></div>
+        <label className="f-lbl">Độ vất vả (số sao nhận được)</label>
+        <div className="f-days f-starpick">{[1, 2, 3].map(n => <button type="button" key={n} className={v.stars === n ? "on" : ""} onClick={() => setV({ ...v, stars: n })}>{"⭐".repeat(n)}</button>)}</div>
         <button className="f-btn primary block">Thêm việc</button>
       </form>
     </Sheet>
@@ -66,7 +75,7 @@ export default function FamilyApp() {
   const f = useWorkspace("family");
   const { actions } = useApp();
   const { query } = useRoute();
-  const tab = ["today", "chores", "shop", "calendar", "home"].includes(query.v) ? query.v : "today";
+  const tab = ["today", "chores", "meals", "shop", "calendar", "home"].includes(query.v) ? query.v : "today";
   const go = v => navigate(`/app/family?v=${v}`, { replace: true });
   const [adding, setAdding] = useState(false);
   const [shop, setShop] = useState({ name: "", qty: "", cat: "veg" });
@@ -93,7 +102,9 @@ export default function FamilyApp() {
     );
   }
 
-  const TABS = [["today", "🏠", "Hôm nay"], ["chores", "🧹", "Việc nhà"], ["shop", "🛒", "Đi chợ", toBuy.length], ["calendar", "📅", "Lịch"], ["home", "👨‍👩‍👧", "Nhà mình"]];
+  const TABS = [["today", "🏠", "Hôm nay"], ["chores", "🧹", "Việc nhà"], ["meals", "🍲", "Bữa ăn"], ["shop", "🛒", "Đi chợ", toBuy.length], ["calendar", "📅", "Lịch"], ["home", "🏆", "Cả nhà"]];
+  const todayMeals = f.items.filter(i => i.kind === "meal" && i.date === today);
+  const myStarsWeek = starsOf(chores, f.user.id, addDaysISO(today, -6));
 
   return (
     <div className="f-app">
@@ -129,6 +140,15 @@ export default function FamilyApp() {
                 }) : <div className="f-empty">Chưa có việc cho hôm nay. <button className="f-link" onClick={() => setAdding(true)}>Thêm việc nhà</button></div>}
               </section>
               <div className="f-col">
+                <section className="f-card f-today-meals">
+                  <div className="f-card-h"><b>Hôm nay ăn gì?</b><button className="f-link" onClick={() => go("meals")}>Thực đơn →</button></div>
+                  {todayMeals.length ? SLOTS.map(([slot, t]) => { const m = todayMeals.find(x => x.slot === slot); return m ? <div key={slot} className="f-tm"><small>{t}</small><b>{m.dish}</b></div> : null; })
+                    : <div className="f-empty small">Chưa lên món. <button className="f-link" onClick={() => go("meals")}>Lên thực đơn</button></div>}
+                </section>
+                <section className="f-card f-star-mini" onClick={() => go("home")}>
+                  <div className="f-card-h"><b>Sao của bạn tuần này</b><span className="f-big">⭐ {myStarsWeek}</span></div>
+                  <p>Làm việc nhà để tích sao, đổi phần thưởng cả nhà đặt ra.</p>
+                </section>
                 <section className="f-card">
                   <div className="f-card-h"><b>Sắp tới</b><button className="f-link" onClick={() => go("calendar")}>Xem lịch →</button></div>
                   {upcoming.length ? upcoming.map(e => (
@@ -211,8 +231,11 @@ export default function FamilyApp() {
           </section>
         )}
 
+        {tab === "meals" && <Meals f={f} />}
+
+        {tab === "home" && <Stars f={f} />}
         {tab === "home" && (
-          <section className="f-card">
+          <section className="f-card" style={{ marginTop: 18 }}>
             <div className="f-card-h"><b>{f.ws.name}</b><button className="f-link" onClick={() => { const n = window.prompt("Đổi tên nhà:", f.ws.name); if (n?.trim()) f.rename(n.trim()); }}>Đổi tên</button></div>
             <div className="f-invite"><small>Mã mời người thân</small><b>{f.ws.inviteCode}</b><button className="f-btn primary" onClick={f.copyInvite}>Sao chép lời mời</button></div>
             <div className="f-fam">

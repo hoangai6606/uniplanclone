@@ -17,6 +17,7 @@ const NAV = [
   { path: "/projects", icon: "▣", label: "Nhóm học tập" },
   { path: "/docs", icon: "❐", label: "Tủ tài liệu", key: "docs" },
   { path: "/rescue", icon: "⚑", label: "Cứu tiến độ", key: "rescue" },
+  { path: "/study", icon: "◔", label: "Góc học tập" },
   { path: "/calendar", icon: "▦", label: "Lịch" },
   { path: "/teacher", icon: "◉", label: "Teacher View", key: "teacher" }
 ];

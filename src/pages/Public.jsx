@@ -144,21 +144,21 @@ const INTRO = {
     eyebrow: "ONTA EDUCATION", title: <>Bài nhóm không còn<br /><mark>chạy deadline</mark> phút chót.</>,
     text: "Giao việc có đầu ra, nộp kết quả có bằng chứng, nhóm trưởng duyệt hoặc yêu cầu sửa – và biết trước nhóm có kịp hạn hay không.",
     cta: "Bắt đầu học nhóm",
-    feats: [["✓", "Giao việc có đầu ra", "Người phụ trách, hạn, mốc nháp, việc phải chờ."], ["⇪", "Nộp & duyệt", "Nộp link, nhóm trưởng duyệt hoặc yêu cầu sửa."], ["⚑", "Cứu tiến độ", "Dự báo ngày về đích, chỉ chỗ kẹt, gợi ý chia lại việc."], ["%", "Đóng góp minh bạch", "Ai làm bao nhiêu %, xuất PDF nộp giảng viên."], ["📣", "Nhắc đúng người", "Người trễ nhận banner, chuông và thông báo trên máy."], ["❐", "Tủ tài liệu", "Đề bài của giảng viên, tài liệu nhóm, hạn nộp."]],
+    feats: [["✓", "Giao việc có đầu ra", "Người phụ trách, hạn, mốc nháp, việc phải chờ."], ["⇪", "Nộp & duyệt", "Nộp link, nhóm trưởng duyệt hoặc yêu cầu sửa."], ["⚑", "Cứu tiến độ", "Dự báo ngày về đích, chỉ chỗ kẹt, gợi ý chia lại việc."], ["%", "Đóng góp minh bạch", "Ai làm bao nhiêu %, xuất PDF nộp giảng viên."], ["◔", "Góc học tập", "Pomodoro có chuỗi ngày học, đếm ngược kỳ thi, tính GPA hệ 4."], ["❐", "Tủ tài liệu", "Đề bài của giảng viên, tài liệu nhóm, hạn nộp."]],
     steps: ["Tạo nhóm, gửi mã mời qua Zalo", "Giao việc kèm đầu ra và hạn", "Thành viên nộp link kết quả", "Nhóm trưởng duyệt – ONTA cảnh báo nếu sắp trễ"]
   },
   work: {
     eyebrow: "ONTA WORK", title: <>Ship đúng hạn.<br /><mark>Không rơi việc nào.</mark></>,
     text: "Dự án, việc, người phụ trách và deadline của cả team trên một bảng. Kéo thả để cập nhật, nhìn là biết việc nào đang quá hạn.",
     cta: "Tạo workspace",
-    feats: [["▦", "Kanban kéo thả", "Backlog → Cần làm → Đang làm → Review → Xong."], ["◆", "Dự án có tiến độ", "Thanh % hoàn thành và số việc quá hạn mỗi dự án."], ["◎", "Việc của tôi", "Mọi việc được giao cho bạn, xếp theo hạn."], ["!!!", "4 mức ưu tiên", "Khẩn cấp · Cao · Vừa · Thấp – có mã WRK-12."], ["⌕", "Tìm nhanh", "Lọc theo mã hoặc tên việc, theo dự án."], ["◍", "Mời bằng mã", "Thêm đồng nghiệp chỉ với mã 6 ký tự."]],
+    feats: [["▦", "Kanban kéo thả", "Backlog → Cần làm → Đang làm → Review → Xong."], ["◆", "Dự án có tiến độ", "Thanh % hoàn thành và số việc quá hạn mỗi dự án."], ["◫", "Khối lượng & radar", "Thấy ai quá tải, ONTA gợi ý chuyển bớt việc; radar chấm deadline 14 ngày."], ["☀", "Standup hằng ngày", "Hôm qua / hôm nay / vướng mắc – điền sẵn từ việc của bạn."], ["💬", "Bình luận trong việc", "Trao đổi ngay trên từng việc, không trôi tin trong chat."], ["!!!", "4 mức ưu tiên", "Khẩn cấp · Cao · Vừa · Thấp – có mã WRK-12."]],
     steps: ["Tạo workspace cho team", "Tạo dự án và việc, gán người phụ trách", "Kéo thả trên Kanban khi cập nhật", "Theo dõi quá hạn và tiến độ dự án"]
   },
   family: {
     eyebrow: "ONTA FAMILY", title: <>Việc nhà chia đều,<br /><mark>cả nhà nhẹ nhàng.</mark></>,
     text: "Ai đổ rác hôm nay, tối nay ăn gì, cuối tuần có lịch gì – cả nhà cùng xem trên điện thoại, tích xong là mọi người cùng thấy.",
     cta: "Tạo nhà của bạn",
-    feats: [["🧹", "Việc nhà lặp lại", "Đổ rác T2·T4·T6, tưới cây hằng ngày – tự lên lịch."], ["✓", "Tích là xong", "Vòng tiến độ hôm nay cho cả nhà."], ["🛒", "Đi chợ chung", "Ai cũng thêm được, ai đi chợ tích là xong."], ["📅", "Lịch gia đình", "Sinh nhật, họp phụ huynh, khám bệnh – 7 ngày tới."], ["👨‍👩‍👧", "Mời người thân", "Gửi mã 6 ký tự là vào nhà."], ["📱", "Dùng trên điện thoại", "Nút to, thao tác một chạm."]],
+    feats: [["🧹", "Việc nhà lặp lại", "Đổ rác T2·T4·T6, tưới cây hằng ngày – tự lên lịch."], ["🏆", "Bảng vàng tích sao", "Làm việc nhà được sao, lên bục tuần, đổi phần thưởng cả nhà đặt."], ["🍲", "Thực đơn tuần", "Lên món sáng–trưa–tối, một chạm đẩy nguyên liệu sang đi chợ."], ["🛒", "Đi chợ chung", "Ai cũng thêm được, ai đi chợ tích là xong."], ["📅", "Lịch gia đình", "Sinh nhật, họp phụ huynh, khám bệnh – 7 ngày tới."], ["📱", "Dùng trên điện thoại", "Thanh tab dưới đáy, nút to, một chạm."]],
     steps: ["Tạo nhà, mời người thân", "Thêm việc nhà và ngày lặp lại", "Mỗi người tích việc của mình", "Cùng một danh sách đi chợ"]
   }
 };
