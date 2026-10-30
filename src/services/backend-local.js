@@ -144,7 +144,7 @@ export const backend = {
     const clean = String(email).trim().toLowerCase();
     if (Object.values(db.users).some(u => u.email.toLowerCase() === clean)) throw new Error("Email đã được sử dụng.");
     const id = uid("u");
-    db.users[id] = { id, name: name.trim(), email: clean };
+    db.users[id] = { id, name: name.trim(), email: clean, createdAt: nowIso() };
     persist();
     setSession(id);
   },
@@ -375,5 +375,22 @@ export const backend = {
   watchItems(wsId, cb) { ensureWs(); return subscribe(() => clone(Object.values(db.wsItems[wsId] || {})), cb); },
   async addItem(wsId, item) { ensureWs(); const id = uid("i"); (db.wsItems[wsId] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
   async updateItem(wsId, id, patch) { ensureWs(); const it = db.wsItems[wsId]?.[id]; if (!it) return; Object.assign(it, clone(patch), { updatedAt: nowIso() }); persist(); },
-  async deleteItem(wsId, id) { ensureWs(); if (db.wsItems[wsId]) delete db.wsItems[wsId][id]; persist(); }
+  async deleteItem(wsId, id) { ensureWs(); if (db.wsItems[wsId]) delete db.wsItems[wsId][id]; persist(); },
+
+  // ---------- Gói dịch vụ & quản trị (demo: db.admins chỉ đặt bằng tay trong localStorage, giống Firebase Console) ----------
+  watchAdmin(userId, cb) { ensureAdmin(); return subscribe(() => Boolean(db.admins[userId]), cb); },
+  watchSubscription(userId, cb) { ensureAdmin(); return subscribe(() => clone(db.subscriptions[userId] || null), cb); },
+  async adminListUsers() { ensureAdmin(); await delay(); return { users: clone(Object.values(db.users)), subs: clone(db.subscriptions) }; },
+  async adminSetPlan(admin, target, plan, detail) {
+    ensureAdmin();
+    if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
+    db.subscriptions[target.id] = { ...clone(plan), source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: target.id, targetEmail: target.email || "", action: plan.tier === "pro" ? "grant_pro" : "set_free", detail, at: nowIso() });
+    persist();
+  },
+  async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); }
 };
+
+function ensureAdmin() {
+  db.admins ||= {}; db.subscriptions ||= {}; db.adminLogs ||= [];
+}

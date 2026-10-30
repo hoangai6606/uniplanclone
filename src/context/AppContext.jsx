@@ -6,6 +6,7 @@ import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
+import { effectivePlan } from "../lib/plans.js";
 
 const AppContext = createContext(null);
 
@@ -51,6 +52,18 @@ export function AppProvider({ children }) {
     const u2 = backend.watchPersonal(user.id, setPersonal, onErr);
     return () => { u1(); u2(); };
   }, [backend, user?.id]);
+
+  // Quyền quản trị + gói dịch vụ của người đang đăng nhập
+  const [isAdmin, setIsAdmin] = useState(null); // null = đang kiểm tra
+  const [subscription, setSubscription] = useState(null);
+  useEffect(() => {
+    if (!backend?.watchAdmin || !user) { setIsAdmin(user === undefined ? null : false); setSubscription(null); return undefined; }
+    setIsAdmin(null);
+    const a = backend.watchAdmin(user.id, setIsAdmin);
+    const s = backend.watchSubscription(user.id, setSubscription);
+    return () => { a(); s(); };
+  }, [backend, user?.id]);
+  const plan = useMemo(() => effectivePlan(subscription), [subscription]);
 
   // Theo dõi công việc của từng nhóm (tự thêm / bỏ khi danh sách nhóm thay đổi)
   useEffect(() => {
@@ -272,6 +285,8 @@ export function AppProvider({ children }) {
     backendError,
     mode: backend?.mode,
     user,
+    isAdmin,
+    plan,
     projects,
     projectsLoaded,
     tasksByProject,

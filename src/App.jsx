@@ -18,6 +18,7 @@ import RescuePage from "./pages/RescuePage.jsx";
 import TeacherPage from "./pages/TeacherPage.jsx";
 import DocsPage from "./pages/DocsPage.jsx";
 import StudyPage from "./pages/StudyPage.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
 
 function Toast() {
   const { toast } = useApp();
@@ -93,6 +94,7 @@ export default function App() {
   // Work và Family có khung giao diện riêng, không dùng khung Education
   if (path === "/app/work") return (<><WorkApp /><Toast /></>);
   if (path === "/app/family") return (<><FamilyApp /><Toast /></>);
+  if (path === "/admin") return (<><AdminPage /><Toast /></>);
 
   const page = resolve(path, user);
   return (

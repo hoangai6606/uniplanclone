@@ -6,6 +6,9 @@
 //   projects/{projectId}/tasks/{id}     công việc
 //   projects/{projectId}/activity/{id}  lịch sử hoạt động
 //   invites/{code}                      mã mời → { projectId, role }
+//   admins/{uid}                        tài khoản quản trị (chỉ tạo trong Firebase Console)
+//   subscriptions/{uid}                 gói dịch vụ { tier, until } – chỉ admin ghi
+//   adminLogs/{id}                      nhật ký thao tác của admin
 import { initializeApp } from "firebase/app";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
@@ -332,5 +335,28 @@ export const backend = {
   },
   async addItem(wsId, item) { const r = await guard(addDoc(collection(fs, "workspaces", wsId, "items"), { ...item, createdAt: nowIso(), updatedAt: nowIso() })); return r.id; },
   async updateItem(wsId, id, patch) { await guard(updateDoc(doc(fs, "workspaces", wsId, "items", id), { ...patch, updatedAt: nowIso() })); },
-  async deleteItem(wsId, id) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "items", id))); }
+  async deleteItem(wsId, id) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "items", id))); },
+
+  // ---------- Gói dịch vụ & quản trị ----------
+  // admins/{uid}: chỉ tạo trong Firebase Console. subscriptions/{uid}: chỉ admin ghi. adminLogs: nhật ký thao tác admin.
+  watchAdmin(userId, cb) {
+    return onSnapshot(doc(fs, "admins", userId), snap => cb(snap.exists()), () => cb(false));
+  },
+  watchSubscription(userId, cb) {
+    return onSnapshot(doc(fs, "subscriptions", userId), snap => cb(snap.exists() ? snap.data() : null), () => cb(null));
+  },
+  async adminListUsers() {
+    const [users, subs] = await Promise.all([guard(getDocs(collection(fs, "users"))), guard(getDocs(collection(fs, "subscriptions")))]);
+    return { users: users.docs.map(withId), subs: Object.fromEntries(subs.docs.map(d => [d.id, d.data()])) };
+  },
+  async adminSetPlan(admin, target, plan, detail) {
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, "subscriptions", target.id), { ...plan, source: "admin", updatedAt: nowIso(), updatedBy: admin.id });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: target.id, targetEmail: target.email || "", action: plan.tier === "pro" ? "grant_pro" : "set_free", detail, at: nowIso() });
+    await guard(batch.commit());
+  },
+  async adminListLogs() {
+    const snap = await guard(getDocs(query(collection(fs, "adminLogs"), orderBy("at", "desc"), limit(100))));
+    return snap.docs.map(withId);
+  }
 };
