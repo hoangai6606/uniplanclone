@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/risk.test.js tests/forecast.test.js tests/nudges.test.js",
+    "test": "node --test tests/risk.test.js tests/forecast.test.js tests/nudges.test.js tests/studyPlan.test.js",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "deploy:functions": "firebase deploy --only functions"
   },

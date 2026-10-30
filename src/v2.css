@@ -678,6 +678,31 @@
 .f-redeems div { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #fde0c6; font-size: 13.5px; } .f-redeems em { margin-left: auto; color: #9a6b4a; font-style: normal; font-size: 12px; white-space: nowrap; }
 .f-starpick { grid-template-columns: repeat(3, 1fr); } .f-starpick button.on { color: inherit; background: #fef3c7; box-shadow: inset 0 0 0 2px #f59e0b; }
 
+/* Education – lịch ôn thi */
+.st-plan-btn { margin-top: 6px; padding: 4px 10px; color: #2563eb; background: #e8efff; border-radius: 8px; font-size: 12px; font-weight: 800; }
+.st-planned { display: inline-block; margin-top: 6px; color: #16a34a; font-size: 12px; font-weight: 800; }
+.st-plan { margin-top: 14px; padding: 16px; background: #f3f6ff; border: 1px solid #dbe4f7; border-radius: 16px; }
+.st-plan > b { color: #0f172a; font-size: 15px; }
+.st-plan-opts { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0; }
+.st-plan-opts label { display: flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; color: #55607a; font-size: 13px; font-weight: 700; }
+.st-plan-opts select { padding: 6px 10px; background: white; border: 1px solid #d5def0; border-radius: 8px; }
+.st-plan-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-plan-list span { display: flex; align-items: center; gap: 6px; padding: 6px 10px; color: #334155; background: white; border: 1px solid #dbe4f7; border-radius: 10px; font-size: 13px; }
+.st-plan-list em { color: #2563eb; font-style: normal; font-weight: 800; }
+.st-plan-note { margin-top: 10px; color: #64708f; font-size: 12.5px; line-height: 1.5; }
+
+/* Work – tổng quan */
+.w-nudge { display: flex; justify-content: space-between; width: 100%; margin-bottom: 14px; padding: 12px 16px; color: #fde68a; background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.35); border-radius: 12px; font-weight: 700; text-align: left; }
+.w-ov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.w-ov-card { padding: 16px; background: #0e1016; border: 1px solid #1b1e26; border-radius: 14px; }
+.w-ov-card.wide { grid-column: 1 / -1; }
+.w-ov-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.w-ov-blk { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #161922; line-height: 1.5; font-size: 13.5px; } .w-ov-blk b { display: block; color: #fca5a5; font-size: 12.5px; }
+.w-ov-load { display: grid; grid-template-columns: 22px minmax(0, 90px) 1fr 28px; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; } .w-ov-load span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .w-ov-load b { text-align: right; } .w-ov-load b.over { color: #f87171; }
+.w-ov-bar { height: 8px; background: #171a23; border-radius: 6px; overflow: hidden; } .w-ov-bar i { display: block; height: 100%; border-radius: 6px; }
+.w-ov-proj { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #161922; font-size: 13.5px; }
+.w-ov-proj i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); } .w-ov-proj em { color: #a5b4fc; font-style: normal; font-weight: 800; } .w-ov-proj small { color: #8b90a8; }
+
 @keyframes st-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.45); } 50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); } }
-@media (max-width: 1000px) { .st-grid, .f-stars { grid-template-columns: 1fr; } .st-focus { position: static; } .w-standup-form { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .w-ov { grid-template-columns: 1fr; } .st-grid, .f-stars { grid-template-columns: 1fr; } .st-focus { position: static; } .w-standup-form { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .e-top-in { flex-wrap: wrap; gap: 8px 12px; } .e-me { margin-left: auto; } .e-nav { order: 3; flex: 1 1 100%; } .st-week { height: 80px; } .w-load-row { grid-template-columns: 1fr 56px; } .w-load-bar { grid-column: 1 / -1; grid-row: 2; } .f-reward { grid-template-columns: 40px 1fr auto; } .f-reward .f-del { display: none; } }

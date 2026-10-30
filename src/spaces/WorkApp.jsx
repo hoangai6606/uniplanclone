@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { SpaceSwitcher, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
-import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments } from "./WorkTools.jsx";
+import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments, Overview } from "./WorkTools.jsx";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
 
@@ -144,7 +144,7 @@ export default function WorkApp() {
   const w = useWorkspace("work");
   const { actions } = useApp();
   const { query } = useRoute();
-  const view = ["my", "board", "load", "standup", "projects", "team"].includes(query.v) ? query.v : "my";
+  const view = ["home", "my", "board", "load", "standup", "projects", "team"].includes(query.v) ? query.v : "home";
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
   const [proj, setProj] = useState(query.p || "");
@@ -173,7 +173,7 @@ export default function WorkApp() {
   }
 
   const standupDue = !w.items.some(i => i.kind === "standup" && i.date === todayISO() && i.userId === w.user.id);
-  const NAV = [["my", "◎", "Việc của tôi", mine.length], ["board", "▦", "Bảng Kanban"], ["load", "◫", "Khối lượng"], ["standup", "☀", "Standup", standupDue ? "!" : 0],["projects", "◆", "Dự án"], ["team", "◍", "Thành viên", w.members.length]];
+  const NAV = [["home", "⌂", "Tổng quan"], ["my", "◎", "Việc của tôi", mine.length], ["board", "▦", "Bảng Kanban"], ["load", "◫", "Khối lượng"], ["standup", "☀", "Standup", standupDue ? "!" : 0],["projects", "◆", "Dự án"], ["team", "◍", "Thành viên", w.members.length]];
   const projects = w.items.filter(i => i.kind === "project");
 
   return (
@@ -205,7 +205,7 @@ export default function WorkApp() {
           <input className="w-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo mã hoặc tên việc…" />
         </header>
 
-        {(view === "my" || view === "board") && (
+        {(view === "home" || view === "my" || view === "board") && (
           <div className="w-kpis">
             <div><small>Việc của tôi</small><b>{mine.length}</b></div>
             <div className={overdue.length ? "bad" : ""}><small>Quá hạn</small><b>{overdue.length}</b></div>
@@ -239,6 +239,7 @@ export default function WorkApp() {
           </div>
         )}
 
+        {view === "home" && <Overview w={w} onOpen={setOpen} go={go} />}
         {view === "load" && <Workload w={w} onOpen={setOpen} />}
         {view === "standup" && <Standup w={w} />}
 

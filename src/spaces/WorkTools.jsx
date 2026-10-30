@@ -27,27 +27,106 @@ const WEIGHT = { urgent: 3, high: 2, medium: 1, low: 0.5 };
 const CAPACITY = 8;
 const loadOf = list => list.reduce((s, i) => s + (WEIGHT[i.priority] ?? 1), 0);
 
-export function Workload({ w, onOpen }) {
+/** Khối lượng từng người + gợi ý chuyển việc (dùng chung cho Tổng quan và trang Khối lượng). */
+export function loadSummary(w) {
   const open = w.items.filter(i => i.kind === "issue" && i.status !== "done");
   const rows = w.members.map(m => {
     const mine = open.filter(i => i.assigneeId === m.id);
     return { m, mine, load: loadOf(mine), late: mine.filter(i => i.due && daysFrom(i.due) < 0).length };
   }).sort((a, b) => b.load - a.load);
-  const unassigned = open.filter(i => !w.members.some(m => m.id === i.assigneeId));
   const heavy = rows[0], light = rows[rows.length - 1];
   const movable = heavy && light && heavy.m.id !== light.m.id && heavy.load > CAPACITY && light.load < CAPACITY / 2
     ? heavy.mine.filter(i => i.status === "todo" || i.status === "backlog").sort((a, b) => (WEIGHT[a.priority] ?? 1) - (WEIGHT[b.priority] ?? 1))[0] : null;
+  return { open, rows, heavy, light, movable, overloaded: rows.filter(r => r.load > CAPACITY) };
+}
+
+const isOwner = w => w.members.find(m => m.id === w.user.id)?.role === "owner";
+
+// Chuyển việc: chỉ chủ workspace, có xác nhận, ghi lại vào bình luận của việc trong cùng một lần cập nhật.
+function reassign(w, issue, from, to) {
+  if (!window.confirm(`Chuyển ${PREFIX}-${issue.seq} "${issue.title}" từ ${from.name} sang ${to.name}?`)) return;
+  const note = { by: w.user.id, text: `↪ Đã chuyển việc từ ${from.name} sang ${to.name} (cân bằng khối lượng).`, at: new Date().toISOString() };
+  w.update(issue.id, { assigneeId: to.id, comments: [...(issue.comments || []), note] }, `Đã chuyển ${PREFIX}-${issue.seq} cho ${to.name}`);
+}
+
+function Suggest({ w, s }) {
+  if (!s.movable) return null;
+  return (
+    <div className="w-suggest">
+      <span>⚡ <b>{s.heavy.m.name}</b> đang quá tải ({s.heavy.load} điểm, sức chứa {CAPACITY}). Gợi ý chuyển <b>{PREFIX}-{s.movable.seq} {s.movable.title}</b> sang <b>{s.light.m.name}</b> ({s.light.load} điểm).</span>
+      {isOwner(w)
+        ? <button className="w-btn primary" onClick={() => reassign(w, s.movable, s.heavy.m, s.light.m)}>Xem & chuyển</button>
+        : <em className="w-hint">Chủ workspace mới chuyển được việc.</em>}
+    </div>
+  );
+}
+
+// ---------- Tổng quan: quyết định làm gì tiếp ----------
+export function Overview({ w, onOpen, go }) {
+  const today = todayISO();
+  const s = loadSummary(w);
+  const mine = s.open.filter(i => i.assigneeId === w.user.id);
+  const focus = mine.filter(i => i.status === "doing" || (i.due && daysFrom(i.due) <= 1))
+    .sort((a, b) => (a.due || "9").localeCompare(b.due || "9")).slice(0, 6);
+  const ups = w.items.filter(i => i.kind === "standup" && i.date === today);
+  const blockers = ups.filter(u => u.blocker?.trim());
+  const posted = ups.some(u => u.userId === w.user.id);
+  const projects = w.items.filter(i => i.kind === "project" && i.due && daysFrom(i.due) >= 0 && daysFrom(i.due) <= 14)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const issues = w.items.filter(i => i.kind === "issue");
+  return (
+    <div className="w-page">
+      <div className="w-page-h"><h1>Tổng quan</h1><span className="w-standup-count">{shortDate(today)}</span></div>
+      {!posted && <button className="w-nudge" onClick={() => go("standup")}>☀ Bạn chưa gửi standup hôm nay – mất 30 giây <b>→</b></button>}
+      <Suggest w={w} s={s} />
+      <div className="w-ov">
+        <section className="w-ov-card wide">
+          <div className="w-ov-h"><b>Việc của bạn cần chú ý</b><button className="w-link" onClick={() => go("my")}>Tất cả →</button></div>
+          {focus.length ? focus.map(it => (
+            <button key={it.id} className="w-row" onClick={() => onOpen(it)}>
+              <span className="w-prio" style={{ color: PMAP[it.priority]?.color }}>{PMAP[it.priority]?.icon}</span>
+              <span className="w-key">{PREFIX}-{it.seq}</span><i className="w-dot" style={{ background: SMAP[it.status]?.dot }} />
+              <span className="w-row-t">{it.title}</span>
+              {it.due && <span className={`w-due ${daysFrom(it.due) < 0 ? "late" : daysFrom(it.due) <= 1 ? "soon" : ""}`}>{daysFrom(it.due) < 0 ? `Trễ ${-daysFrom(it.due)} ngày` : daysFrom(it.due) === 0 ? "Hôm nay" : daysFrom(it.due) === 1 ? "Ngày mai" : `Hạn ${shortDate(it.due)}`}</span>}
+            </button>
+          )) : <div className="w-empty">{mine.length ? "Không có việc nào đang làm hoặc sắp đến hạn. Chọn việc tiếp theo trong danh sách của bạn." : "Bạn chưa có việc nào. Bấm “＋ Việc mới” hoặc phím C để tạo."}</div>}
+        </section>
+        <section className="w-ov-card">
+          <div className="w-ov-h"><b>🚧 Vướng mắc hôm nay</b><button className="w-link" onClick={() => go("standup")}>Standup →</button></div>
+          {blockers.length ? blockers.map(u => { const m = w.members.find(x => x.id === u.userId); return <div key={u.id} className="w-ov-blk"><Face id={u.userId} name={m?.name || "?"} size={22} /><span><b>{m?.name}</b>{u.blocker}</span></div>; })
+            : <p className="w-hint">Chưa ai báo vướng mắc. {ups.length}/{w.members.length} người đã gửi standup.</p>}
+        </section>
+        <section className="w-ov-card">
+          <div className="w-ov-h"><b>Khối lượng team</b><button className="w-link" onClick={() => go("load")}>Chi tiết →</button></div>
+          {s.rows.map(r => (
+            <div key={r.m.id} className="w-ov-load"><Face id={r.m.id} name={r.m.name} size={22} /><span>{r.m.name}</span>
+              <div className="w-ov-bar"><i style={{ width: `${Math.min(100, (r.load / (CAPACITY * 1.5)) * 100)}%`, background: r.load > CAPACITY ? "#f87171" : r.load > CAPACITY * 0.75 ? "#fbbf24" : "#6366f1" }} /></div>
+              <b className={r.load > CAPACITY ? "over" : ""}>{r.load}</b></div>
+          ))}
+        </section>
+        <section className="w-ov-card">
+          <div className="w-ov-h"><b>Dự án đến hạn trong 14 ngày</b><button className="w-link" onClick={() => go("projects")}>Dự án →</button></div>
+          {projects.length ? projects.map(p => {
+            const list = issues.filter(i => i.projectId === p.id);
+            const pct = list.length ? Math.round((list.filter(i => i.status === "done").length / list.length) * 100) : 0;
+            return <div key={p.id} className="w-ov-proj" style={{ "--c": p.color }}><i /><span>{p.name}</span><em>{pct}%</em><small>{daysFrom(p.due) === 0 ? "hôm nay" : `còn ${daysFrom(p.due)} ngày`}</small></div>;
+          }) : <p className="w-hint">Không có dự án nào đến hạn trong 2 tuần tới.</p>}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function Workload({ w, onOpen }) {
+  const s = loadSummary(w);
+  const { open, rows } = s;
+  const unassigned = open.filter(i => !w.members.some(m => m.id === i.assigneeId));
   const days = Array.from({ length: 14 }, (_, i) => i);
   const scale = CAPACITY * 1.5;
   return (
     <div className="w-page">
       <div className="w-page-h"><h1>Khối lượng & radar deadline</h1></div>
-      {movable && (
-        <div className="w-suggest">
-          <span>⚡ <b>{heavy.m.name}</b> đang quá tải ({heavy.load} điểm, sức chứa {CAPACITY}). Gợi ý chuyển <b>{PREFIX}-{movable.seq} {movable.title}</b> sang <b>{light.m.name}</b> ({light.load} điểm).</span>
-          <button className="w-btn primary" onClick={() => w.update(movable.id, { assigneeId: light.m.id }, `Đã chuyển ${PREFIX}-${movable.seq} cho ${light.m.name}`)}>Chuyển ngay</button>
-        </div>
-      )}
+      <Suggest w={w} s={s} />
       <div className="w-load">
         {rows.map(({ m, mine, load, late }) => (
           <div key={m.id} className="w-load-row">

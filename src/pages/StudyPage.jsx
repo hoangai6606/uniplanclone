@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { isDone } from "../lib/task.js";
 import { todayStr, addDays, daysUntil, formatShort } from "../lib/date.js";
+import { planDates } from "../lib/studyPlan.js";
 
 const MODES = { focus: { label: "Tập trung", min: 25 }, short: { label: "Nghỉ ngắn", min: 5 }, long: { label: "Nghỉ dài", min: 15 } };
 
@@ -93,8 +94,41 @@ function Focus({ data, save, tasks, notify }) {
   );
 }
 
+function ReviewPlanner({ exam, onDone, onCancel }) {
+  const { backend, user, notify } = useApp();
+  const days = daysUntil(exam.date);
+  const [n, setN] = useState(Math.min(days, 4));
+  const [hours, setHours] = useState(2);
+  const [busy, setBusy] = useState(false);
+  const dates = planDates(exam.date, n);
+  const create = async () => {
+    setBusy(true);
+    try {
+      for (const [i, dueDate] of dates.entries()) {
+        await backend.addPersonal(user.id, { title: `Ôn ${exam.subject} – buổi ${i + 1}/${dates.length}`, type: "Ôn thi", level: i === dates.length - 1 ? "Khó" : "Vừa", dueDate, hours });
+      }
+      notify(`Đã thêm ${dates.length} buổi ôn vào Việc của tôi và Lịch`, "success");
+      onDone();
+    } catch (e) { notify(e?.message || "Không tạo được lịch ôn.", "error"); } finally { setBusy(false); }
+  };
+  if (days < 1) return <div className="st-plan"><p>Thi hôm nay rồi – không còn ngày để xếp lịch ôn. Chúc bạn thi tốt!</p><button className="e-btn ghost" onClick={onCancel}>Đóng</button></div>;
+  return (
+    <div className="st-plan">
+      <b>Lịch ôn cho {exam.subject}</b>
+      <div className="st-plan-opts">
+        <label>Số buổi <select value={n} onChange={e => setN(+e.target.value)}>{Array.from({ length: Math.min(days, 10) }, (_, i) => i + 1).map(x => <option key={x}>{x}</option>)}</select></label>
+        <label>Giờ mỗi buổi <select value={hours} onChange={e => setHours(+e.target.value)}>{[1, 2, 3].map(x => <option key={x}>{x}</option>)}</select></label>
+      </div>
+      <div className="st-plan-list">{dates.map((d, i) => <span key={i}><em>{formatShort(d)}</em>Buổi {i + 1}{i === dates.length - 1 ? " · tổng ôn" : ""}</span>)}</div>
+      <p className="st-plan-note">Mỗi buổi thành một deadline “Ôn thi” – hiện trong Việc của tôi, Lịch và chọn được trong Pomodoro.</p>
+      <div className="st-ctrl"><button className="e-btn primary" disabled={busy} onClick={create}>{busy ? "Đang tạo…" : `Tạo ${dates.length} buổi ôn`}</button><button className="e-btn ghost" onClick={onCancel}>Huỷ</button></div>
+    </div>
+  );
+}
+
 function Exams({ data, save, tasks }) {
   const [f, setF] = useState({ subject: "", date: "", room: "" });
+  const [planning, setPlanning] = useState(null);
   const exams = [...data.exams].filter(e => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
   const groupDue = tasks.filter(t => t.dueDate && daysUntil(t.dueDate) >= 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
   return (
@@ -112,13 +146,15 @@ function Exams({ data, save, tasks }) {
           return (
             <div key={e.id} className={`st-exam ${n <= 3 ? "hot" : n <= 10 ? "warm" : ""}`}>
               <div className="st-exam-n"><b>{n === 0 ? "Hôm nay" : n}</b>{n > 0 && <small>ngày</small>}</div>
-              <div className="st-exam-t"><b>{e.subject}</b><small>{formatShort(e.date)}{e.room ? ` · ${e.room}` : ""}</small></div>
+              <div className="st-exam-t"><b>{e.subject}</b><small>{formatShort(e.date)}{e.room ? ` · ${e.room}` : ""}</small>
+                {e.planned ? <span className="st-planned">✓ Đã có lịch ôn</span> : n > 0 && <button className="st-plan-btn" onClick={() => setPlanning(e)}>📅 Lên lịch ôn</button>}</div>
               <button title="Xoá" onClick={() => save(d => ({ ...d, exams: d.exams.filter(x => x.id !== e.id) }))}>×</button>
             </div>
           );
         })}
         {!exams.length && <div className="st-empty">Chưa có lịch thi. Thêm môn để ONTA đếm ngược – còn ≤ 3 ngày sẽ đổi màu đỏ.</div>}
       </div>
+      {planning && <ReviewPlanner exam={planning} onCancel={() => setPlanning(null)} onDone={() => { save(d => ({ ...d, exams: d.exams.map(x => (x.id === planning.id ? { ...x, planned: true } : x)) })); setPlanning(null); }} />}
       {groupDue.length > 0 && <div className="st-due"><small>Hạn bài nhóm sắp tới</small>{groupDue.map(t => <div key={t.id}><span>{t.title}</span><em>{daysUntil(t.dueDate) === 0 ? "hôm nay" : `${daysUntil(t.dueDate)} ngày`}</em></div>)}</div>}
     </section>
   );
