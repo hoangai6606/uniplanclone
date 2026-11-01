@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { SPACES, SPACE_IDS, setSpace } from "../lib/spaces.js";
 import { copyText } from "../lib/utils.js";
+import { isOwnerEmail } from "../lib/plans.js";
 
 export const todayISO = () => {
   const d = new Date();
@@ -29,7 +30,7 @@ export function SpaceSwitcher({ current, dark = false }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
-  const { isAdmin, plan } = useApp();
+  const { isAdmin, plan, mode, user } = useApp();
   const s = SPACES[current];
   return (
     <div className={`sp-switch ${dark ? "dark" : ""}`} ref={ref}>
@@ -52,7 +53,7 @@ export function SpaceSwitcher({ current, dark = false }) {
             <span className={`sp-plan-b ${plan?.tier}`}>{plan?.tier === "pro" ? "Pro" : "Free"}</span>
             <small>{plan?.tier === "pro" ? `Hết hạn ${shortDate(plan.until)}` : "Gói miễn phí"}</small>
           </div>
-          {isAdmin && <button className="sp-admin" onClick={() => { setOpen(false); navigate("/admin"); }}><span className="sp-switch-ic">🛡️</span><span><b>Trang quản trị</b><small>Người dùng & gói</small></span></button>}
+          {(isAdmin || (mode === "firebase" && isOwnerEmail(user?.email))) && <button className="sp-admin" onClick={() => { setOpen(false); navigate("/admin"); }}><span className="sp-switch-ic">🛡️</span><span><b>Trang quản trị</b><small>Người dùng & gói</small></span></button>}
         </div>
       )}
     </div>

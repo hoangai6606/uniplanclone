@@ -6,7 +6,7 @@ import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
-import { effectivePlan } from "../lib/plans.js";
+import { effectivePlan, isOwnerEmail } from "../lib/plans.js";
 
 const AppContext = createContext(null);
 
@@ -54,16 +54,19 @@ export function AppProvider({ children }) {
   }, [backend, user?.id]);
 
   // Quyền quản trị + gói dịch vụ của người đang đăng nhập
-  const [isAdmin, setIsAdmin] = useState(null); // null = đang kiểm tra
+  const [adminDoc, setAdminDoc] = useState(null); // null = đang kiểm tra
   const [subscription, setSubscription] = useState(null);
   useEffect(() => {
-    if (!backend?.watchAdmin || !user) { setIsAdmin(user === undefined ? null : false); setSubscription(null); return undefined; }
-    setIsAdmin(null);
-    const a = backend.watchAdmin(user.id, setIsAdmin);
+    if (!backend?.watchAdmin || !user) { setAdminDoc(user === undefined ? null : false); setSubscription(null); return undefined; }
+    setAdminDoc(null);
+    const a = backend.watchAdmin(user.id, setAdminDoc);
     const s = backend.watchSubscription(user.id, setSubscription);
     return () => { a(); s(); };
   }, [backend, user?.id]);
   const plan = useMemo(() => effectivePlan(subscription), [subscription]);
+  // Admin = có admins/{uid}, hoặc là chủ sở hữu ONTA đã xác minh email (khớp với firestore.rules)
+  const ownerVerified = Boolean(user && backend?.mode === "firebase" && isOwnerEmail(user.email) && user.emailVerified);
+  const isAdmin = ownerVerified ? true : adminDoc;
 
   // Theo dõi công việc của từng nhóm (tự thêm / bỏ khi danh sách nhóm thay đổi)
   useEffect(() => {

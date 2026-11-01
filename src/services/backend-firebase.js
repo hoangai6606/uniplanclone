@@ -12,7 +12,7 @@
 import { initializeApp } from "firebase/app";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  updateProfile, signOut as fbSignOut, sendPasswordResetEmail
+  updateProfile, signOut as fbSignOut, sendPasswordResetEmail, sendEmailVerification
 } from "firebase/auth";
 import {
   getFirestore, collection, doc, query, where, orderBy, limit, onSnapshot, getDoc, setDoc,
@@ -57,7 +57,7 @@ const profileNames = {};
 function toUser(fbUser) {
   if (!fbUser) return null;
   const name = fbUser.displayName || pendingName || profileNames[fbUser.uid] || fbUser.email.split("@")[0];
-  return { id: fbUser.uid, name, email: fbUser.email };
+  return { id: fbUser.uid, name, email: fbUser.email, emailVerified: fbUser.emailVerified };
 }
 
 async function uniqueCode() {
@@ -88,6 +88,18 @@ export const backend = {
   },
 
   demoUsers() { return []; },
+
+  // Xác minh email (cần cho tài khoản chủ sở hữu mở quyền quản trị)
+  async sendVerifyEmail() {
+    await guard(sendEmailVerification(auth.currentUser, { url: `${window.location.origin}/#/admin` }));
+  },
+  async refreshAuth() {
+    await auth.currentUser?.reload();
+    await auth.currentUser?.getIdToken(true); // token mới mang email_verified cho Firestore rules
+    const user = toUser(auth.currentUser);
+    authListeners.forEach(fn => fn(user));
+    return user;
+  },
 
   async signIn(email, password) {
     await guard(signInWithEmailAndPassword(auth, email.trim(), password));

@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face, Sheet } from "../spaces/shared.jsx";
-import { effectivePlan, extendUntil, adminStats, PLANS } from "../lib/plans.js";
+import { effectivePlan, extendUntil, adminStats, isOwnerEmail } from "../lib/plans.js";
 import { formatDate, formatDateTime, todayStr, addDays } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 
@@ -50,6 +50,35 @@ function PlanSheet({ target, sub, onClose, onSave }) {
   );
 }
 
+// Chủ sở hữu chưa xác minh email: gửi link xác minh, bấm xong quay lại là vào được.
+function OwnerVerify({ back }) {
+  const { backend, user, notify } = useApp();
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try { await backend.sendVerifyEmail(); setSent(true); } catch (e) { notify(e?.message || "Không gửi được email.", "error"); } finally { setBusy(false); }
+  };
+  const check = async () => {
+    setBusy(true);
+    try { const u = await backend.refreshAuth(); if (!u?.emailVerified) notify("Email chưa được xác minh – hãy bấm link trong hộp thư rồi thử lại.", "error"); }
+    catch (e) { notify(e?.message || "Không kiểm tra được.", "error"); } finally { setBusy(false); }
+  };
+  return (
+    <div className="ad-app ad-denied">
+      <Mark size={44} />
+      <h1>Xác minh email để mở quyền quản trị</h1>
+      <p><b>{user.email}</b> là tài khoản chủ sở hữu ONTA. Để chắc chắn đúng là bạn, hãy xác minh email một lần.</p>
+      {sent ? <p className="ad-ok">Đã gửi link tới {user.email}. Mở Gmail (xem cả mục Thư rác), bấm link, rồi quay lại đây bấm “Tôi đã xác minh”.</p> : null}
+      <div className="ad-row">
+        <button className="ad-btn primary" disabled={busy} onClick={send}>{sent ? "Gửi lại email" : "Gửi email xác minh"}</button>
+        <button className="ad-btn ghost" disabled={busy} onClick={check}>Tôi đã xác minh</button>
+      </div>
+      <button className="ad-btn ghost" onClick={back}>← Về ứng dụng</button>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const { backend, user, isAdmin, notify, mode } = useApp();
   const { query } = useRoute();
@@ -82,6 +111,7 @@ export default function AdminPage() {
 
   const back = () => navigate(`/app/${getSpace()}`);
   if (isAdmin === null) return <div className="ad-app ad-denied"><Mark size={44} /></div>;
+  if (!isAdmin && mode === "firebase" && isOwnerEmail(user.email)) return <OwnerVerify back={back} />;
   if (!isAdmin) {
     return (
       <div className="ad-app ad-denied">

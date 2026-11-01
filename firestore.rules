@@ -22,7 +22,12 @@ service cloud.firestore {
 
     // ---------- Quản trị & gói dịch vụ ----------
     // admins/{uid}: chỉ tạo/xoá trong Firebase Console (không ai ghi được từ app).
-    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // Chủ sở hữu ONTA (email đã xác minh) luôn là admin – phải khớp OWNER_EMAILS trong src/lib/plans.js.
+    function isOwner() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email in ["ngthingocanh201@gmail.com"];
+    }
+    function isAdmin() { return isOwner() || (signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
     match /admins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list, write: if false;
