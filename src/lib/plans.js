@@ -2,7 +2,7 @@
 import { addDays, daysUntil, todayStr } from "./date.js";
 
 // Chủ sở hữu ONTA: luôn là admin khi email đã xác minh. Phải khớp với OWNER trong firestore.rules.
-export const OWNER_EMAILS = ["ngthingocanh201@gmail.com"];
+export const OWNER_EMAILS = ["lephuong7112006@gmail.com"];
 export const isOwnerEmail = email => OWNER_EMAILS.includes(String(email || "").toLowerCase());
 
 export const PLANS = {
