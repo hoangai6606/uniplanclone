@@ -15,11 +15,11 @@ export const TIERS = {
 };
 export const tierOf = id => TIERS[id] || TIERS.free;
 
-// Trạng thái công bố: dev = đang phát triển (sau đó mở thử nghiệm), soon = sắp có, live = đang hoạt động, hidden = chưa lên bảng bán hàng.
-export const STATUS_LABEL = { live: "Đang hoạt động", dev: "Đang phát triển", soon: "Sắp có" };
+// Trạng thái công bố: beta = thử nghiệm (dùng được, chưa có AI), dev = đang phát triển, soon = sắp có, live = đang hoạt động, hidden = chưa lên bảng bán hàng.
+export const STATUS_LABEL = { live: "Đang hoạt động", beta: "Thử nghiệm", dev: "Đang phát triển", soon: "Sắp có" };
 export const FEATURES = [
-  { id: "study_engine", tier: "plus", order: 1, status: "dev", name: "Study Engine", what: "Cả nhóm dùng chung tài liệu; mỗi người làm bài chẩn đoán, có sổ lỗi sai riêng và luyện lại theo điểm yếu – nối với lịch thi và Pomodoro." },
-  { id: "requirement_checker", tier: "pro", order: 2, status: "dev", name: "Requirement Checker", what: "Tách đề bài/rubric thành checklist, đối chiếu với bài nộp của cả nhóm; thiếu sót thành việc bổ sung cho đúng người → nộp → nhóm trưởng duyệt → kiểm tra lại." },
+  { id: "study_engine", tier: "plus", order: 1, status: "beta", name: "Study Engine – Ôn tập nhóm", what: "Cả nhóm góp chung ngân hàng câu hỏi có nguồn; mỗi người làm bài chẩn đoán, có sổ lỗi sai riêng, luyện lại đúng điểm yếu và tự lên lịch ôn chủ đề yếu. Bản thử nghiệm: câu hỏi do nhóm nhập – AI tạo câu hỏi từ tài liệu sẽ có sau." },
+  { id: "requirement_checker", tier: "pro", order: 2, status: "beta", name: "Requirement Checker – Kiểm tra yêu cầu đề bài", what: "Dán đề bài/rubric → ONTA tách thành checklist; gắn từng yêu cầu với việc và bài nộp làm bằng chứng; yêu cầu còn thiếu thành việc bổ sung cho đúng người → nộp → nhóm trưởng duyệt → kiểm tra lại. Bản thử nghiệm: nhóm trưởng tự đánh giá – AI đối chiếu tự động sẽ có sau." },
   { id: "document_repair", tier: "plus", order: 3, status: "soon", name: "Document Repair", what: "Đánh dấu đoạn cần sửa, giải thích lý do, chấp nhận hoặc bỏ qua từng đề xuất, giữ lịch sử phiên bản." },
   { id: "library", tier: "plus", order: 4, status: "soon", name: "Thư viện cá nhân / nhóm", what: "Hỏi đáp trên tài liệu của bạn hoặc của nhóm, chỉ ra vị trí nguồn; nói rõ khi không tìm thấy bằng chứng." },
   { id: "project_studio", tier: "pro", order: 5, status: "soon", name: "Project Studio", what: "Tổng hợp các phần đã duyệt thành báo cáo và slide có thể chỉnh sửa, kèm danh sách vấn đề còn cần kiểm tra." },
@@ -38,10 +38,10 @@ export function effectivePlan(sub, today = todayStr()) {
   return { tier: "free", until: null, daysLeft: null, expired: sub?.tier === "plus" || sub?.tier === "pro" };
 }
 
-/** Quyền dùng tính năng: gói đủ hạng VÀ tính năng đã hoạt động. */
+/** Quyền dùng tính năng: gói đủ hạng VÀ tính năng đã mở (hoạt động hoặc thử nghiệm). */
 export function canUse(featureId, plan) {
   const f = FEATURES.find(x => x.id === featureId);
-  return Boolean(f && f.status === "live" && tierOf(plan?.tier).rank >= tierOf(f.tier).rank);
+  return Boolean(f && (f.status === "live" || f.status === "beta") && tierOf(plan?.tier).rank >= tierOf(f.tier).rank);
 }
 
 /** Gia hạn: cùng hạng và còn hạn thì cộng tiếp từ ngày hết hạn; đổi hạng hoặc đã hết hạn thì tính từ hôm nay. */
@@ -60,5 +60,8 @@ export function groupStats(groups, plans, today = todayStr()) {
     expiring: eff.filter(p => p.tier !== "free" && p.daysLeft <= 7).length
   };
 }
+
+/** Thời điểm hết hạn (hết ngày `until`) dạng số – quy tắc Firestore so sánh với request.time. */
+export const untilMsOf = until => (until ? new Date(`${until}T23:59:59`).getTime() : 0);
 
 export const formatVnd = n => `${n.toLocaleString("vi-VN")}đ`;

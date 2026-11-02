@@ -83,7 +83,9 @@ function topoOrder(open, byId) {
  * Dự báo cho một nhóm.
  * @returns {{ finish, deadline, slack, onTrack, daysLeft, tasks: Object, criticalPath: string[], members: Array, heat: Object, days: string[] }}
  */
-export function forecastProject(project, tasks, today = todayStr()) {
+export function forecastProject(project, allTasks, today = todayStr()) {
+  // Việc nhóm trưởng đã “tạm gác” (cắt bớt phạm vi) không tính vào dự báo
+  const tasks = allTasks.filter(t => !t.deferred);
   const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
   const open = tasks.filter(t => !isDone(t));
   const order = topoOrder(open, byId);
@@ -342,6 +344,30 @@ function applyOps(tasks, ops) {
     if (op.kind === "create") list.push({ status: "todo", handoffs: [], reviews: [], ...op.task, id: op.tempId, createdAt: new Date().toISOString() });
   }
   return list;
+}
+
+/**
+ * Gợi ý cắt bớt phạm vi khi chia lại việc vẫn không kịp: tạm gác những việc ít quan trọng nhất,
+ * chưa làm nhiều, không có việc khác đang chờ – cho tới khi kịp deadline (tối đa `max` việc).
+ * @returns {{ cut: string[], candidates: string[], before, after, enough: boolean } | null}
+ */
+export function suggestScopeCut(project, tasks, today = todayStr(), max = 4) {
+  const before = forecastProject(project, tasks, today);
+  if (!before.finish || before.onTrack || !project.deadline) return null;
+  const live = tasks.filter(t => !t.deferred);
+  const waitedOn = new Set(live.filter(t => !isDone(t)).flatMap(t => t.dependsOn || []));
+  const candidates = live
+    .filter(t => !isDone(t) && t.status !== "submitted" && !waitedOn.has(t.id) && taskProgress(t) < 0.5 && before.tasks[t.id])
+    .sort((a, b) => (PRIORITY[a.priority]?.weight || 2) - (PRIORITY[b.priority]?.weight || 2) || before.tasks[b.id].remaining - before.tasks[a.id].remaining);
+  const cut = [];
+  let after = before;
+  // Việc ưu tiên cao vẫn được liệt kê nhưng không tự chọn – để nhóm trưởng quyết
+  for (const t of candidates.filter(x => x.priority !== "high")) {
+    if (after.onTrack || cut.length >= max) break;
+    cut.push(t.id);
+    after = forecastProject(project, tasks.map(x => (cut.includes(x.id) ? { ...x, deferred: true } : x)), today);
+  }
+  return { cut, candidates: candidates.map(t => t.id), before, after, enough: after.onTrack };
 }
 
 /** Ảnh hưởng nếu thêm / sửa một việc (dùng cảnh báo ngay khi giao việc). */

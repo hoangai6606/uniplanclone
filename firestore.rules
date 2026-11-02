@@ -30,6 +30,12 @@ service cloud.firestore {
         (request.auth.token.email_verified == true && request.auth.token.email in ["lephuong7112006@gmail.com"])
       );
     }
+    // Gói của nhóm học tập còn hạn (billing/project_<pid>)
+    function billingPath(pid) { return /databases/$(database)/documents/billing/$("project_" + pid); }
+    function planActive(pid, tiers) {
+      return exists(billingPath(pid)) && get(billingPath(pid)).data.tier in tiers
+        && get(billingPath(pid)).data.untilMs > request.time.toMillis();
+    }
     function isAdmin() { return isOwner() || (signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
     match /admins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
@@ -64,6 +70,11 @@ service cloud.firestore {
 
       match /personal/{id} {
         allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+      // Kết quả ôn tập riêng của từng người (Study Engine – Plus)
+      match /study/{pid} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow write: if signedIn() && request.auth.uid == uid && planActive(pid, ["plus", "pro"]);
       }
     }
 
@@ -128,6 +139,20 @@ service cloud.firestore {
           && onlyChanged(['status', 'handoffs', 'helpNote', 'checkins', 'checklist', 'lastUpdateAt', 'updatedAt'])
           && request.resource.data.status in ['todo', 'doing', 'help', 'submitted']
         );
+      }
+
+      // Pro – Requirement Checker: thành viên xem, nhóm trưởng sửa khi nhóm còn gói Pro
+      match /requirements/{rid} {
+        allow read: if isMember(pid);
+        allow write: if isLeader(pid) && planActive(pid, ["pro"]);
+      }
+      // Plus – Study Engine: cả nhóm đóng góp câu hỏi; người viết hoặc nhóm trưởng sửa/xoá; ai cũng báo được câu sai
+      match /questions/{qid} {
+        allow read: if isMember(pid);
+        allow create: if isMember(pid) && planActive(pid, ["plus", "pro"]) && request.resource.data.by == request.auth.uid;
+        allow update: if isMember(pid) && planActive(pid, ["plus", "pro"]) && (
+          resource.data.by == request.auth.uid || isLeader(pid) || onlyChanged(["flags"]));
+        allow delete: if isMember(pid) && (resource.data.by == request.auth.uid || isLeader(pid));
       }
 
       match /activity/{aid} {

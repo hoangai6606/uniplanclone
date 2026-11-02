@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { effectivePlan, extendUntil, groupStats, canUse, billingWorkspaceId, publicFeatures, FEATURES } from "../src/lib/plans.js";
+import { effectivePlan, extendUntil, groupStats, canUse, billingWorkspaceId, publicFeatures } from "../src/lib/plans.js";
 
 const today = "2026-11-01";
 
@@ -19,15 +19,13 @@ test("gia hạn cùng hạng cộng tiếp; đổi hạng hoặc hết hạn tí
   assert.equal(extendUntil({ tier: "pro", until: "2026-10-01" }, "pro", 30, today), "2026-11-30");
 });
 
-test("tính năng chưa hoạt động thì gói nào cũng chưa dùng được; hạng thấp không dùng tính năng hạng cao", () => {
-  assert.equal(canUse("study_engine", { tier: "pro" }), false); // đang phát triển
-  const live = FEATURES.find(f => f.id === "study_engine");
-  live.status = "live";
-  try {
-    assert.equal(canUse("study_engine", { tier: "plus" }), true);
-    assert.equal(canUse("study_engine", { tier: "pro" }), true);
-    assert.equal(canUse("study_engine", { tier: "free" }), false);
-  } finally { live.status = "dev"; }
+test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp có thì chưa; hạng thấp không dùng tính năng hạng cao", () => {
+  assert.equal(canUse("study_engine", { tier: "plus" }), true);
+  assert.equal(canUse("study_engine", { tier: "pro" }), true, "Pro kế thừa Plus");
+  assert.equal(canUse("study_engine", { tier: "free" }), false);
+  assert.equal(canUse("requirement_checker", { tier: "plus" }), false);
+  assert.equal(canUse("requirement_checker", { tier: "pro" }), true);
+  assert.equal(canUse("document_repair", { tier: "pro" }), false, "sắp có");
   assert.equal(canUse("khong_co", { tier: "pro" }), false);
 });
 

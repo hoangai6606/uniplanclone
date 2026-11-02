@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { STATUS, PRIORITY } from "../lib/constants.js";
 import { initials, avatarColor } from "../lib/utils.js";
-import { isOverdue } from "../lib/task.js";
+import { isOverdue, isDone } from "../lib/task.js";
 
 export function Modal({ title, onClose, children, wide = false }) {
   useEffect(() => {
@@ -24,6 +24,7 @@ export function Modal({ title, onClose, children, wide = false }) {
 }
 
 export function StatusBadge({ task }) {
+  if (task.deferred && !isDone(task)) return <span className="badge badge-gray" title="Nhóm trưởng tạm gác việc này để kịp deadline">Tạm gác</span>;
   if (isOverdue(task) && task.status !== "submitted") {
     return <span className="badge badge-red">Quá hạn · {STATUS[task.status]?.label}</span>;
   }
@@ -76,6 +77,7 @@ export function Tabs({ tabs, active, onChange }) {
         <button key={t.id} role="tab" aria-selected={active === t.id} className={`tab ${active === t.id ? "active" : ""}`} onClick={() => onChange(t.id)}>
           {t.label}
           {t.count ? <span className={`tab-count ${t.tone || ""}`}>{t.count}</span> : null}
+          {t.tag ? <span className={`tab-tag ${t.tag.toLowerCase()}`}>{t.tag}</span> : null}
         </button>
       ))}
     </div>

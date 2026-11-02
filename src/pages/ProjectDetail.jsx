@@ -12,6 +12,8 @@ import { copyText, uid, normalizeUrl, isValidUrl, linkKind, nowIso } from "../li
 import { RescueRoom, ForecastStrip, FlowStrip } from "../components/Rescue.jsx";
 import TaskSheet from "../components/TaskSheet.jsx";
 import { TierBadge, useGroupPlan } from "../spaces/shared.jsx";
+import { StudyEngine, RequirementChecker, LockedFeature } from "../components/PaidTools.jsx";
+import { canUse } from "../lib/plans.js";
 
 // ================= Tổng quan =================
 function Overview({ project, tasks, role }) {
@@ -348,6 +350,8 @@ export default function ProjectDetail({ id }) {
     role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
+    role !== "teacher" && { id: "study", label: "Ôn tập", tag: "Plus" },
+    role !== "teacher" && { id: "requirements", label: "Yêu cầu đề bài", tag: "Pro" },
     { id: "contribution", label: "Đóng góp" },
     { id: "members", label: "Thành viên" }
   ].filter(Boolean);
@@ -378,6 +382,8 @@ export default function ProjectDetail({ id }) {
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}
+        {tab === "study" && (canUse("study_engine", plan) ? <StudyEngine project={project} role={role} /> : <LockedFeature featureId="study_engine" role={role} />)}
+        {tab === "requirements" && (canUse("requirement_checker", plan) ? <RequirementChecker project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="requirement_checker" role={role} />)}
         {tab === "contribution" && (
           <Card title="Ai đóng góp bao nhiêu?" description="Tính trên việc đã được nhóm trưởng duyệt – minh bạch để đánh giá công bằng."
             actions={<button className="btn btn-outline btn-small" onClick={() => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }}>🖨 In / lưu PDF</button>}>

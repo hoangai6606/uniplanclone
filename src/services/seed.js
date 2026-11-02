@@ -1,5 +1,6 @@
 // Dữ liệu mẫu cho CHẾ ĐỘ DEMO. Ngày được tính tương đối so với hôm nay để luôn có tình huống cảnh báo.
 import { addDays, todayStr } from "../lib/date.js";
+import { untilMsOf } from "../lib/plans.js";
 
 export const DEMO_USERS = [
   { id: "u_anh", name: "Ngọc Ánh", email: "ngocanh@uniplan.demo", hint: "Nhóm trưởng Marketing 01" },
@@ -22,9 +23,9 @@ export function buildDemoBilling() {
   return {
     admins: { u_admin: true },
     billing: {
-      project_p_mkt01: { tier: "plus", until: d(29), kind: "project", targetId: "p_mkt01", ...by },
-      project_p_ks: { tier: "pro", until: d(5), kind: "project", targetId: "p_ks", ...by },
-      [`workspace_${wsId}`]: { tier: "pro", until: d(90), kind: "workspace", targetId: wsId, ...by }
+      project_p_mkt01: { tier: "plus", until: d(29), untilMs: untilMsOf(d(29)), kind: "project", targetId: "p_mkt01", ...by },
+      project_p_ks: { tier: "pro", until: d(5), untilMs: untilMsOf(d(5)), kind: "project", targetId: "p_ks", ...by },
+      [`workspace_${wsId}`]: { tier: "pro", until: d(90), untilMs: untilMsOf(d(90)), kind: "workspace", targetId: wsId, ...by }
     },
     adminLogs: [
       { id: "log_d1", adminId: "u_admin", adminEmail: "admin@uniplan.demo", targetId: "project_p_mkt01", targetEmail: "Marketing 01", action: "set_plus", detail: "Plus +30 ngày (demo)", at: now },

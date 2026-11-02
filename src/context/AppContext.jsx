@@ -196,6 +196,8 @@ export function AppProvider({ children }) {
         log(project.id, `đã chuyển quyền nhóm trưởng cho ${memberName(project, memberId)}`);
       },
 
+      logActivity: (project, text) => log(project.id, text),
+
       // Công việc
       createTask: async (project, task) => {
         const id = await run(() => backend.createTask(project.id, task), "Đã giao việc");

@@ -336,7 +336,7 @@ export function AuthPage({ space }) {
 const FREE_ITEMS = ["Education, Work, Family", "Tạo và tham gia nhóm, mời bằng mã", "Giao việc, nộp – duyệt, Cứu tiến độ (Rescue)", "Pomodoro, lịch ôn thi, GPA, Radar, Standup", "Việc nhà, thực đơn, đi chợ, Bảng vàng"];
 const PRICING_FAQ = [
   ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
-  ["Bây giờ mua được chưa?", "Chưa. Study Engine và Requirement Checker đang được phát triển và sẽ mở thử nghiệm trước. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
+  ["Bây giờ mua được chưa?", "Chưa mở thanh toán. Study Engine và Requirement Checker đang ở bản thử nghiệm (chưa có AI) – nhóm muốn dùng thử liên hệ quản trị ONTA để được bật gói thử. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
   ["Có giới hạn sử dụng AI không?", "Có. Mỗi gói sẽ có hạn mức xử lý tài liệu được công bố rõ khi mở thử nghiệm. ONTA không quảng cáo “không giới hạn”."],
   ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
   ["Tài liệu của nhóm có an toàn không?", "Chỉ tài liệu bạn chọn mới được xử lý, và chỉ thành viên trong nhóm xem được kết quả. Trước lần dùng AI đầu tiên, ONTA sẽ nói rõ tài liệu được gửi tới nhà cung cấp AI nào, để làm gì và lưu bao lâu; bạn xoá được tài liệu và kết quả."]
@@ -380,7 +380,7 @@ export function PricingPage() {
             <ul>{items.map(([name, st]) => <li key={name}><span>{name}</span>{st !== "live" && <StatusChip status={st} />}</li>)}</ul>
             {ok
               ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
-              : <button className="pg-btn ghost lg" disabled>Chưa mở bán · đang phát triển</button>}
+              : <button className="pg-btn ghost lg" disabled>Chưa mở bán · đang thử nghiệm</button>}
           </div>
         ))}
       </section>
@@ -398,7 +398,7 @@ export function PricingPage() {
             ))}
           </tbody>
         </table>
-        <p className="pr-note">“Đang phát triển” và “Sắp có” nghĩa là tính năng chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi mở thử nghiệm.</p>
+        <p className="pr-note">“Thử nghiệm” = dùng được ngay nhưng chưa có AI tự động (nhóm tự nhập câu hỏi / tự đánh giá yêu cầu). “Sắp có” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
       </section>
 
       <section className="pg-wrap pr-faq">

@@ -169,7 +169,7 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
                         <td className="c-no" style={{ borderLeftColor: g.color }}>{tasks.indexOf(t) + 1}</td>
                         <td className="c-task"><b>{t.title}</b>{t.expectedOutput && <small>→ {t.expectedOutput}</small>}</td>
                         <td><span className="cell-person"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={22} />{memberName(project, t.assigneeId)}</span></td>
-                        <td><span className="s-pill" style={{ color: g.color, background: `${g.color}1f` }}>{STATUS[t.status]?.label}</span></td>
+                        <td><span className="s-pill" style={{ color: g.color, background: `${g.color}1f` }}>{t.deferred && t.status !== "approved" ? "Tạm gác" : STATUS[t.status]?.label}</span></td>
                         <td><span className={`p-flag p-${t.priority}`}>⚑ {PRIORITY[t.priority]?.label}</span></td>
                         <td><b className={late ? "txt-bad" : ""}>{formatShort(t.dueDate)}</b>{!isDone(t) && <small className={late ? "txt-bad" : d <= 2 ? "txt-warn" : ""}>{dueLabel(t.dueDate)}</small>}</td>
                         <td className="c-prog"><div className="sheet-bar"><i style={{ width: `${prog}%`, background: g.color }} /></div><small>{prog}%</small></td>

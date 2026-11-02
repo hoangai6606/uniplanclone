@@ -21,6 +21,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig } from "./config.js";
 import { inviteCode, nowIso } from "../lib/utils.js";
+import { untilMsOf } from "../lib/plans.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -366,6 +367,34 @@ export const backend = {
   async updateItem(wsId, id, patch) { await guard(updateDoc(doc(fs, "workspaces", wsId, "items", id), { ...patch, updatedAt: nowIso() })); },
   async deleteItem(wsId, id) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "items", id))); },
 
+  // ---------- Tính năng trả phí của nhóm học tập (quy tắc Firestore kiểm tra gói còn hạn) ----------
+  // Pro – Requirement Checker: projects/{pid}/requirements/{rid}
+  watchRequirements(pid, cb, onError) {
+    return onSnapshot(collection(fs, "projects", pid, "requirements"), snap => cb(snap.docs.map(withId).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))), onError || (() => cb([])));
+  },
+  async addRequirements(pid, list) {
+    const batch = writeBatch(fs);
+    list.forEach(r => batch.set(doc(collection(fs, "projects", pid, "requirements")), { status: "todo", note: "", taskId: "", fixTaskId: "", ...r, createdAt: nowIso() }));
+    await guard(batch.commit());
+  },
+  async updateRequirement(pid, rid, patch) { await guard(updateDoc(doc(fs, "projects", pid, "requirements", rid), { ...patch, updatedAt: nowIso() })); },
+  async deleteRequirement(pid, rid) { await guard(deleteDoc(doc(fs, "projects", pid, "requirements", rid))); },
+  // Plus – Study Engine: projects/{pid}/questions/{qid} + kết quả riêng users/{uid}/study/{pid}
+  watchQuestions(pid, cb, onError) {
+    return onSnapshot(collection(fs, "projects", pid, "questions"), snap => cb(snap.docs.map(withId)), onError || (() => cb([])));
+  },
+  async addQuestions(pid, list) {
+    const batch = writeBatch(fs);
+    list.forEach(q => batch.set(doc(collection(fs, "projects", pid, "questions")), { flags: [], ...q, createdAt: nowIso() }));
+    await guard(batch.commit());
+  },
+  async updateQuestion(pid, qid, patch) { await guard(updateDoc(doc(fs, "projects", pid, "questions", qid), patch)); },
+  async deleteQuestion(pid, qid) { await guard(deleteDoc(doc(fs, "projects", pid, "questions", qid))); },
+  watchStudyStats(uid, pid, cb) {
+    return onSnapshot(doc(fs, "users", uid, "study", pid), snap => cb(snap.exists() ? snap.data().stats || {} : {}), () => cb({}));
+  },
+  async saveStudyStats(uid, pid, stats) { await guard(setDoc(doc(fs, "users", uid, "study", pid), { stats, updatedAt: nowIso() }, { merge: true })); },
+
   // ---------- Gói dịch vụ & quản trị ----------
   // admins/{uid}: chỉ tạo trong Firebase Console. billing/{billingWorkspaceId}: gói của nhóm, chỉ admin ghi. adminLogs: nhật ký.
   watchAdmin(userId, cb) {
@@ -388,7 +417,7 @@ export const backend = {
   },
   async adminSetGroupPlan(admin, group, plan, detail) {
     const batch = writeBatch(fs);
-    batch.set(doc(fs, "billing", group.bid), { ...plan, kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id });
+    batch.set(doc(fs, "billing", group.bid), { ...plan, untilMs: untilMsOf(plan.until), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id });
     batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     await guard(batch.commit());
   },

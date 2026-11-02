@@ -5,7 +5,7 @@ import { Avatar, Empty, Modal } from "./ui.jsx";
 import { suggestHelper } from "../lib/risk.js";
 import { addDays, daysBetween, daysUntil, formatDate, formatShort, todayStr, parseDate } from "../lib/date.js";
 import { isDone, memberName, roleOf, isAssignedTo, workers } from "../lib/task.js";
-import { buildRescuePlan, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
+import { buildRescuePlan, suggestScopeCut, forecastProject, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
 import { navigate } from "../lib/router.js";
 import { pendingNudge, nudgesFor } from "../lib/nudges.js";
@@ -205,15 +205,7 @@ export function FasterRoute({ project }) {
           </div>
           <button className="btn btn-primary" disabled={busy} onClick={apply}>{busy ? "Đang áp dụng..." : "Đi đường này"}</button>
         </div>
-      ) : !f.onTrack && (
-        <div className="route-head">
-          <span className="route-icon" aria-hidden="true">!</span>
-          <div className="route-text">
-            <b>Chia lại việc trong nhóm vẫn chưa đủ để kịp hạn</b>
-            <span>Cân nhắc giảm bớt phạm vi bài, hoặc trao đổi sớm với giảng viên về deadline.</span>
-          </div>
-        </div>
-      )}
+      ) : null}
       {plan.steps.length > 0 && (
         <ol className="route-steps">
           {plan.steps.map(s => <li key={s.title}><span className={`step-kind k-${s.type}`}>{STEP_KIND[s.type]}</span>{s.title}</li>)}
@@ -235,6 +227,125 @@ export function FasterRoute({ project }) {
     </div>
   );
 }
+
+// ---------- Không kịp hạn dù đã chia lại việc: cắt bớt phạm vi hoặc xin gia hạn ----------
+export function LatePlan({ project }) {
+  const { tasksByProject, forecasts, actions, notify, user } = useApp();
+  const tasks = tasksByProject[project.id] || [];
+  const f = forecasts[project.id];
+  const route = useMemo(() => buildRescuePlan(project, tasks), [project, tasks]);
+  const scope = useMemo(() => suggestScopeCut(project, tasks), [project, tasks]);
+  const [picked, setPicked] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("cut");
+  if (!f || !f.finish || f.onTrack || route.fixed) return null;
+
+  const today = todayStr();
+  const overdue = project.deadline && project.deadline < today;
+  const sel = picked || new Set(scope?.cut || []);
+  const preview = scope ? forecastProject(project, tasks.map(t => (sel.has(t.id) ? { ...t, deferred: true } : t))) : null;
+  const toggle = id => { const n = new Set(sel); if (n.has(id)) n.delete(id); else n.add(id); setPicked(n); };
+  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+
+  const applyCut = async () => {
+    const list = [...sel].map(id => byId[id]).filter(Boolean);
+    if (!list.length) return;
+    if (!window.confirm(`Tạm gác ${list.length} việc để kịp hạn?\n\n${list.map(t => `• ${t.title} (${memberName(project, t.assigneeId)})`).join("\n")}\n\nViệc tạm gác vẫn còn trong nhóm, khôi phục được bất cứ lúc nào.`)) return;
+    setBusy(true);
+    try {
+      for (const t of list) await actions.updateTask(project, t, { deferred: true, deferredAt: new Date().toISOString(), deferredBy: user.id }, null, null);
+      await actions.logActivity?.(project, `đã tạm gác ${list.length} việc để kịp deadline: ${list.map(t => t.title).join(", ")}`);
+      notify(`Đã tạm gác ${list.length} việc – dự báo đã cập nhật.`, "success");
+      setPicked(null);
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+
+  // Thư xin gia hạn: nói thật tiến độ, đề xuất ngày mới theo dự báo
+  const done = tasks.filter(isDone);
+  const open = tasks.filter(t => !isDone(t) && !t.deferred);
+  const teachers = Object.values(project.members || {}).filter(m => m.role === "teacher" && m.email);
+  const letter = [
+    `Kính gửi ${teachers.length ? teachers.map(t => t.name).join(", ") : "thầy/cô"},`,
+    "",
+    `Em là ${user.name}, nhóm trưởng ${project.name}${project.course ? ` (môn ${project.course})` : ""}. Nhóm em xin phép báo cáo tiến độ và xin gia hạn nộp bài.`,
+    "",
+    `• Hạn nộp hiện tại: ${formatDate(project.deadline)}${overdue ? ` (đã quá ${daysBetween(project.deadline, today)} ngày)` : ""}`,
+    `• Đã hoàn thành và duyệt: ${done.length}/${tasks.length} phần${done.length ? ` – ${done.map(t => t.title).join("; ")}` : ""}`,
+    `• Còn lại: ${open.map(t => `${t.title} (~${Math.round(f.tasks[t.id]?.remaining || estimateHours(t))} giờ)`).join("; ") || "không"}`,
+    `• Nhóm dự kiến hoàn thành: ${formatDate(f.finish)}`,
+    "",
+    `Nhóm em xin được gia hạn đến ngày ${formatDate(f.finish)}. Nếu không thể, nhóm em xin nộp trước phần đã hoàn thành và bổ sung phần còn lại sau.`,
+    "",
+    "Em cảm ơn thầy/cô.",
+    user.name
+  ].join("\n");
+  const copyLetter = async () => { const ok = await copyText(letter); notify(ok ? "Đã sao chép thư – dán vào email hoặc tin nhắn gửi giảng viên." : "Không sao chép được.", ok ? "success" : "error"); };
+  const mailto = `mailto:${teachers.map(t => t.email).join(",")}?subject=${encodeURIComponent(`[${project.name}] Xin gia hạn nộp bài`)}&body=${encodeURIComponent(letter)}`;
+
+  return (
+    <div className={`late-plan ${overdue ? "overdue" : ""}`}>
+      <div className="lp2-head">
+        <span className="lp2-ic">{overdue ? "⏰" : "⚠"}</span>
+        <div>
+          <b>{overdue ? `Nhóm đã quá deadline ${daysBetween(project.deadline, today)} ngày – chọn cách xử lý` : "Chia lại việc vẫn chưa đủ để kịp hạn – chọn cách xử lý"}</b>
+          <span>Về đích dự kiến {niceDate(f.finish)}, deadline {formatShort(project.deadline)}. Hai lối ra: làm gọn phạm vi để kịp, hoặc báo sớm và xin gia hạn.</span>
+        </div>
+      </div>
+      <div className="lp2-tabs">
+        <button className={mode === "cut" ? "on" : ""} onClick={() => setMode("cut")}>✂ {overdue ? "Nộp phần tối thiểu" : "Cắt bớt phạm vi"}</button>
+        <button className={mode === "ext" ? "on" : ""} onClick={() => setMode("ext")}>✉ Xin gia hạn</button>
+      </div>
+
+      {mode === "cut" && (scope && scope.candidates.length ? (
+        <div className="lp2-body">
+          <p className="lp2-hint">Chọn việc tạm gác – chỉ gồm việc chưa làm quá nửa và không có việc nào khác đang chờ. ONTA đã chọn sẵn gợi ý ít ảnh hưởng nhất.</p>
+          {scope.candidates.map(id => { const t = byId[id]; const x = scope.before.tasks[id]; return (
+            <label key={id} className={`lp2-item ${sel.has(id) ? "on" : ""}`}>
+              <input type="checkbox" checked={sel.has(id)} onChange={() => toggle(id)} />
+              <span><b>{t.title}</b><small>{memberName(project, t.assigneeId)} · ưu tiên {PRIORITY_LABEL[t.priority] || "vừa"} · tiết kiệm ~{Math.round(x.remaining)} giờ</small></span>
+            </label>
+          ); })}
+          <div className={`lp2-result ${preview?.onTrack || (overdue && sel.size) ? "ok" : "bad"}`}>
+            {!sel.size ? "Chưa chọn việc nào."
+              : overdue ? <>Gác {sel.size} việc → phần còn lại xong <b>{preview.finish ? niceDate(preview.finish) : "ngay"}</b>{preview.finish && daysBetween(preview.finish, f.finish) > 0 ? ` · nộp sớm hơn ${daysBetween(preview.finish, f.finish)} ngày` : ""}</>
+                : <>Gác {sel.size} việc → về đích <b>{preview.finish ? niceDate(preview.finish) : "—"}</b> · {preview.onTrack ? "kịp hạn ✓" : `vẫn trễ ${-preview.slack} ngày`}</>}
+          </div>
+          <button className="btn btn-primary" disabled={busy || !sel.size} onClick={applyCut}>{busy ? "Đang cập nhật…" : `Tạm gác ${sel.size || ""} việc`}</button>
+          {!scope.enough && <p className="lp2-hint">{overdue ? "Nộp trước phần đã xong, gửi thư báo giảng viên phần còn lại (tab Xin gia hạn)." : "Gác hết các việc phụ vẫn chưa kịp – nên xin gia hạn song song."}</p>}
+        </div>
+      ) : <div className="lp2-body"><p className="lp2-hint">Không còn việc phụ nào có thể gác (các việc còn lại đều quan trọng, đã làm nhiều hoặc có người đang chờ). Hãy xin gia hạn sớm.</p></div>)}
+
+      {mode === "ext" && (
+        <div className="lp2-body">
+          <p className="lp2-hint">Thư soạn sẵn từ tiến độ thật của nhóm – sửa lại cho phù hợp trước khi gửi.{!teachers.length && " Nhóm chưa có giảng viên trong ONTA nên bạn cần tự nhập địa chỉ người nhận."}</p>
+          <pre className="lp2-letter">{letter}</pre>
+          <div className="lp2-actions">
+            <button className="btn btn-primary" onClick={copyLetter}>📋 Sao chép thư</button>
+            <a className="btn btn-outline" href={mailto}>✉ Mở trong ứng dụng email</a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Việc đã tạm gác: xem lại, đưa trở lại ----------
+export function DeferredList({ project }) {
+  const { tasksByProject, actions, notify } = useApp();
+  const list = (tasksByProject[project.id] || []).filter(t => t.deferred && !isDone(t));
+  if (!list.length) return null;
+  const restore = async t => {
+    try { await actions.updateTask(project, t, { deferred: false }, `đã đưa “${t.title}” trở lại kế hoạch`, null); notify(`Đã đưa “${t.title}” trở lại – dự báo đã tính lại.`, "success"); } catch { /* toast */ }
+  };
+  return (
+    <div className="deferred">
+      <b>Đang tạm gác ({list.length})</b><span>Không tính vào dự báo. Còn thời gian thì đưa trở lại.</span>
+      {list.map(t => <div key={t.id} className="deferred-row"><span>{t.title}<small>{memberName(project, t.assigneeId)}</small></span><button className="btn btn-soft btn-small" onClick={() => restore(t)}>Đưa trở lại</button></div>)}
+    </div>
+  );
+}
+
+const PRIORITY_LABEL = { high: "cao", medium: "vừa", low: "thấp" };
 
 // ---------- "Chỗ đang kẹt" – các việc kéo cả nhóm chậm lại ----------
 export function Bottlenecks({ project, f, tasks, isLeader }) {
@@ -617,6 +728,8 @@ export function RescueRoom({ project }) {
       <ForecastStrip project={project} forecast={f} />
       <TodayBoard project={project} />
       {isLeader && <FasterRoute project={project} />}
+      {isLeader && <LatePlan project={project} />}
+      {isLeader && <DeferredList project={project} />}
       {!isLeader && <MyImpact project={project} />}
       {isLeader && <Bottlenecks project={project} f={f} tasks={tasks} isLeader />}
       {isLeader && f.members.length > 0 && (

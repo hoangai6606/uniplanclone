@@ -3,6 +3,7 @@
 // Mẹo: mở 2 tab, đăng nhập 2 tài khoản khác nhau – dữ liệu tự đồng bộ giữa các tab.
 import { buildSeed, buildDemoBilling, DEMO_USERS } from "./seed.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
+import { untilMsOf } from "../lib/plans.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
 const SESSION_KEY = "uniplan_demo_session";
@@ -414,12 +415,32 @@ export const backend = {
   async adminSetGroupPlan(admin, group, plan, detail) {
     ensureAdmin();
     if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
-    db.billing[group.bid] = { ...clone(plan), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
+    db.billing[group.bid] = { ...clone(plan), untilMs: untilMsOf(plan.until), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
     db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     persist();
   },
-  async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); }
+  async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); },
+
+  // ---------- Tính năng trả phí của nhóm học tập ----------
+  watchRequirements(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.requirements[pid] || {}).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))), cb); },
+  async addRequirements(pid, list) { ensurePaid(); paidGuard(pid, "pro"); const m = (db.requirements[pid] ||= {}); list.forEach(r => { const id = uid("rq"); m[id] = { status: "todo", note: "", taskId: "", fixTaskId: "", ...clone(r), id, createdAt: nowIso() }; }); persist(); },
+  async updateRequirement(pid, rid, patch) { ensurePaid(); paidGuard(pid, "pro"); const r = db.requirements[pid]?.[rid]; if (r) Object.assign(r, clone(patch), { updatedAt: nowIso() }); persist(); },
+  async deleteRequirement(pid, rid) { ensurePaid(); paidGuard(pid, "pro"); if (db.requirements[pid]) delete db.requirements[pid][rid]; persist(); },
+  watchQuestions(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.questions[pid] || {})), cb); },
+  async addQuestions(pid, list) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.questions[pid] ||= {}); list.forEach(q => { const id = uid("q"); m[id] = { flags: [], ...clone(q), id, createdAt: nowIso() }; }); persist(); },
+  async updateQuestion(pid, qid, patch) { ensurePaid(); paidGuard(pid, "plus"); const q = db.questions[pid]?.[qid]; if (q) Object.assign(q, clone(patch)); persist(); },
+  async deleteQuestion(pid, qid) { ensurePaid(); paidGuard(pid, "plus"); if (db.questions[pid]) delete db.questions[pid][qid]; persist(); },
+  watchStudyStats(userId, pid, cb) { ensurePaid(); return subscribe(() => clone(db.studyStats[userId]?.[pid] || {}), cb); },
+  async saveStudyStats(userId, pid, stats) { ensurePaid(); (db.studyStats[userId] ||= {})[pid] = clone(stats); persist(); }
 };
+
+// Giống quy tắc Firestore: chỉ nhóm có gói còn hạn mới ghi được dữ liệu tính năng trả phí
+function paidGuard(pid, need) {
+  const b = db.billing?.[`project_${pid}`];
+  const ok = b && (need === "plus" ? ["plus", "pro"] : ["pro"]).includes(b.tier) && (b.untilMs || untilMsOf(b.until)) > Date.now();
+  if (!ok) throw new Error(`Tính năng này cần nhóm dùng gói ${need === "plus" ? "Plus" : "Pro"} còn hạn.`);
+}
+function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; }
 
 function ensureAdmin() {
   db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= [];

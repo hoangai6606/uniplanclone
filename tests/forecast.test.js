@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { forecastProject, buildRescuePlan, taskProgress, previewAssignment, nextNudgeLevel, nudgeMessage, DAILY_HOURS, safeDeadlineOf } from "../src/lib/forecast.js";
+import { forecastProject, buildRescuePlan, taskProgress, previewAssignment, nextNudgeLevel, nudgeMessage, DAILY_HOURS, safeDeadlineOf, suggestScopeCut } from "../src/lib/forecast.js";
 import { addDays } from "../src/lib/date.js";
 
 const T = "2026-10-18";
@@ -114,4 +114,39 @@ test("nhắc nhở leo thang 4 mức", () => {
   assert.ok(nudgeMessage(3, project, t).includes("cả nhóm"));
   assert.ok(nudgeMessage(4, project, t).startsWith("Kính gửi"));
   assert.equal(nextNudgeLevel(task("t", { nudges: [1, 2, 3, 4, 5] })), 4);
+});
+
+test("việc đã tạm gác không tính vào dự báo", () => {
+  const tasks = [task("t1", { hours: 8 }), task("t2", { hours: 8, deferred: true })];
+  const f = forecastProject(project, tasks, T);
+  assert.equal(f.tasks.t2, undefined);
+  assert.equal(f.finish, d(3));
+});
+
+test("gợi ý cắt bớt phạm vi: gác việc ít quan trọng, không ai chờ, cho tới khi kịp", () => {
+  // Bình có 3 việc × 6 giờ = 9 ngày, deadline d(6) → trễ
+  const tasks = [
+    task("core", { hours: 6, priority: "high" }),
+    task("nice", { hours: 6, priority: "low", dueDate: d(5) }),
+    task("base", { hours: 6, priority: "low", dueDate: d(4) }),
+    task("next", { hours: 2, assigneeId: "c", dependsOn: ["base"], dueDate: d(6) })
+  ];
+  const s = suggestScopeCut(project, tasks, T);
+  assert.ok(s && !s.before.onTrack);
+  assert.ok(!s.candidates.includes("core") || s.candidates.indexOf("core") > s.candidates.indexOf("nice"), "việc ưu tiên cao xét sau cùng");
+  assert.ok(!s.candidates.includes("base"), "có việc khác đang chờ thì không gác");
+  assert.deepEqual(s.cut, ["nice"]);
+  assert.ok(s.enough && s.after.onTrack);
+});
+
+test("đang kịp hạn thì không gợi ý cắt", () => {
+  assert.equal(suggestScopeCut(project, [task("t1", { hours: 2 })], T), null);
+});
+
+test("việc ưu tiên cao không bị tự chọn để gác", () => {
+  const tasks = [task("a", { hours: 10, priority: "high" }), task("b", { hours: 10, priority: "high", dueDate: d(5) })];
+  const s = suggestScopeCut(project, tasks, T);
+  assert.ok(s.candidates.length > 0, "vẫn được liệt kê");
+  assert.deepEqual(s.cut, []);
+  assert.equal(s.enough, false);
 });
