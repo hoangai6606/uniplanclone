@@ -1,7 +1,8 @@
 // Gói dịch vụ của ONTA. Gói được lưu ở subscriptions/{uid} – chỉ admin (sau này: máy chủ thanh toán) được ghi.
 import { addDays, daysUntil, todayStr } from "./date.js";
 
-// Chủ sở hữu ONTA: luôn là admin khi email đã xác minh. Phải khớp với OWNER trong firestore.rules.
+// Chủ sở hữu ONTA: luôn là admin (theo UID, hoặc email đã xác minh). Phải khớp với isOwner() trong firestore.rules.
+export const OWNER_UIDS = ["gmXrJXEAmchTTgce1PQILmLV4lN2"]; // lephuong7112006@gmail.com
 export const OWNER_EMAILS = ["lephuong7112006@gmail.com"];
 export const isOwnerEmail = email => OWNER_EMAILS.includes(String(email || "").toLowerCase());
 

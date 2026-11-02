@@ -6,7 +6,7 @@ import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
-import { effectivePlan, isOwnerEmail } from "../lib/plans.js";
+import { effectivePlan, isOwnerEmail, OWNER_UIDS } from "../lib/plans.js";
 
 const AppContext = createContext(null);
 
@@ -65,7 +65,7 @@ export function AppProvider({ children }) {
   }, [backend, user?.id]);
   const plan = useMemo(() => effectivePlan(subscription), [subscription]);
   // Admin = có admins/{uid}, hoặc là chủ sở hữu ONTA đã xác minh email (khớp với firestore.rules)
-  const ownerVerified = Boolean(user && backend?.mode === "firebase" && isOwnerEmail(user.email) && user.emailVerified);
+  const ownerVerified = Boolean(user && backend?.mode === "firebase" && (OWNER_UIDS.includes(user.id) || (isOwnerEmail(user.email) && user.emailVerified)));
   const isAdmin = ownerVerified ? true : adminDoc;
 
   // Theo dõi công việc của từng nhóm (tự thêm / bỏ khi danh sách nhóm thay đổi)
