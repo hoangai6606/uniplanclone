@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, UserMenu, useWorkspace, WorkspaceGate, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
+import { SpaceSwitcher, UserMenu, TierBadge, useGroupPlan, useWorkspace, WorkspaceGate, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
 import { Meals, Stars, SLOTS, starsOf } from "./FamilyTools.jsx";
 
 const DOW = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -72,6 +72,7 @@ function ChoreForm({ f, onClose }) {
 
 export default function FamilyApp() {
   const f = useWorkspace("family");
+  const plan = useGroupPlan("family", f.ws?.id);
   const { query } = useRoute();
   const tab = ["today", "chores", "meals", "shop", "calendar", "home"].includes(query.v) ? query.v : "today";
   const go = v => navigate(`/app/family?v=${v}`, { replace: true });
@@ -110,6 +111,7 @@ export default function FamilyApp() {
         <SpaceSwitcher current="family" />
         <div className="f-house">
           <select value={f.ws.id} onChange={e => f.select(e.target.value)}>{f.list.map(x => <option key={x.id} value={x.id}>🏡 {x.name}</option>)}</select>
+          <TierBadge plan={plan} />
         </div>
         <div className="f-members">{f.members.slice(0, 5).map(m => <Face key={m.id} id={m.id} name={m.name} size={34} ring="#fff" />)}</div>
         <UserMenu size={38} />

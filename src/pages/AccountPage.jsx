@@ -4,7 +4,6 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face } from "../spaces/shared.jsx";
-import { formatDate } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 
 function PwInput({ id, label, value, onChange, show, auto, error }) {
@@ -91,7 +90,7 @@ function Security({ email }) {
 }
 
 export default function AccountPage() {
-  const { user, plan } = useApp();
+  const { user } = useApp();
   const back = () => navigate(`/app/${getSpace()}`);
   return (
     <div className="ac-app">
@@ -108,8 +107,8 @@ export default function AccountPage() {
         <section className="ac-card">
           <div className="ac-sec-h">Gói dịch vụ</div>
           <div className="ac-row">
-            <span><b>{plan.tier === "pro" ? "ONTA Pro" : "ONTA Free"}</b><small>{plan.tier === "pro" ? `Hết hạn ${formatDate(plan.until)}` : "Gói miễn phí"}</small></span>
-            <span className={`ad-badge ${plan.tier === "pro" ? "pro" : ""}`}>{plan.tier === "pro" ? "Pro" : "Free"}</span>
+            <span><b>Gói gắn theo từng nhóm</b><small>Mỗi nhóm học tập / workspace có gói riêng (Free, Plus, Pro); mọi thành viên trong nhóm dùng chung. Gói hiện cạnh tên nhóm.</small></span>
+            <button className="ac-btn ghost sm" onClick={() => navigate("/bang-gia")}>Bảng giá</button>
           </div>
         </section>
         <Security email={user.email} />

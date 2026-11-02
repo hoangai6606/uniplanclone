@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, UserMenu, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
+import { SpaceSwitcher, UserMenu, TierBadge, useGroupPlan, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
 import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments, Overview } from "./WorkTools.jsx";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
@@ -141,6 +141,7 @@ function Projects({ w, onOpenProject }) {
 
 export default function WorkApp() {
   const w = useWorkspace("work");
+  const plan = useGroupPlan("work", w.ws?.id);
   const { query } = useRoute();
   const view = ["home", "my", "board", "load", "standup", "projects", "team"].includes(query.v) ? query.v : "home";
   const [open, setOpen] = useState(null);
@@ -180,6 +181,7 @@ export default function WorkApp() {
         <SpaceSwitcher current="work" dark />
         <div className="w-ws">
           <select value={w.ws.id} onChange={e => w.select(e.target.value)}>{w.list.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <TierBadge plan={plan} dark />
         </div>
         <button className="w-new" onClick={() => setOpen({})}>＋ Việc mới <kbd>C</kbd></button>
         <nav>

@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { SPACES, SPACE_IDS, setSpace } from "../lib/spaces.js";
 import { copyText } from "../lib/utils.js";
-import { isOwnerEmail } from "../lib/plans.js";
+import { isOwnerEmail, billingWorkspaceId, effectivePlan, tierOf } from "../lib/plans.js";
 
 export const todayISO = () => {
   const d = new Date();
@@ -54,6 +54,26 @@ export function SpaceSwitcher({ current, dark = false }) {
   );
 }
 
+/** Gói đang có hiệu lực của một nhóm học tập (kind "project") hoặc workspace Work/Family. */
+export function useGroupPlan(kind, id) {
+  const { backend } = useApp();
+  const [sub, setSub] = useState(null);
+  useEffect(() => {
+    if (!backend?.watchGroupPlan || !id) { setSub(null); return undefined; }
+    return backend.watchGroupPlan(billingWorkspaceId(kind, id), setSub);
+  }, [backend, kind, id]);
+  return useMemo(() => effectivePlan(sub), [sub]);
+}
+
+export function TierBadge({ plan, dark = false }) {
+  const t = plan?.tier || "free";
+  return (
+    <button className={`tier-b ${t} ${dark ? "dark" : ""}`} title={t === "free" ? "Nhóm đang dùng gói Free – xem bảng giá" : `Gói ${tierOf(t).name} đến ${shortDate(plan.until)}`} onClick={() => navigate("/bang-gia")}>
+      {tierOf(t).name}
+    </button>
+  );
+}
+
 /** Có hiện lối vào Trang quản trị không (admin, hoặc chủ sở hữu chưa xác minh email). */
 export function useShowAdmin() {
   const { isAdmin, mode, user } = useApp();
@@ -62,7 +82,7 @@ export function useShowAdmin() {
 
 // ---------- Menu avatar: tài khoản, quản trị, đăng xuất (giống các web phổ biến) ----------
 export function UserMenu({ dark = false, up = false, size = 32, showName = false }) {
-  const { user, plan, actions } = useApp();
+  const { user, actions } = useApp();
   const showAdmin = useShowAdmin();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -82,9 +102,9 @@ export function UserMenu({ dark = false, up = false, size = 32, showName = false
         <div className="um-menu" role="menu">
           <div className="um-h">
             <b>{user.name}</b><small>{user.email}</small>
-            <span className={`sp-plan-b ${plan?.tier}`}>{plan?.tier === "pro" ? `Pro · đến ${shortDate(plan.until)}` : "Gói Free"}</span>
           </div>
           <button role="menuitem" onClick={() => go("/account")}>⚙️ Cài đặt tài khoản</button>
+          <button role="menuitem" onClick={() => go("/bang-gia")}>💎 Bảng giá</button>
           {showAdmin && <button role="menuitem" onClick={() => go("/admin")}>🛡️ Trang quản trị</button>}
           <div className="um-sep" />
           <button role="menuitem" className="out" onClick={() => { setOpen(false); actions.signOut(); navigate("/"); }}>⎋ Đăng xuất</button>

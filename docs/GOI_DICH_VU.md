@@ -1,0 +1,65 @@
+# ONTA – Gói dịch vụ Free / Plus / Pro (bản đã chốt)
+
+Tài liệu gốc cho phần thu phí. Mọi thay đổi về gói, giá, trạng thái tính năng phải cập nhật ở đây **và** trong `src/lib/plans.js`.
+
+## 1. Nguyên tắc
+
+- **Gói nào cũng làm nhóm được.** Khác biệt giữa các gói là năng lực giải quyết vấn đề, không phải số người được cộng tác.
+- **Free giữ nguyên** toàn bộ tính năng đang hoạt động (Education, Work, Family, nhóm, giao việc – nộp – duyệt, Rescue, Pomodoro, lịch ôn, GPA, Radar, Standup, việc nhà, thực đơn, đi chợ, Bảng vàng). Không thu hồi.
+- **Không quảng cáo tính năng chưa hoạt động** như thể đã có. Không hứa “không giới hạn”.
+- Mọi tính năng trả phí mới phải trả lời được 3 câu:
+  1. Giải quyết vấn đề gì mà Free chưa giải quyết?
+  2. Có tạo kết quả sử dụng thật không?
+  3. Có tận dụng dữ liệu nhóm ONTA đang có không?
+  Không đạt cả ba thì không đưa vào Plus/Pro.
+
+| | Free | Plus | Pro |
+|---|---|---|---|
+| Ý nghĩa | Tôi tự làm, ONTA giúp quản lý | Giảm thời gian học, sửa và làm bài | Giảm thời gian tổng hợp, kiểm tra, sửa và bàn giao |
+| Giá dự kiến (tháng) | 0đ | 29.000đ/nhóm | 79.000đ/nhóm |
+| Giá theo mùa (chỉ nghiên cứu, **chưa** bán) | — | 69.000đ/nhóm/4 tháng | 199.000đ/nhóm/4 tháng |
+
+## 2. Thu phí theo nhóm – `billingWorkspaceId`
+
+- Gói gắn với **từng nhóm học tập (Education) hoặc workspace (Work/Family)**. Mọi thành viên của nhóm dùng chung quyền trả phí trong phạm vi nhóm đó.
+- Định danh chung: `billingWorkspaceId = "project_<projectId>"` hoặc `"workspace_<workspaceId>"` (hàm `billingWorkspaceId()` trong `src/lib/plans.js`). Không đổi cấu trúc nhóm cũ.
+- Dữ liệu: `billing/{billingWorkspaceId}` = `{ tier: free|plus|pro, until, kind: project|workspace, targetId, source, updatedBy, updatedAt }`.
+  - Thành viên nhóm **đọc** được; **chỉ admin ghi** (sau này: máy chủ thanh toán). Kiểm tra trong `firestore.rules`.
+- Hết hạn: nhóm về Free, **không mất dữ liệu** và kết quả đã tạo.
+- Quyền dùng một tính năng = gói đủ hạng **và** tính năng ở trạng thái `live` (`canUse()`).
+
+## 3. Thứ tự triển khai và trạng thái công bố
+
+| # | Tính năng | Gói | Trạng thái công bố |
+|---|---|---|---|
+| 1 | Study Engine / Exam Mission | Plus | Đang phát triển → mở thử nghiệm |
+| 2 | Requirement Checker | Pro | Đang phát triển → mở thử nghiệm |
+| 3 | Document Repair | Plus | Sắp có (chỉ công bố khi có lộ trình đáng tin cậy) |
+| 4 | Thư viện cá nhân / nhóm | Plus | Sắp có |
+| 5 | Project Studio | Pro | Sắp có – chỉ xây sau khi Requirement Checker chứng minh nhận diện yêu cầu và liên kết thiếu sót với việc thật |
+| 6 | Change Control | Pro | **Chưa đưa lên bảng bán hàng** |
+
+### Study Engine (Plus)
+Cả nhóm dùng chung tài liệu; mỗi người làm bài chẩn đoán, được xác định chủ đề chưa vững, giải thích lỗi sai **theo đoạn tài liệu**, luyện lại bằng câu khác. Kết quả: hồ sơ lỗi sai riêng từng người; chủ đề yếu thành buổi ôn trước ngày thi (nối với Góc học tập – Lên lịch ôn, Việc của tôi, Lịch, Pomodoro). Có nút báo câu hỏi sai.
+
+### Requirement Checker (Pro)
+Tách đề bài/rubric thành checklist **nhóm trưởng sửa và chốt được**; đối chiếu với bài nộp của cả nhóm; mỗi yêu cầu: Đạt / Thiếu / Cần xem, **kèm đoạn trích làm bằng chứng** hoặc ghi rõ “không tìm thấy”. Thiếu sót → việc bổ sung cho đúng thành viên → nộp → nhóm trưởng duyệt → kiểm tra lại. Đánh dấu số liệu mâu thuẫn; **không bao giờ tự tạo nguồn**. Không thay thế giảng viên.
+
+## 4. Quyền riêng tư tài liệu
+
+- **Minh bạch:** trước lần dùng AI đầu tiên, thông báo tài liệu gửi tới nhà cung cấp AI nào, để làm gì, chính sách lưu giữ.
+- **Đúng phạm vi:** chỉ xử lý tài liệu người dùng chọn. Quyền truy cập tài liệu nhóm kiểm tra **trên server**. Lưu ý: backend dùng Admin SDK bỏ qua Security Rules nên phải tự kiểm tra quyền.
+- **Quyền kiểm soát:** người dùng xoá được tài liệu, bản trích xuất, kết quả AI theo chính sách lưu trữ đã công bố; nêu rõ trường hợp không xoá ngay được phần đã đưa vào đầu ra chung của nhóm.
+
+## 5. Dữ liệu, chi phí, hạn mức
+
+- Hạn mức AI **chưa chốt** cho đến khi đo chi phí thật ở bản thử nghiệm.
+- Ngay bản đầu vẫn phải có giới hạn an toàn: kích thước tài liệu, số lần gọi đồng thời, thời gian xử lý, ngân sách thử nghiệm.
+- Firestore giới hạn 1 MiB/document → không lưu tài liệu dài trong một document; bản đầu chỉ lưu văn bản trích xuất đã chia nhỏ. Lưu file gốc (Firebase Storage) cần nâng project lên gói Blaze.
+- Giới hạn AI, ghi chi phí, quyền truy cập dữ liệu và thanh toán **kiểm tra ở backend**.
+
+## 6. Hiện trạng (01/11/2026)
+
+- Đã có: logic gói + `billingWorkspaceId` (`src/lib/plans.js`, test `tests/plans.test.js`); trang Bảng giá `#/bang-gia`; nhãn gói cạnh tên nhóm (Education, Work, Family); trang quản trị tab “Nhóm & gói” để admin cấp Plus/Pro theo nhóm, có nhật ký; quy tắc `billing` trong `firestore.rules`.
+- Chưa có: máy chủ gọi AI (cần khoá API nhà cung cấp AI + service account Firebase do chủ dự án tạo), thanh toán (PayOS), Study Engine, Requirement Checker.
+- Bản demo có dữ liệu mẫu cho gói (tài khoản “Quản trị ONTA”, nhóm Marketing 01 = Plus, Khởi nghiệp số = Pro sắp hết hạn, workspace “Team Marketing (demo)” = Pro) – chỉ ở chế độ demo.

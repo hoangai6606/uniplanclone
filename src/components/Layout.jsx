@@ -68,7 +68,7 @@ function useNotifications() {
 }
 
 function Sidebar() {
-  const { user, projects, analysis, forecasts, actions, mode, backend, announcements, plan } = useApp();
+  const { user, projects, analysis, forecasts, actions, mode, backend, announcements } = useApp();
   const showAdmin = useShowAdmin();
   const { path } = useRoute();
   const seen = useSeen(user.id);
@@ -108,13 +108,14 @@ function Sidebar() {
           <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>
           {menu && (
             <div className="e-menu">
-              <div className="e-menu-h"><b>{user.name}</b><small>{user.email}</small><span className={`sp-plan-b ${plan?.tier}`}>{plan?.tier === "pro" ? "Pro" : "Gói Free"}</span></div>
+              <div className="e-menu-h"><b>{user.name}</b><small>{user.email}</small></div>
               {mode === "demo" && backend.demoUsers().map(u => (
                 <button key={u.id} className={u.id === user.id ? "on" : ""} onClick={() => { setMenu(false); actions.signInDemo(u.id); navigate("/app/education"); }}>
                   <Avatar name={u.name} id={u.id} size={26} /><span>{u.name}<small>{u.hint || u.email}</small></span>
                 </button>
               ))}
               <button onClick={() => { setMenu(false); navigate("/account"); }}><span className="e-ic acc">⚙️</span><span>Cài đặt tài khoản</span></button>
+              <button onClick={() => { setMenu(false); navigate("/bang-gia"); }}><span className="e-ic acc">💎</span><span>Bảng giá</span></button>
               {showAdmin && <button onClick={() => { setMenu(false); navigate("/admin"); }}><span className="e-ic acc">🛡️</span><span>Trang quản trị</span></button>}
               <button onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}><span className="e-ic">⎋</span><span>Đăng xuất</span></button>
             </div>

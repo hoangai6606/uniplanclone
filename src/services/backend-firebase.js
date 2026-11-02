@@ -7,7 +7,7 @@
 //   projects/{projectId}/activity/{id}  lịch sử hoạt động
 //   invites/{code}                      mã mời → { projectId, role }
 //   admins/{uid}                        tài khoản quản trị (chỉ tạo trong Firebase Console)
-//   subscriptions/{uid}                 gói dịch vụ { tier, until } – chỉ admin ghi
+//   billing/{billingWorkspaceId}        gói của nhóm/workspace { tier, until, kind, targetId } – chỉ admin ghi
 //   adminLogs/{id}                      nhật ký thao tác của admin
 import { initializeApp } from "firebase/app";
 import {
@@ -367,21 +367,29 @@ export const backend = {
   async deleteItem(wsId, id) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "items", id))); },
 
   // ---------- Gói dịch vụ & quản trị ----------
-  // admins/{uid}: chỉ tạo trong Firebase Console. subscriptions/{uid}: chỉ admin ghi. adminLogs: nhật ký thao tác admin.
+  // admins/{uid}: chỉ tạo trong Firebase Console. billing/{billingWorkspaceId}: gói của nhóm, chỉ admin ghi. adminLogs: nhật ký.
   watchAdmin(userId, cb) {
     return onSnapshot(doc(fs, "admins", userId), snap => cb(snap.exists()), () => cb(false));
   },
-  watchSubscription(userId, cb) {
-    return onSnapshot(doc(fs, "subscriptions", userId), snap => cb(snap.exists() ? snap.data() : null), () => cb(null));
+  watchGroupPlan(bid, cb) {
+    return onSnapshot(doc(fs, "billing", bid), snap => cb(snap.exists() ? snap.data() : null), () => cb(null));
   },
   async adminListUsers() {
-    const [users, subs] = await Promise.all([guard(getDocs(collection(fs, "users"))), guard(getDocs(collection(fs, "subscriptions")))]);
-    return { users: users.docs.map(withId), subs: Object.fromEntries(subs.docs.map(d => [d.id, d.data()])) };
+    const users = await guard(getDocs(collection(fs, "users")));
+    return users.docs.map(withId);
   },
-  async adminSetPlan(admin, target, plan, detail) {
+  async adminListGroups() {
+    const [projects, workspaces, billing] = await Promise.all(["projects", "workspaces", "billing"].map(c => guard(getDocs(collection(fs, c)))));
+    const groups = [
+      ...projects.docs.map(d => { const p = d.data(); return { bid: `project_${d.id}`, kind: "project", id: d.id, name: p.name, ownerName: p.members?.[p.leaderId]?.name || "", memberCount: (p.memberIds || []).length, createdAt: p.createdAt }; }),
+      ...workspaces.docs.map(d => { const w = d.data(); return { bid: `workspace_${d.id}`, kind: w.type, id: d.id, name: w.name, ownerName: w.members?.[w.ownerId]?.name || "", memberCount: (w.memberIds || []).length, createdAt: w.createdAt }; })
+    ];
+    return { groups, plans: Object.fromEntries(billing.docs.map(d => [d.id, d.data()])) };
+  },
+  async adminSetGroupPlan(admin, group, plan, detail) {
     const batch = writeBatch(fs);
-    batch.set(doc(fs, "subscriptions", target.id), { ...plan, source: "admin", updatedAt: nowIso(), updatedBy: admin.id });
-    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: target.id, targetEmail: target.email || "", action: plan.tier === "pro" ? "grant_pro" : "set_free", detail, at: nowIso() });
+    batch.set(doc(fs, "billing", group.bid), { ...plan, kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     await guard(batch.commit());
   },
   async adminListLogs() {

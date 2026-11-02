@@ -1,50 +1,56 @@
-// Trang quản trị ONTA: người dùng, gói dịch vụ, nhật ký thao tác. Chỉ tài khoản có admins/{uid} mới vào được.
+// Trang quản trị ONTA: gói theo nhóm (billingWorkspaceId), người dùng, nhật ký thao tác. Chỉ admin mới vào được.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face, Sheet } from "../spaces/shared.jsx";
-import { effectivePlan, extendUntil, adminStats, isOwnerEmail } from "../lib/plans.js";
-import { formatDate, formatDateTime, todayStr, addDays } from "../lib/date.js";
+import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } from "../lib/plans.js";
+import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 
-const ACTION_LABEL = { grant_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free" };
+const KIND = { project: ["🎓", "Nhóm học tập"], work: ["💼", "Work"], family: ["🏡", "Family"] };
+const ACTION_LABEL = { set_plus: "Cấp / gia hạn Plus", set_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free", grant_pro: "Cấp Pro (gói theo người – cũ)" };
 
 function PlanBadge({ sub }) {
   const p = effectivePlan(sub);
-  if (p.tier === "pro") return <span className={`ad-badge pro ${p.daysLeft <= 7 ? "soon" : ""}`}>Pro · đến {formatDate(p.until)}</span>;
-  return <span className={`ad-badge ${p.expired ? "expired" : ""}`}>{p.expired ? "Free · Pro đã hết hạn" : "Free"}</span>;
+  if (p.tier !== "free") return <span className={`ad-badge ${p.tier} ${p.daysLeft <= 7 ? "soon" : ""}`}>{tierOf(p.tier).name} · đến {formatDate(p.until)}</span>;
+  return <span className={`ad-badge ${p.expired ? "expired" : ""}`}>{p.expired ? `Free · ${tierOf(sub.tier).name} đã hết hạn` : "Free"}</span>;
 }
 
-function PlanSheet({ target, sub, onClose, onSave }) {
+function PlanSheet({ group, sub, onClose, onSave }) {
   const cur = effectivePlan(sub);
+  const [tier, setTier] = useState(cur.tier === "free" ? "plus" : cur.tier);
   const [custom, setCustom] = useState(cur.until || addDays(todayStr(), 29));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const save = async (plan, detail) => {
-    if (!window.confirm(`${detail} cho ${target.name || target.email}?`)) return;
+    if (!window.confirm(`${detail} cho nhóm "${group.name}"?`)) return;
     setBusy(true);
     try { await onSave(plan, note.trim() ? `${detail} – ${note.trim()}` : detail); onClose(); } catch { /* đã báo lỗi */ } finally { setBusy(false); }
   };
-  const grant = days => { const until = extendUntil(sub, days); save({ tier: "pro", until }, `Pro +${days} ngày (đến ${formatDate(until)})`); };
+  const name = tierOf(tier).name;
+  const grant = days => { const until = extendUntil(sub, tier, days); save({ tier, until }, `${name} +${days} ngày (đến ${formatDate(until)})`); };
+  const [ic, kindName] = KIND[group.kind] || KIND.project;
   return (
-    <Sheet title="Quản lý gói" onClose={onClose} className="ad-theme">
+    <Sheet title="Quản lý gói của nhóm" onClose={onClose} className="ad-theme">
       <div className="ad-sheet">
-        <div className="ad-who"><Face id={target.id} name={target.name || target.email} size={44} /><span><b>{target.name || "(chưa có tên)"}</b><small>{target.email}</small></span><PlanBadge sub={sub} /></div>
+        <div className="ad-who"><span className="ad-kind">{ic}</span><span><b>{group.name}</b><small>{kindName} · {group.memberCount} thành viên · {group.ownerName || "—"}</small></span><PlanBadge sub={sub} /></div>
+        <label className="ad-lbl">Gói</label>
+        <div className="ad-seg ad-tiers">{["plus", "pro"].map(t => <button key={t} className={tier === t ? "on" : ""} onClick={() => setTier(t)}>{TIERS[t].name} · {TIERS[t].price.toLocaleString("vi-VN")}đ/tháng</button>)}</div>
         <label className="ad-lbl">Ghi chú (lý do, mã chuyển khoản…)</label>
-        <input value={note} onChange={e => setNote(e.target.value)} placeholder="VD: CK Vietcombank 39.000đ ngày 30/10" maxLength={160} />
-        <label className="ad-lbl">Cấp hoặc gia hạn Pro {cur.tier === "pro" && <em>– cộng tiếp từ {formatDate(cur.until)}</em>}</label>
+        <input value={note} onChange={e => setNote(e.target.value)} placeholder="VD: CK Vietcombank 79.000đ ngày 01/11" maxLength={160} />
+        <label className="ad-lbl">Cấp hoặc gia hạn {name} {cur.tier === tier && <em>– cộng tiếp từ {formatDate(cur.until)}</em>}{cur.tier !== "free" && cur.tier !== tier && <em>– đổi từ {tierOf(cur.tier).name}, tính lại từ hôm nay</em>}</label>
         <div className="ad-grants">
           <button disabled={busy} onClick={() => grant(30)}>+ 30 ngày</button>
-          <button disabled={busy} onClick={() => grant(90)}>+ 90 ngày</button>
+          <button disabled={busy} onClick={() => grant(120)}>+ 4 tháng</button>
           <button disabled={busy} onClick={() => grant(365)}>+ 1 năm</button>
         </div>
         <label className="ad-lbl">Hoặc đặt ngày hết hạn cụ thể</label>
         <div className="ad-row">
           <input type="date" value={custom} min={todayStr()} onChange={e => setCustom(e.target.value)} />
-          <button className="ad-btn primary" disabled={busy || !custom} onClick={() => save({ tier: "pro", until: custom }, `Pro đến ${formatDate(custom)}`)}>Lưu</button>
+          <button className="ad-btn primary" disabled={busy || !custom} onClick={() => save({ tier, until: custom }, `${name} đến ${formatDate(custom)}`)}>Lưu</button>
         </div>
-        {cur.tier === "pro" && <button className="ad-btn danger" disabled={busy} onClick={() => save({ tier: "free", until: null }, "Chuyển về Free")}>Chuyển về Free ngay</button>}
+        {cur.tier !== "free" && <button className="ad-btn danger" disabled={busy} onClick={() => save({ tier: "free", until: null }, "Chuyển về Free")}>Chuyển nhóm về Free ngay</button>}
       </div>
     </Sheet>
   );
@@ -82,8 +88,9 @@ function OwnerVerify({ back }) {
 export default function AdminPage() {
   const { backend, user, isAdmin, notify, mode } = useApp();
   const { query } = useRoute();
-  const tab = ["users", "logs", "payments"].includes(query.tab) ? query.tab : "users";
+  const tab = ["groups", "users", "logs", "payments"].includes(query.tab) ? query.tab : "groups";
   const [data, setData] = useState(null);
+  const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
@@ -93,21 +100,21 @@ export default function AdminPage() {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [d, l] = await Promise.all([backend.adminListUsers(), backend.adminListLogs()]);
-      setData(d); setLogs(l);
+      const [g, u, l] = await Promise.all([backend.adminListGroups(), backend.adminListUsers(), backend.adminListLogs()]);
+      setData(g); setUsers(u); setLogs(l);
     } catch (e) { setError(e?.message || "Không tải được dữ liệu."); }
   }, [backend]);
   useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
 
-  const stats = useMemo(() => (data ? adminStats(data.users, data.subs) : null), [data]);
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const k = q.trim().toLowerCase();
-    return data.users
-      .filter(u => !k || `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(k))
-      .filter(u => filter === "all" || effectivePlan(data.subs[u.id]).tier === filter)
-      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [data, q, filter]);
+  const stats = useMemo(() => (data ? groupStats(data.groups, data.plans) : null), [data]);
+  const k = q.trim().toLowerCase();
+  const groups = useMemo(() => (data ? data.groups
+    .filter(g => !k || `${g.name || ""} ${g.ownerName || ""}`.toLowerCase().includes(k))
+    .filter(g => filter === "all" || effectivePlan(data.plans[g.bid]).tier === filter)
+    .sort((a, b) => effectivePlan(data.plans[b.bid]).tier.localeCompare(effectivePlan(data.plans[a.bid]).tier) || (b.createdAt || "").localeCompare(a.createdAt || "")) : []), [data, k, filter]);
+  const userRows = useMemo(() => (users || [])
+    .filter(u => !k || `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(k))
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")), [users, k]);
 
   const back = () => navigate(`/app/${getSpace()}`);
   if (isAdmin === null) return <div className="ad-app ad-denied"><Mark size={44} /></div>;
@@ -123,45 +130,72 @@ export default function AdminPage() {
     );
   }
 
-  const go = t => navigate(`/admin?tab=${t}`, { replace: true });
+  const go = t => { setQ(""); navigate(`/admin?tab=${t}`, { replace: true }); };
+  const newWeek = (users || []).filter(u => u.createdAt && daysUntil(u.createdAt.slice(0, 10)) >= -6).length;
   return (
     <div className="ad-app">
       <header className="ad-top">
         <div className="ad-brand"><Mark size={30} /><b>ONTA</b><span>Admin</span></div>
-        <nav>{[["users", "Người dùng & gói"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
+        <nav>{[["groups", "Nhóm & gói"], ["users", "Người dùng"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
         <div className="ad-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>Về ứng dụng</button></div>
       </header>
 
       <main className="ad-main">
-        {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu chỉ nằm trên trình duyệt này.</div>}
+        {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu mẫu, chỉ nằm trên trình duyệt này.</div>}
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
 
-        {tab === "users" && (
+        {tab === "groups" && (
           <>
             <div className="ad-kpis">
-              {[["Tổng người dùng", stats?.total], ["Mới trong 7 ngày", stats?.newWeek], ["Đang dùng Pro", stats?.pro], ["Pro hết hạn ≤ 7 ngày", stats?.expiring]].map(([t, v], i) => (
+              {[["Tổng nhóm / workspace", stats?.total], ["Đang dùng Plus", stats?.plus], ["Đang dùng Pro", stats?.pro], ["Hết hạn trong ≤ 7 ngày", stats?.expiring]].map(([t, v], i) => (
                 <div key={t} className={i === 3 && v ? "warn" : ""}><small>{t}</small><b>{v ?? <span className="ad-skel" />}</b></div>
               ))}
             </div>
             <div className="ad-tools">
-              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên hoặc email…" />
-              <div className="ad-seg">{[["all", "Tất cả"], ["pro", "Pro"], ["free", "Free"]].map(([id, t]) => <button key={id} className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{t}</button>)}</div>
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên nhóm hoặc trưởng nhóm…" />
+              <div className="ad-seg">{[["all", "Tất cả"], ["pro", "Pro"], ["plus", "Plus"], ["free", "Free"]].map(([id, t]) => <button key={id} className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{t}</button>)}</div>
               <button className="ad-btn ghost" onClick={load}>↻ Làm mới</button>
             </div>
             <div className="ad-table-w">
               <table className="ad-table">
-                <thead><tr><th>Người dùng</th><th>Ngày tham gia</th><th>Gói</th><th /></tr></thead>
+                <thead><tr><th>Nhóm / workspace</th><th>Loại</th><th>Thành viên</th><th>Gói</th><th /></tr></thead>
                 <tbody>
-                  {!data && Array.from({ length: 4 }, (_, i) => <tr key={i}><td colSpan={4}><span className="ad-skel wide" /></td></tr>)}
-                  {rows.map(u => (
+                  {!data && Array.from({ length: 4 }, (_, i) => <tr key={i}><td colSpan={5}><span className="ad-skel wide" /></td></tr>)}
+                  {groups.map(g => { const [ic, kn] = KIND[g.kind] || KIND.project; return (
+                    <tr key={g.bid}>
+                      <td><div className="ad-user"><span className="ad-kind">{ic}</span><span><b>{g.name || "(chưa đặt tên)"}</b><small>{g.ownerName ? `Trưởng nhóm / chủ: ${g.ownerName}` : "—"}</small></span></div></td>
+                      <td>{kn}</td>
+                      <td>{g.memberCount}</td>
+                      <td><PlanBadge sub={data.plans[g.bid]} /></td>
+                      <td className="ad-act"><button className="ad-btn ghost" onClick={() => setEditing(g)}>Quản lý gói</button></td>
+                    </tr>
+                  ); })}
+                  {data && !groups.length && <tr><td colSpan={5} className="ad-empty">{data.groups.length ? "Không có nhóm khớp bộ lọc." : "Chưa có nhóm nào."}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <p className="ad-foot-note">Gói gắn theo từng nhóm (billingWorkspaceId); mọi thành viên trong nhóm dùng chung quyền. Tính năng trả phí đang phát triển – cấp gói lúc này chỉ để thử nghiệm.</p>
+          </>
+        )}
+
+        {tab === "users" && (
+          <>
+            <div className="ad-kpis two">
+              <div><small>Tổng người dùng</small><b>{users ? users.length : <span className="ad-skel" />}</b></div>
+              <div><small>Mới trong 7 ngày</small><b>{users ? newWeek : <span className="ad-skel" />}</b></div>
+            </div>
+            <div className="ad-tools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên hoặc email…" /><button className="ad-btn ghost" onClick={load}>↻ Làm mới</button></div>
+            <div className="ad-table-w">
+              <table className="ad-table">
+                <thead><tr><th>Người dùng</th><th>Ngày tham gia</th></tr></thead>
+                <tbody>
+                  {!users && <tr><td colSpan={2}><span className="ad-skel wide" /></td></tr>}
+                  {userRows.map(u => (
                     <tr key={u.id}>
                       <td><div className="ad-user"><Face id={u.id} name={u.name || u.email || "?"} size={32} /><span><b>{u.name || "(chưa có tên)"}{u.id === user.id ? " · bạn" : ""}</b><small>{u.email}</small></span></div></td>
                       <td>{u.createdAt ? formatDate(u.createdAt.slice(0, 10)) : "—"}</td>
-                      <td><PlanBadge sub={data.subs[u.id]} /></td>
-                      <td className="ad-act"><button className="ad-btn ghost" onClick={() => setEditing(u)}>Quản lý gói</button></td>
                     </tr>
                   ))}
-                  {data && !rows.length && <tr><td colSpan={4} className="ad-empty">{data.users.length ? "Không có người dùng khớp bộ lọc." : "Chưa có người dùng nào."}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -185,15 +219,15 @@ export default function AdminPage() {
         {tab === "payments" && (
           <div className="ad-empty big">
             <b>Chưa nối cổng thanh toán</b>
-            <p>Khi nối PayOS/VNPay, giao dịch sẽ hiện ở đây và gói được kích hoạt tự động. Hiện tại admin cấp gói bằng tay trong tab “Người dùng & gói”, mỗi lần đều được ghi vào Nhật ký.</p>
+            <p>Thanh toán chỉ mở khi Study Engine / Requirement Checker chạy được với tài liệu thật và đã đo chi phí. Hiện tại admin cấp gói bằng tay trong tab “Nhóm & gói”, mỗi lần đều được ghi vào Nhật ký.</p>
           </div>
         )}
       </main>
 
       {editing && (
-        <PlanSheet target={editing} sub={data.subs[editing.id]} onClose={() => setEditing(null)}
+        <PlanSheet group={editing} sub={data.plans[editing.bid]} onClose={() => setEditing(null)}
           onSave={async (plan, detail) => {
-            try { await backend.adminSetPlan(user, editing, plan, detail); notify("Đã cập nhật gói", "success"); await load(); }
+            try { await backend.adminSetGroupPlan(user, editing, plan, detail); notify("Đã cập nhật gói của nhóm", "success"); await load(); }
             catch (e) { notify(e?.message || "Không cập nhật được.", "error"); throw e; }
           }} />
       )}

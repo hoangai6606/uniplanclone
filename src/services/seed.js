@@ -6,8 +6,41 @@ export const DEMO_USERS = [
   { id: "u_phuong", name: "Phương", email: "phuong@uniplan.demo", hint: "Thành viên" },
   { id: "u_dat", name: "Đạt", email: "dat@uniplan.demo", hint: "Nhóm trưởng Khởi nghiệp số" },
   { id: "u_lan", name: "Lan", email: "lan@uniplan.demo", hint: "Thành viên" },
-  { id: "u_hanh", name: "Cô Thu Hạnh", email: "thuhanh@uniplan.demo", hint: "Giảng viên" }
+  { id: "u_hanh", name: "Cô Thu Hạnh", email: "thuhanh@uniplan.demo", hint: "Giảng viên" },
+  { id: "u_admin", name: "Quản trị ONTA", email: "admin@uniplan.demo", hint: "Tài khoản quản trị (demo)" }
 ];
+
+// Dữ liệu demo cho gói theo nhóm + trang quản trị (chỉ chế độ demo, không bao giờ có trên Firebase thật).
+export function buildDemoBilling() {
+  const T = todayStr();
+  const d = n => addDays(T, n);
+  const now = new Date().toISOString();
+  const by = { source: "admin", updatedBy: "u_admin", updatedAt: now };
+  const m = (id, role) => { const u = DEMO_USERS.find(x => x.id === id); return { name: u.name, email: u.email, role }; };
+  const wsId = "w_demo_work";
+  const issue = (id, seq, title, status, priority, assigneeId, due) => [id, { id, kind: "issue", seq, title, status, priority, assigneeId, due: d(due), projectId: "", desc: "", createdAt: now, by: "u_anh" }];
+  return {
+    admins: { u_admin: true },
+    billing: {
+      project_p_mkt01: { tier: "plus", until: d(29), kind: "project", targetId: "p_mkt01", ...by },
+      project_p_ks: { tier: "pro", until: d(5), kind: "project", targetId: "p_ks", ...by },
+      [`workspace_${wsId}`]: { tier: "pro", until: d(90), kind: "workspace", targetId: wsId, ...by }
+    },
+    adminLogs: [
+      { id: "log_d1", adminId: "u_admin", adminEmail: "admin@uniplan.demo", targetId: "project_p_mkt01", targetEmail: "Marketing 01", action: "set_plus", detail: "Plus +30 ngày (demo)", at: now },
+      { id: "log_d2", adminId: "u_admin", adminEmail: "admin@uniplan.demo", targetId: "project_p_ks", targetEmail: "Khởi nghiệp số", action: "set_pro", detail: "Pro – sắp hết hạn để xem cảnh báo (demo)", at: now }
+    ],
+    workspace: {
+      id: wsId, type: "work", name: "Team Marketing (demo)", ownerId: "u_anh", memberIds: ["u_anh", "u_phuong", "u_lan"],
+      members: { u_anh: m("u_anh", "owner"), u_phuong: m("u_phuong", "member"), u_lan: m("u_lan", "member") }, inviteCode: "DEMO01", createdAt: now
+    },
+    items: Object.fromEntries([
+      issue("i_d1", 1, "Viết landing page chiến dịch", "doing", "high", "u_anh", 1),
+      issue("i_d2", 2, "Thiết kế banner Facebook", "todo", "medium", "u_phuong", 3),
+      issue("i_d3", 3, "Kịch bản video ngắn", "review", "urgent", "u_lan", 0)
+    ])
+  };
+}
 
 export function buildSeed() {
   const T = todayStr();

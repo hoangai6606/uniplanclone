@@ -11,6 +11,7 @@ import { STATUS, PRIORITY, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js
 import { copyText, uid, normalizeUrl, isValidUrl, linkKind, nowIso } from "../lib/utils.js";
 import { RescueRoom, ForecastStrip, FlowStrip } from "../components/Rescue.jsx";
 import TaskSheet from "../components/TaskSheet.jsx";
+import { TierBadge, useGroupPlan } from "../spaces/shared.jsx";
 
 // ================= Tổng quan =================
 function Overview({ project, tasks, role }) {
@@ -323,6 +324,7 @@ export default function ProjectDetail({ id }) {
   const project = projects.find(p => p.id === id);
   const tasks = useMemo(() => tasksByProject[id] || [], [tasksByProject, id]);
   const role = project ? roleOf(project, user.id) : null;
+  const plan = useGroupPlan("project", id);
 
   useEffect(() => {
     if (project && query.task) {
@@ -358,7 +360,7 @@ export default function ProjectDetail({ id }) {
       <button className="back-link" onClick={() => navigate("/projects")}>← Các nhóm</button>
       <div className="detail-heading">
         <div style={{ minWidth: 0 }}>
-          <h2 className="detail-title">{project.name}</h2>
+          <h2 className="detail-title">{project.name} <TierBadge plan={plan} /></h2>
           <div className="detail-subtitle">{project.course && <>{project.course} · </>}{project.description || "Chưa có mô tả"} · Bạn là <b>{ROLE[role]}</b></div>
         </div>
         <div className="detail-actions">

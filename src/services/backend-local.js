@@ -1,7 +1,7 @@
 // BACKEND DEMO – lưu toàn bộ dữ liệu trong localStorage của trình duyệt.
 // Có cùng giao diện (API) với backend-firebase.js nên giao diện React không cần biết đang dùng loại nào.
 // Mẹo: mở 2 tab, đăng nhập 2 tài khoản khác nhau – dữ liệu tự đồng bộ giữa các tab.
-import { buildSeed, DEMO_USERS } from "./seed.js";
+import { buildSeed, buildDemoBilling, DEMO_USERS } from "./seed.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
@@ -29,17 +29,35 @@ function withSampleAnnouncements(data) {
   return data;
 }
 
+// Bổ sung một lần dữ liệu demo cho gói theo nhóm + tài khoản quản trị mẫu (cả với dữ liệu demo cũ).
+function withDemoBilling(data) {
+  if (data.billingSeeded) return data;
+  const b = buildDemoBilling();
+  const admin = DEMO_USERS.find(u => u.id === "u_admin");
+  data.users.u_admin ||= { id: admin.id, name: admin.name, email: admin.email, createdAt: new Date().toISOString() };
+  data.admins = { ...(data.admins || {}), ...b.admins };
+  data.billing = { ...b.billing, ...(data.billing || {}) };
+  data.adminLogs = [...(data.adminLogs || []), ...b.adminLogs];
+  data.workspaces ||= {}; data.wsItems ||= {}; data.wsInvites ||= {};
+  if (!data.workspaces[b.workspace.id]) {
+    data.workspaces[b.workspace.id] = b.workspace;
+    data.wsItems[b.workspace.id] = b.items;
+    data.wsInvites[b.workspace.inviteCode] = b.workspace.id;
+  }
+  data.billingSeeded = true;
+  safeSet(localStorage, DB_KEY, JSON.stringify(data));
+  return data;
+}
+
 function load() {
   const raw = safeGet(localStorage, DB_KEY);
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      if (parsed.version === 2) return withSampleAnnouncements(parsed);
+      if (parsed.version === 2) return withDemoBilling(withSampleAnnouncements(parsed));
     } catch { /* dữ liệu hỏng → tạo lại */ }
   }
-  const seed = buildSeed();
-  safeSet(localStorage, DB_KEY, JSON.stringify(seed));
-  return seed;
+  return withDemoBilling(buildSeed());
 }
 
 let db = load();
@@ -168,7 +186,7 @@ export const backend = {
   },
 
   async resetDemo() {
-    db = buildSeed();
+    db = withDemoBilling(buildSeed());
     persist();
     setSession(null);
   },
@@ -383,18 +401,26 @@ export const backend = {
 
   // ---------- Gói dịch vụ & quản trị (demo: db.admins chỉ đặt bằng tay trong localStorage, giống Firebase Console) ----------
   watchAdmin(userId, cb) { ensureAdmin(); return subscribe(() => Boolean(db.admins[userId]), cb); },
-  watchSubscription(userId, cb) { ensureAdmin(); return subscribe(() => clone(db.subscriptions[userId] || null), cb); },
-  async adminListUsers() { ensureAdmin(); await delay(); return { users: clone(Object.values(db.users)), subs: clone(db.subscriptions) }; },
-  async adminSetPlan(admin, target, plan, detail) {
+  watchGroupPlan(bid, cb) { ensureAdmin(); return subscribe(() => clone(db.billing[bid] || null), cb); },
+  async adminListUsers() { ensureAdmin(); await delay(); return clone(Object.values(db.users)); },
+  async adminListGroups() {
+    ensureAdmin(); ensureWs(); await delay();
+    const groups = [
+      ...Object.values(db.projects).map(p => ({ bid: `project_${p.id}`, kind: "project", id: p.id, name: p.name, ownerName: p.members?.[p.leaderId]?.name || "", memberCount: (p.memberIds || []).length, createdAt: p.createdAt })),
+      ...Object.values(db.workspaces).map(w => ({ bid: `workspace_${w.id}`, kind: w.type, id: w.id, name: w.name, ownerName: w.members?.[w.ownerId]?.name || "", memberCount: (w.memberIds || []).length, createdAt: w.createdAt }))
+    ];
+    return { groups, plans: clone(db.billing) };
+  },
+  async adminSetGroupPlan(admin, group, plan, detail) {
     ensureAdmin();
     if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
-    db.subscriptions[target.id] = { ...clone(plan), source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
-    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: target.id, targetEmail: target.email || "", action: plan.tier === "pro" ? "grant_pro" : "set_free", detail, at: nowIso() });
+    db.billing[group.bid] = { ...clone(plan), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     persist();
   },
   async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); }
 };
 
 function ensureAdmin() {
-  db.admins ||= {}; db.subscriptions ||= {}; db.adminLogs ||= [];
+  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= [];
 }

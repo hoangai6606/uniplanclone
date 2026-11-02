@@ -1,24 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { effectivePlan, extendUntil, adminStats } from "../src/lib/plans.js";
+import { effectivePlan, extendUntil, groupStats, canUse, billingWorkspaceId, publicFeatures, FEATURES } from "../src/lib/plans.js";
 
-const today = "2026-10-30";
+const today = "2026-11-01";
 
-test("Pro còn hiệu lực tới hết ngày hết hạn, sau đó về Free", () => {
-  assert.equal(effectivePlan({ tier: "pro", until: "2026-10-30" }, today).tier, "pro");
-  assert.equal(effectivePlan({ tier: "pro", until: "2026-10-29" }, today).tier, "free");
-  assert.equal(effectivePlan({ tier: "pro", until: "2026-10-29" }, today).expired, true);
+test("Plus/Pro còn hiệu lực tới hết ngày hết hạn, sau đó về Free", () => {
+  assert.equal(effectivePlan({ tier: "plus", until: "2026-11-01" }, today).tier, "plus");
+  assert.equal(effectivePlan({ tier: "pro", until: "2026-10-31" }, today).tier, "free");
+  assert.equal(effectivePlan({ tier: "pro", until: "2026-10-31" }, today).expired, true);
+  assert.equal(effectivePlan({ tier: "gold", until: "2027-01-01" }, today).tier, "free");
   assert.equal(effectivePlan(undefined, today).tier, "free");
 });
 
-test("gia hạn cộng tiếp khi còn hạn, tính từ hôm nay khi đã hết", () => {
-  assert.equal(extendUntil(undefined, 30, today), "2026-11-28");
-  assert.equal(extendUntil({ tier: "pro", until: "2026-11-05" }, 30, today), "2026-12-05");
-  assert.equal(extendUntil({ tier: "pro", until: "2026-10-01" }, 30, today), "2026-11-28");
+test("gia hạn cùng hạng cộng tiếp; đổi hạng hoặc hết hạn tính từ hôm nay", () => {
+  assert.equal(extendUntil(undefined, "plus", 30, today), "2026-11-30");
+  assert.equal(extendUntil({ tier: "plus", until: "2026-11-10" }, "plus", 30, today), "2026-12-10");
+  assert.equal(extendUntil({ tier: "plus", until: "2026-11-10" }, "pro", 30, today), "2026-11-30");
+  assert.equal(extendUntil({ tier: "pro", until: "2026-10-01" }, "pro", 30, today), "2026-11-30");
 });
 
-test("thống kê quản trị", () => {
-  const users = [{ id: "a", createdAt: "2026-10-29T10:00:00Z" }, { id: "b", createdAt: "2026-09-01T10:00:00Z" }, { id: "c" }];
-  const subs = { a: { tier: "pro", until: "2026-11-03" }, b: { tier: "pro", until: "2027-01-01" }, c: { tier: "pro", until: "2026-01-01" } };
-  assert.deepEqual(adminStats(users, subs, today), { total: 3, newWeek: 1, pro: 2, expiring: 1 });
+test("tính năng chưa hoạt động thì gói nào cũng chưa dùng được; hạng thấp không dùng tính năng hạng cao", () => {
+  assert.equal(canUse("study_engine", { tier: "pro" }), false); // đang phát triển
+  const live = FEATURES.find(f => f.id === "study_engine");
+  live.status = "live";
+  try {
+    assert.equal(canUse("study_engine", { tier: "plus" }), true);
+    assert.equal(canUse("study_engine", { tier: "pro" }), true);
+    assert.equal(canUse("study_engine", { tier: "free" }), false);
+  } finally { live.status = "dev"; }
+  assert.equal(canUse("khong_co", { tier: "pro" }), false);
+});
+
+test("Change Control không lên bảng giá; thứ tự công bố đúng như đã chốt", () => {
+  assert.deepEqual(publicFeatures().map(f => f.id), ["study_engine", "requirement_checker", "document_repair", "library", "project_studio"]);
+});
+
+test("billingWorkspaceId dùng chung cho nhóm học tập và workspace", () => {
+  assert.equal(billingWorkspaceId("project", "abc"), "project_abc");
+  assert.equal(billingWorkspaceId("work", "xyz"), "workspace_xyz");
+  assert.equal(billingWorkspaceId("family", "xyz"), "workspace_xyz");
+});
+
+test("thống kê nhóm cho trang quản trị", () => {
+  const groups = [{ bid: "a" }, { bid: "b" }, { bid: "c" }, { bid: "d" }];
+  const plans = { a: { tier: "plus", until: "2026-11-05" }, b: { tier: "pro", until: "2027-01-01" }, c: { tier: "pro", until: "2026-01-01" } };
+  assert.deepEqual(groupStats(groups, plans, today), { total: 4, plus: 1, pro: 1, expiring: 1 });
 });

@@ -6,11 +6,13 @@ import { Avatar } from "../components/ui.jsx";
 import { Logo, Mark } from "../components/Brand.jsx";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
 import { navigate, useRoute } from "../lib/router.js";
-import { SPACES, SPACE_IDS, setSpace } from "../lib/spaces.js";
+import { SPACES, SPACE_IDS, setSpace, getSpace } from "../lib/spaces.js";
+import { TIERS, publicFeatures, STATUS_LABEL, formatVnd } from "../lib/plans.js";
 
 const go = to => e => { e?.preventDefault?.(); navigate(to); };
 
 function TopBar({ space, dark }) {
+  const { user } = useApp();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { const f = () => setScrolled(window.scrollY > 8); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
   return (
@@ -19,10 +21,13 @@ function TopBar({ space, dark }) {
         <a href="#/" onClick={go("/")} className="pg-logo">{dark ? <Logo height={32} light /> : <Logo height={32} />}</a>
         <nav className="pg-links">
           {SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)} className={space === id ? "on" : ""}>{SPACES[id].icon} {SPACES[id].name}</a>)}
+          <a href="#/bang-gia" onClick={go("/bang-gia")} className={space === "pricing" ? "on" : ""}>💎 Bảng giá</a>
         </nav>
         <div className="pg-bar-cta">
+          {user ? <button className="pg-btn solid" onClick={go("/app/" + getSpace())}>Vào ứng dụng →</button> : <>
           <button className="pg-btn ghost" onClick={go(`/auth/${space || "education"}?tab=signin`)}>Đăng nhập</button>
           <button className="pg-btn solid" onClick={go(space ? `/auth/${space}?tab=signup` : "/auth/education?tab=signup")}>Bắt đầu miễn phí</button>
+          </>}
         </div>
       </div>
     </header>
@@ -35,6 +40,7 @@ function Foot({ dark }) {
       <div className="pg-wrap pg-foot-in">
         <div>{dark ? <Logo height={30} light /> : <Logo height={30} />}<p>Một tài khoản cho việc học, việc làm và việc nhà.</p></div>
         <div><b>Không gian</b>{SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name} · {SPACES[id].vi}</a>)}</div>
+        <div><b>ONTA</b><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a></div>
         <div><b>Tài khoản</b><a href="#/auth/education" onClick={go("/auth/education?tab=signin")}>Đăng nhập</a><a href="#/auth/education?tab=signup" onClick={go("/auth/education?tab=signup")}>Tạo tài khoản</a></div>
       </div>
       <div className="pg-wrap pg-copy">© 2026 ONTA · Dự án nhóm sinh viên</div>
@@ -322,6 +328,89 @@ export function AuthPage({ space }) {
         <div className="au-edu-art-t"><span><Mark size={22} /> ONTA Education</span><h2>{s.tagline}</h2><M /></div>
       </aside>
       <main className="au-edu-main">{card}</main>
+    </div>
+  );
+}
+
+/* ---------- Bảng giá (xem docs/GOI_DICH_VU.md) – chỉ ghi đúng trạng thái thật của từng tính năng ---------- */
+const FREE_ITEMS = ["Education, Work, Family", "Tạo và tham gia nhóm, mời bằng mã", "Giao việc, nộp – duyệt, Cứu tiến độ (Rescue)", "Pomodoro, lịch ôn thi, GPA, Radar, Standup", "Việc nhà, thực đơn, đi chợ, Bảng vàng"];
+const PRICING_FAQ = [
+  ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
+  ["Bây giờ mua được chưa?", "Chưa. Study Engine và Requirement Checker đang được phát triển và sẽ mở thử nghiệm trước. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
+  ["Có giới hạn sử dụng AI không?", "Có. Mỗi gói sẽ có hạn mức xử lý tài liệu được công bố rõ khi mở thử nghiệm. ONTA không quảng cáo “không giới hạn”."],
+  ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
+  ["Tài liệu của nhóm có an toàn không?", "Chỉ tài liệu bạn chọn mới được xử lý, và chỉ thành viên trong nhóm xem được kết quả. Trước lần dùng AI đầu tiên, ONTA sẽ nói rõ tài liệu được gửi tới nhà cung cấp AI nào, để làm gì và lưu bao lâu; bạn xoá được tài liệu và kết quả."]
+];
+
+function StatusChip({ status }) {
+  return <span className={`pr-chip s-${status}`}>{STATUS_LABEL[status]}</span>;
+}
+
+export function PricingPage() {
+  const { user } = useApp();
+  const feats = publicFeatures();
+  const [open, setOpen] = useState(0);
+  const start = user ? go(`/app/${getSpace()}`) : go("/auth/education?tab=signup");
+  const plans = [
+    { t: TIERS.free, items: FREE_ITEMS.map(x => [x, "live"]), cta: user ? "Đang dùng – miễn phí" : "Bắt đầu miễn phí", ok: true },
+    { t: TIERS.plus, lead: "Toàn bộ Free, thêm:", items: feats.filter(f => f.tier === "plus").map(f => [f.name, f.status]), hot: true },
+    { t: TIERS.pro, lead: "Toàn bộ Plus, thêm:", items: feats.filter(f => f.tier === "pro").map(f => [f.name, f.status]) }
+  ];
+  const rows = [
+    ["Education, Work, Family", "free"], ["Tạo và tham gia nhóm", "free"], ["Tất cả tính năng hiện tại", "free"],
+    ...feats.map(f => [f.name, f.tier, f.status, f.what])
+  ];
+  const has = (need, col) => TIERS[col].rank >= TIERS[need].rank;
+  return (
+    <div className="pg pg-pricing">
+      <TopBar space="pricing" />
+      <section className="pr-hero pg-wrap">
+        <span className="pg-eyebrow">BẢNG GIÁ</span>
+        <h1>Gói nào cũng làm nhóm được.</h1>
+        <p>Gói cao hơn giải quyết công việc phức tạp hơn – không phải được thêm người. Gói gắn theo từng nhóm, mọi thành viên dùng chung.</p>
+      </section>
+
+      <section className="pg-wrap pr-cards">
+        {plans.map(({ t, lead, items, cta, ok, hot }) => (
+          <div key={t.id} className={`pr-card ${t.id} ${hot ? "hot" : ""}`}>
+            <div className="pr-card-h"><b>ONTA {t.name}</b>{hot && <span className="pr-tag">Học & sửa bài</span>}</div>
+            <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>/nhóm/tháng</small></> : <>0đ<small>mãi mãi</small></>}</div>
+            <p className="pr-tagline">{t.tagline}</p>
+            {lead && <small className="pr-lead">{lead}</small>}
+            <ul>{items.map(([name, st]) => <li key={name}><span>{name}</span>{st !== "live" && <StatusChip status={st} />}</li>)}</ul>
+            {ok
+              ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
+              : <button className="pg-btn ghost lg" disabled>Chưa mở bán · đang phát triển</button>}
+          </div>
+        ))}
+      </section>
+
+      <section className="pg-wrap pr-table-w">
+        <h2>So sánh chi tiết</h2>
+        <table className="pr-table">
+          <thead><tr><th>Năng lực</th><th>Free</th><th>Plus</th><th>Pro</th></tr></thead>
+          <tbody>
+            {rows.map(([name, need, st, what]) => (
+              <tr key={name}>
+                <td><b>{name}</b>{st && <StatusChip status={st} />}{what && <small>{what}</small>}</td>
+                {["free", "plus", "pro"].map(c => <td key={c} className="pr-cell">{has(need, c) ? "✓" : "—"}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="pr-note">“Đang phát triển” và “Sắp có” nghĩa là tính năng chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi mở thử nghiệm.</p>
+      </section>
+
+      <section className="pg-wrap pr-faq">
+        <h2>Câu hỏi thường gặp</h2>
+        {PRICING_FAQ.map(([q, a], i) => (
+          <div key={q} className={`pg-faq ${open === i ? "on" : ""}`}>
+            <button onClick={() => setOpen(open === i ? -1 : i)}><b>{q}</b><span>{open === i ? "−" : "+"}</span></button>
+            {open === i && <p>{a}</p>}
+          </div>
+        ))}
+      </section>
+      <Foot />
     </div>
   );
 }
