@@ -29,8 +29,17 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
   assert.equal(canUse("khong_co", { tier: "pro" }), false);
 });
 
-test("Change Control không lên bảng giá; thứ tự công bố đúng như đã chốt", () => {
-  assert.deepEqual(publicFeatures().map(f => f.id), ["study_engine", "requirement_checker", "document_repair", "library", "project_studio"]);
+test("thứ tự công bố đúng như đã chốt; Change Control ở mức Phát triển sau, chưa dùng được", () => {
+  assert.deepEqual(publicFeatures().map(f => f.id), ["study_engine", "requirement_checker", "document_repair", "library", "project_studio", "change_control"]);
+  assert.equal(canUse("change_control", { tier: "pro" }), false);
+});
+
+test("mỗi tính năng công bố đều ghi rõ phần nào có ngay, phần nào cần AI", () => {
+  for (const f of publicFeatures()) {
+    assert.ok(f.bullets.length > 0, f.id);
+    assert.ok(f.bullets.every(([, k]) => k === "now" || k === "ai"), f.id);
+    if (f.status === "soon" || f.status === "later") assert.ok(f.bullets.every(([, k]) => k === "ai"), `${f.id} chưa có phần dùng ngay`);
+  }
 });
 
 test("billingWorkspaceId dùng chung cho nhóm học tập và workspace", () => {

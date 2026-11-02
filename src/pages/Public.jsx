@@ -333,7 +333,6 @@ export function AuthPage({ space }) {
 }
 
 /* ---------- Bảng giá (xem docs/GOI_DICH_VU.md) – chỉ ghi đúng trạng thái thật của từng tính năng ---------- */
-const FREE_ITEMS = ["Education, Work, Family", "Tạo và tham gia nhóm, mời bằng mã", "Giao việc, nộp – duyệt, Cứu tiến độ (Rescue)", "Pomodoro, lịch ôn thi, GPA, Radar, Standup", "Việc nhà, thực đơn, đi chợ, Bảng vàng"];
 const PRICING_FAQ = [
   ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
   ["Bây giờ mua được chưa?", "Chưa mở thanh toán. Study Engine và Requirement Checker đang ở bản thử nghiệm (chưa có AI) – nhóm muốn dùng thử liên hệ quản trị ONTA để được bật gói thử. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
@@ -352,12 +351,12 @@ export function PricingPage() {
   const [open, setOpen] = useState(0);
   const start = user ? go(`/app/${getSpace()}`) : go("/auth/education?tab=signup");
   const plans = [
-    { t: TIERS.free, items: FREE_ITEMS.map(x => [x, "live"]), cta: user ? "Đang dùng – miễn phí" : "Bắt đầu miễn phí", ok: true },
-    { t: TIERS.plus, lead: "Toàn bộ Free, thêm:", items: feats.filter(f => f.tier === "plus").map(f => [f.name, f.status]), hot: true },
-    { t: TIERS.pro, lead: "Toàn bộ Plus, thêm:", items: feats.filter(f => f.tier === "pro").map(f => [f.name, f.status]) }
+    { t: TIERS.free, cta: user ? "Đang dùng – miễn phí" : "Bắt đầu miễn phí", ok: true },
+    { t: TIERS.plus, lead: "Toàn bộ Free, thêm:", feats: feats.filter(f => f.tier === "plus"), hot: true },
+    { t: TIERS.pro, lead: "Toàn bộ Free và Plus, thêm:", feats: feats.filter(f => f.tier === "pro") }
   ];
   const rows = [
-    ["Education, Work, Family", "free"], ["Tạo và tham gia nhóm", "free"], ["Tất cả tính năng hiện tại", "free"],
+    ["Education, Work, Family", "free"], ["Tạo nhóm, giao việc, nộp – duyệt, đóng góp", "free"], ["Cứu tiến độ đầy đủ", "free"], ["Pomodoro, kỳ thi, GPA", "free"],
     ...feats.map(f => [f.name, f.tier, f.status, f.what])
   ];
   const has = (need, col) => TIERS[col].rank >= TIERS[need].rank;
@@ -371,13 +370,20 @@ export function PricingPage() {
       </section>
 
       <section className="pg-wrap pr-cards">
-        {plans.map(({ t, lead, items, cta, ok, hot }) => (
+        {plans.map(({ t, lead, feats: fs, cta, ok, hot }) => (
           <div key={t.id} className={`pr-card ${t.id} ${hot ? "hot" : ""}`}>
-            <div className="pr-card-h"><b>ONTA {t.name}</b>{hot && <span className="pr-tag">Học & sửa bài</span>}</div>
+            <div className="pr-card-h"><b>ONTA {t.name}</b>{ok ? <span className="pr-tag free">Miễn phí</span> : hot ? <span className="pr-tag">Gói nâng cấp thứ nhất</span> : <span className="pr-tag pro">Cho đồ án nhóm</span>}</div>
             <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>/nhóm/tháng</small></> : <>0đ<small>mãi mãi</small></>}</div>
-            <p className="pr-tagline">{t.tagline}</p>
+            <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
             {lead && <small className="pr-lead">{lead}</small>}
-            <ul>{items.map(([name, st]) => <li key={name}><span>{name}</span>{st !== "live" && <StatusChip status={st} />}</li>)}</ul>
+            {t.items && <ul>{t.items.map(x => <li key={x}><span>{x}</span></li>)}</ul>}
+            {fs && fs.map(f => (
+              <div key={f.id} className={`pr-feat s-${f.status}`}>
+                <div className="pr-feat-h"><b>{f.name}</b><StatusChip status={f.status} /></div>
+                <ul>{f.bullets.map(([x, k]) => <li key={x} className={`k-${k}`}><span>{x}</span><em>{k === "now" ? "Có ngay" : "Khi có AI"}</em></li>)}</ul>
+              </div>
+            ))}
+            <p className="pr-value"><b>Giá trị:</b> {t.value}</p>
             {ok
               ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
               : <button className="pg-btn ghost lg" disabled>Chưa mở bán · đang thử nghiệm</button>}
@@ -398,7 +404,7 @@ export function PricingPage() {
             ))}
           </tbody>
         </table>
-        <p className="pr-note">“Thử nghiệm” = dùng được ngay nhưng chưa có AI tự động (nhóm tự nhập câu hỏi / tự đánh giá yêu cầu). “Sắp có” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
+        <p className="pr-note">“Có ngay” = dùng được ở bản thử nghiệm hiện tại. “Khi có AI” = phần tự động sẽ có khi ONTA tích hợp AI. “Sắp phát triển” và “Phát triển sau” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
       </section>
 
       <section className="pg-wrap pr-faq">

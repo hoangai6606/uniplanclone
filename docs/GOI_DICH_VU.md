@@ -37,13 +37,16 @@ Tài liệu gốc cho phần thu phí. Mọi thay đổi về gói, giá, trạn
 | 3 | Document Repair | Plus | Sắp có (chỉ công bố khi có lộ trình đáng tin cậy) |
 | 4 | Thư viện cá nhân / nhóm | Plus | Sắp có |
 | 5 | Project Studio | Pro | Sắp có – chỉ xây sau khi Requirement Checker chứng minh nhận diện yêu cầu và liên kết thiếu sót với việc thật |
-| 6 | Change Control | Pro | **Chưa đưa lên bảng bán hàng** |
+| 6 | Change Control | Pro | Phát triển sau (hiện trên bảng giá, chưa dùng được) |
 
 ### Study Engine (Plus)
 Cả nhóm dùng chung tài liệu; mỗi người làm bài chẩn đoán, được xác định chủ đề chưa vững, giải thích lỗi sai **theo đoạn tài liệu**, luyện lại bằng câu khác. Kết quả: hồ sơ lỗi sai riêng từng người; chủ đề yếu thành buổi ôn trước ngày thi (nối với Góc học tập – Lên lịch ôn, Việc của tôi, Lịch, Pomodoro). Có nút báo câu hỏi sai.
 
 ### Requirement Checker (Pro)
 Tách đề bài/rubric thành checklist **nhóm trưởng sửa và chốt được**; đối chiếu với bài nộp của cả nhóm; mỗi yêu cầu: Đạt / Thiếu / Cần xem, **kèm đoạn trích làm bằng chứng** hoặc ghi rõ “không tìm thấy”. Thiếu sót → việc bổ sung cho đúng thành viên → nộp → nhóm trưởng duyệt → kiểm tra lại. Đánh dấu số liệu mâu thuẫn; **không bao giờ tự tạo nguồn**. Không thay thế giảng viên.
+
+### Cách trình bày trên Bảng giá
+Mỗi gói có: **Dành cho** · danh sách tính năng · **Giá trị**. Mỗi dòng tính năng trả phí có nhãn **“Có ngay”** (dùng được ở bản thử nghiệm) hoặc **“Khi có AI”** (phần tự động sẽ có sau) – không trình bày phần cần AI như thể đã có. Nội dung nằm ở `TIERS` và `FEATURES` trong `src/lib/plans.js`; test bắt buộc tính năng “Sắp phát triển / Phát triển sau” chỉ có dòng “Khi có AI”.
 
 ## 4. Quyền riêng tư tài liệu
 
