@@ -26,6 +26,8 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
   assert.equal(canUse("requirement_checker", { tier: "plus" }), false);
   assert.equal(canUse("requirement_checker", { tier: "pro" }), true);
   assert.equal(canUse("document_repair", { tier: "pro" }), false, "sắp có");
+  assert.equal(canUse("project_studio", { tier: "pro" }), true);
+  assert.equal(canUse("project_studio", { tier: "plus" }), false);
   assert.equal(canUse("khong_co", { tier: "pro" }), false);
 });
 

@@ -41,7 +41,7 @@ export const STATUS_LABEL = { live: "Đang hoạt động", beta: "Thử nghiệ
 export const FEATURES = [
   { id: "study_engine", tier: "plus", order: 1, status: "beta", name: "Exam Mission – Ôn thi thông minh",
     what: "Cả nhóm góp chung ngân hàng câu hỏi có nguồn; mỗi người làm bài chẩn đoán, có sổ lỗi sai riêng, luyện lại đúng điểm yếu và tự lên lịch ôn chủ đề yếu.",
-    bullets: [["Ngân hàng câu hỏi chung của nhóm, mỗi câu kèm nguồn tài liệu", "now"], ["Bài chẩn đoán – tìm chủ đề chưa vững của từng người", "now"], ["Giải thích lỗi sai theo nguồn, luyện lại đúng câu đã sai", "now"], ["Chủ đề yếu → nhiệm vụ ôn trước ngày thi, Lịch, Pomodoro", "now"], ["Tải tài liệu, ONTA tự tạo câu hỏi kèm đoạn trích căn cứ", "ai"]] },
+    bullets: [["Ngân hàng câu hỏi chung của nhóm, mỗi câu kèm nguồn tài liệu", "now"], ["Bài chẩn đoán – tìm chủ đề chưa vững của từng người", "now"], ["Dán ghi chú / tài liệu, đánh dấu từ khoá → tự tạo câu hỏi điền khuyết", "now"], ["Giải thích lỗi sai theo nguồn, luyện lại đúng câu đã sai", "now"], ["Chủ đề yếu → nhiệm vụ ôn trước ngày thi, Lịch, Pomodoro", "now"], ["Tải tài liệu, ONTA tự tạo câu hỏi kèm đoạn trích căn cứ", "ai"]] },
   { id: "requirement_checker", tier: "pro", order: 2, status: "beta", name: "Requirement Checker – Kiểm tra yêu cầu bài tập",
     what: "Tách đề bài/rubric thành checklist, gắn yêu cầu với việc và bài nộp; yêu cầu còn thiếu thành việc bổ sung cho đúng người → nộp → nhóm trưởng duyệt → kiểm tra lại.",
     bullets: [["Dán đề bài, rubric – hoặc mở thẳng từ đề tài của giảng viên – tách thành checklist", "now"], ["Gắn từng yêu cầu với việc và bài nộp làm bằng chứng", "now"], ["Yêu cầu còn thiếu → việc bổ sung cho đúng thành viên → duyệt → kiểm tra lại", "now"], ["Bảng đối chiếu sao chép được để đưa vào báo cáo", "now"], ["Đọc bài làm, tự đối chiếu và phát hiện số liệu mâu thuẫn", "ai"]] },
@@ -51,9 +51,9 @@ export const FEATURES = [
   { id: "library", tier: "plus", order: 4, status: "soon", name: "Learning Library – Thư viện học tập",
     what: "Hỏi đáp trên tài liệu của bạn hoặc của nhóm, chỉ ra vị trí nguồn; nói rõ khi không tìm thấy bằng chứng.",
     bullets: [["Tổ chức tài liệu theo môn hoặc nhóm", "ai"], ["Hỏi đáp và chỉ ra nguồn; nói rõ khi không tìm thấy", "ai"]] },
-  { id: "project_studio", tier: "pro", order: 5, status: "soon", name: "Project Studio – Phòng hoàn thiện đồ án",
-    what: "Tổng hợp các phần đã duyệt thành báo cáo và slide có thể chỉnh sửa, kèm danh sách vấn đề còn cần kiểm tra.",
-    bullets: [["Tổng hợp bài làm đã duyệt của nhiều thành viên", "ai"], ["Phát hiện nội dung trùng lặp, chưa nhất quán", "ai"], ["Xuất báo cáo Word và slide PowerPoint chỉnh sửa được", "ai"]] },
+  { id: "project_studio", tier: "pro", order: 5, status: "beta", name: "Project Studio – Phòng hoàn thiện đồ án",
+    what: "Điểm sẵn sàng nộp (việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp), dàn ý báo cáo từ các phần đã duyệt và xuất hồ sơ đồ án ra Word.",
+    bullets: [["Kiểm tra sẵn sàng nộp – mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "now"], ["Sắp dàn ý báo cáo từ các phần đã duyệt", "now"], ["Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp", "now"], ["Tự ghép nội dung, phát hiện trùng lặp, chưa nhất quán", "ai"], ["Tạo slide PowerPoint chỉnh sửa được", "ai"]] },
   { id: "change_control", tier: "pro", order: 6, status: "later", name: "Change Control – Kiểm soát thay đổi",
     what: "Khi số liệu hoặc nguồn thay đổi, tìm các phần báo cáo/slide bị ảnh hưởng và lưu lịch sử phiên bản.",
     bullets: [["Nguồn thay đổi → tìm phần báo cáo, slide bị ảnh hưởng", "ai"], ["Đề xuất cập nhật và lưu lịch sử phiên bản", "ai"]] }

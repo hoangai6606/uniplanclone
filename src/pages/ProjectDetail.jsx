@@ -13,6 +13,7 @@ import { RescueRoom, ForecastStrip, FlowStrip } from "../components/Rescue.jsx";
 import TaskSheet from "../components/TaskSheet.jsx";
 import { TierBadge, useGroupPlan } from "../spaces/shared.jsx";
 import { StudyEngine, RequirementChecker, LockedFeature } from "../components/PaidTools.jsx";
+import { ProjectStudio } from "../components/ProjectStudio.jsx";
 import { canUse } from "../lib/plans.js";
 
 // ================= Tổng quan =================
@@ -352,6 +353,7 @@ export default function ProjectDetail({ id }) {
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
     role !== "teacher" && { id: "study", label: "Ôn tập", tag: "Plus" },
     role !== "teacher" && { id: "requirements", label: "Yêu cầu đề bài", tag: "Pro" },
+    role !== "teacher" && { id: "studio", label: "Hoàn thiện đồ án", tag: "Pro" },
     { id: "contribution", label: "Đóng góp" },
     { id: "members", label: "Thành viên" }
   ].filter(Boolean);
@@ -383,6 +385,7 @@ export default function ProjectDetail({ id }) {
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}
         {tab === "study" && (canUse("study_engine", plan) ? <StudyEngine project={project} role={role} /> : <LockedFeature featureId="study_engine" role={role} />)}
+        {tab === "studio" && (canUse("project_studio", plan) ? <ProjectStudio project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="project_studio" role={role} />)}
         {tab === "requirements" && (canUse("requirement_checker", plan) ? <RequirementChecker project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="requirement_checker" role={role} />)}
         {tab === "contribution" && (
           <Card title="Ai đóng góp bao nhiêu?" description="Tính trên việc đã được nhóm trưởng duyệt – minh bạch để đánh giá công bằng."

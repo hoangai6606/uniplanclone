@@ -36,7 +36,7 @@ Tài liệu gốc cho phần thu phí. Mọi thay đổi về gói, giá, trạn
 | 2 | Requirement Checker | Pro | Đang phát triển → mở thử nghiệm |
 | 3 | Document Repair | Plus | Sắp có (chỉ công bố khi có lộ trình đáng tin cậy) |
 | 4 | Thư viện cá nhân / nhóm | Plus | Sắp có |
-| 5 | Project Studio | Pro | Sắp có – chỉ xây sau khi Requirement Checker chứng minh nhận diện yêu cầu và liên kết thiếu sót với việc thật |
+| 5 | Project Studio | Pro | Thử nghiệm (chưa AI): điểm sẵn sàng nộp, dàn ý báo cáo, xuất hồ sơ Word. Phần AI (ghép nội dung, trùng lặp, slide) làm sau khi Requirement Checker được kiểm chứng |
 | 6 | Change Control | Pro | Phát triển sau (hiện trên bảng giá, chưa dùng được) |
 
 ### Study Engine (Plus)
@@ -66,6 +66,8 @@ Mỗi gói có: **Dành cho** · danh sách tính năng · **Giá trị**. Mỗi
 - **Free – Cứu tiến độ hoàn chỉnh:** dự báo về đích, việc hôm nay, đường nhanh hơn (chia lại việc), chỗ đang kẹt, nhắc leo thang, bản tin Zalo; **mới:** khi chia lại vẫn không kịp → gợi ý cắt bớt phạm vi (tạm gác việc phụ, xem trước ngày về đích, nhóm trưởng duyệt, khôi phục được; không tự chọn việc ưu tiên cao); khi đã quá deadline → nộp phần tối thiểu hoặc thư xin gia hạn soạn sẵn từ tiến độ thật.
 - **Plus – Ôn tập nhóm (Study Engine) – bản thử nghiệm, chưa AI:** ngân hàng câu hỏi chung có nguồn (nhập từng câu hoặc nhập nhanh nhiều câu), bài chẩn đoán rải đều chủ đề, sổ lỗi sai riêng (`users/{uid}/study/{pid}`), luyện điểm yếu, “lỗi đã sửa”, độ thành thạo theo chủ đề, lên lịch ôn chủ đề yếu trước ngày thi, báo câu hỏi sai.
 - **Pro – Kiểm tra yêu cầu đề bài (Requirement Checker) – bản thử nghiệm, chưa AI:** dán rubric hoặc mở từ đề tài của giảng viên trong Tủ tài liệu → tách thành checklist; gắn việc + bài nộp làm bằng chứng; nhóm trưởng đánh giá Đạt / Cần xem lại / Còn thiếu; giao việc bổ sung đúng người, theo dõi tới khi duyệt; sao chép bảng đối chiếu.
+- **Exam Mission – tạo câu hỏi từ ghi chú (chưa AI):** dán ghi chú/tài liệu, đánh dấu `**từ khoá**` → câu hỏi điền khuyết, đáp án nhiễu là các từ khoá khác trong cùng ghi chú (`clozeFromNotes` trong `src/lib/paid.js`).
+- **Pro – Project Studio (Phòng hoàn thiện đồ án) – thử nghiệm:** điểm sẵn sàng nộp từ 6 mục (việc đã duyệt, minh chứng, yêu cầu đề bài, việc bổ sung, kịp hạn, đóng góp – `readinessChecks`), mỗi mục chỉ thẳng tới việc/người cần xử lý; dàn ý báo cáo sắp xếp được; xuất hồ sơ đồ án ra Word (bìa, mục lục, từng phần + link bài gốc, bảng yêu cầu, bảng đóng góp, tài liệu tham khảo).
 - Khoá theo gói ở giao diện và trong Firestore rules (`planActive()` đọc `billing/project_<pid>.untilMs`).
 
 ## 7. Hiện trạng nền tảng (01/11/2026)

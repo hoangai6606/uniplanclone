@@ -10,13 +10,17 @@ import { addDays, todayStr, formatShort, daysUntil } from "../lib/date.js";
 import { copyText } from "../lib/utils.js";
 import { planDates } from "../lib/studyPlan.js";
 import { FEATURES, STATUS_LABEL, tierOf } from "../lib/plans.js";
-import { LETTERS, splitRequirements, parseQuestionLine, topicMastery } from "../lib/paid.js";
+import { LETTERS, splitRequirements, parseQuestionLine, topicMastery, clozeFromNotes } from "../lib/paid.js";
 
 // ---------- Màn hình khi nhóm chưa có gói ----------
 const PITCH = {
   study_engine: {
     icon: "🧠", problem: "Nhóm học chung nhưng mỗi người yếu một phần, ôn mãi vẫn sai đúng chỗ cũ.",
     steps: ["Cả nhóm góp câu hỏi kèm nguồn vào một ngân hàng chung", "Mỗi người làm bài chẩn đoán – ONTA ghi lại câu sai, chủ đề chưa vững", "Luyện lại đúng câu đã sai, kiểm tra xem đã sửa được lỗi chưa", "Chủ đề yếu tự thành buổi ôn trước ngày thi (Việc của tôi, Lịch, Pomodoro)"]
+  },
+  project_studio: {
+    icon: "📦", problem: "Nhóm trưởng phải tự gom bài từng người, tự soát đủ chưa, rồi ghép thành hồ sơ nộp – sát hạn mới phát hiện thiếu.",
+    steps: ["Điểm sẵn sàng nộp: việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp", "Mỗi mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "Sắp dàn ý báo cáo từ các phần đã duyệt", "Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp"]
   },
   requirement_checker: {
     icon: "✅", problem: "Làm xong hết việc nhưng bài cuối vẫn thiếu ý so với đề bài và rubric.",
@@ -43,7 +47,7 @@ export function LockedFeature({ featureId, role }) {
 // =====================================================================
 // PRO – Requirement Checker
 // =====================================================================
-const REQ_STATUS = {
+export const REQ_STATUS = {
   todo: { label: "Chưa kiểm", cls: "s-todo" },
   ok: { label: "Đạt", cls: "s-ok" },
   review: { label: "Cần xem lại", cls: "s-review" },
@@ -289,6 +293,9 @@ function QuestionForm({ project, topics, onDone }) {
   const empty = { topic: topics[0] || "", q: "", options: ["", "", "", ""], answer: 0, explain: "", source: "" };
   const [f, setF] = useState(empty);
   const [bulk, setBulk] = useState("");
+  const [notes, setNotes] = useState({ text: "", topic: topics[0] || "", source: "" });
+  const cloze = clozeFromNotes(notes.text, notes.topic.trim(), notes.source.trim());
+  const termCount = new Set([...notes.text.matchAll(/\*\*(.+?)\*\*/g)].map(m => m[1].trim())).size;
   const parsed = bulk.split(/\r?\n/).filter(l => l.trim()).map(parseQuestionLine);
   const good = parsed.filter(Boolean);
   const save = async list => {
@@ -322,6 +329,19 @@ function QuestionForm({ project, topics, onDone }) {
         <input value={f.explain} onChange={e => setF({ ...f, explain: e.target.value })} placeholder="Giải thích vì sao đúng (theo tài liệu)" />
         <button className="btn btn-primary btn-small">Thêm câu hỏi</button>
       </form>
+      <details className="qf-bulk qf-notes" open>
+        <summary>✨ Tạo câu hỏi từ ghi chú / tài liệu</summary>
+        <p className="lp2-hint">Dán ghi chú hoặc đoạn tài liệu, bôi <code>**từ khoá**</code> cần nhớ. Mỗi câu có từ khoá thành một câu hỏi điền khuyết; đáp án nhiễu lấy từ các từ khoá khác – luôn đúng theo tài liệu của bạn.</p>
+        <div className="qf-row">
+          <input list="qf-topics" value={notes.topic} onChange={e => setNotes({ ...notes, topic: e.target.value })} placeholder="Chủ đề – VD: Chương 2 · STP" />
+          <input value={notes.source} onChange={e => setNotes({ ...notes, source: e.target.value })} placeholder="Nguồn – VD: Slide buổi 4" />
+        </div>
+        <textarea rows={5} value={notes.text} onChange={e => setNotes({ ...notes, text: e.target.value })} placeholder={`STP gồm **phân khúc**, chọn thị trường mục tiêu và **định vị**.
+Luật cầu: khi giá tăng thì lượng cầu **giảm**.
+Gen Z tìm hiểu sản phẩm nhiều nhất qua **TikTok**.`} />
+        {cloze.length > 0 && <ol className="rq-preview">{cloze.slice(0, 3).map((c, i) => <li key={i}>{c.q.replace("Điền vào chỗ trống: ", "")} → <b>{c.options[c.answer]}</b></li>)}{cloze.length > 3 && <li>… và {cloze.length - 3} câu nữa</li>}</ol>}
+        <div className="rq-import-f"><span>{!notes.text.trim() ? "" : termCount < 2 ? "Cần đánh dấu ít nhất 2 từ khoá khác nhau." : !notes.topic.trim() ? "Nhập chủ đề." : `Tạo được ${cloze.length} câu hỏi từ ${termCount} từ khoá.`}</span><button className="btn btn-primary btn-small" disabled={!cloze.length || !notes.topic.trim()} onClick={async () => { if (await save(cloze)) setNotes({ ...notes, text: "" }); }}>Thêm {cloze.length || ""} câu</button></div>
+      </details>
       <details className="qf-bulk">
         <summary>Nhập nhanh nhiều câu</summary>
         <p className="lp2-hint">Mỗi dòng: <code>Chủ đề | Câu hỏi | A | B | C | D | Đáp án (A–D) | Giải thích | Nguồn</code></p>

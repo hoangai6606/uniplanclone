@@ -848,6 +848,34 @@
   .late-plan { padding: 14px; } .lp2-tabs { display: flex; width: 100%; } .lp2-tabs button { flex: 1; }
 }
 
+/* Project Studio */
+.ps-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ps-ready { display: flex; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 16px; }
+.ps-ready.ok { background: #f0fdf4; } .ps-ready.warn { background: #fffbeb; } .ps-ready.bad { background: #fef2f2; }
+.ps-ready > div:last-child b { display: block; font-size: 16px; } .ps-ready > div:last-child span { color: #64708f; font-size: 13.5px; }
+.ps-score { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; width: 84px; height: 84px; background: white; border-radius: 50%; box-shadow: 0 6px 18px rgba(15,23,42,.08); }
+.ps-score b { font-size: 24px; line-height: 1; } .ps-score small { color: #64708f; font-size: 11px; font-weight: 700; }
+.ps-ready.ok .ps-score b { color: #16a34a; } .ps-ready.warn .ps-score b { color: #d97706; } .ps-ready.bad .ps-score b { color: #dc2626; }
+.ps-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ps-check { padding: 4px; background: white; border: 1px solid #e3e8f2; border-radius: 14px; }
+.ps-check > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; color: #0f172a; background: transparent; text-align: left; border-radius: 10px; }
+.ps-check > button:disabled { cursor: default; opacity: 1; }
+.ps-check i { display: grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; color: white; border-radius: 50%; font-style: normal; font-weight: 900; font-size: 13px; }
+.ps-check.lv-ok i { background: #16a34a; } .ps-check.lv-warn i { background: #f59e0b; } .ps-check.lv-bad i { background: #dc2626; }
+.ps-check span { flex: 1; min-width: 0; } .ps-check b, .ps-check small { display: block; } .ps-check small { color: #64708f; font-size: 12.5px; margin-top: 2px; }
+.ps-check em { color: #94a3b8; font-style: normal; font-size: 18px; }
+.ps-check ul { margin: 0 10px 10px 50px; padding: 0; color: #334155; font-size: 13px; line-height: 1.6; }
+.ps-go { margin: 0 0 8px 50px; color: #2563eb; font-size: 12.5px; }
+.ps-outline { display: flex; flex-direction: column; gap: 6px; }
+.ps-outline-h b { display: block; font-size: 15px; } .ps-outline-h span { color: #64708f; font-size: 13px; }
+.ps-sec { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #f8faff; border-radius: 12px; }
+.ps-sec-t { flex: 1; min-width: 0; } .ps-sec-t b, .ps-sec-t small { display: block; } .ps-sec-t small { color: #64708f; font-size: 12px; }
+.ps-link { color: #2563eb; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ps-move { display: flex; gap: 2px; } .ps-move button { width: 28px; height: 28px; color: #55607a; background: white; border: 1px solid #e3e8f2; border-radius: 8px; } .ps-move button:disabled { opacity: .35; }
+.qf-notes { padding: 14px; background: linear-gradient(180deg, #f5f8ff, #ffffff); border: 1px solid #dbe4f7; border-radius: 14px; }
+.qf-notes .qf-row { margin-top: 10px; } .qf-notes .qf-row input { padding: 9px 12px; background: white; border: 1px solid #dbe2f0; border-radius: 10px; }
+@media (max-width: 800px) { .ps-checks { grid-template-columns: 1fr; } .ps-sec { flex-wrap: wrap; } }
+
 /* Tính năng trả phí trong nhóm học tập */
 .tab-tag { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: .03em; color: white; }
 .tab-tag.plus { background: linear-gradient(135deg, #2563eb, #06b6d4); } .tab-tag.pro { background: linear-gradient(135deg, #7c3aed, #db2777); }
