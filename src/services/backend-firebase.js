@@ -12,7 +12,8 @@
 import { initializeApp } from "firebase/app";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  updateProfile, signOut as fbSignOut, sendPasswordResetEmail, sendEmailVerification
+  updateProfile, signOut as fbSignOut, sendPasswordResetEmail, sendEmailVerification,
+  EmailAuthProvider, reauthenticateWithCredential, updatePassword
 } from "firebase/auth";
 import {
   getFirestore, collection, doc, query, where, orderBy, limit, onSnapshot, getDoc, setDoc,
@@ -23,6 +24,7 @@ import { inviteCode, nowIso } from "../lib/utils.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+auth.languageCode = "vi"; // email đặt lại mật khẩu / xác minh gửi bằng tiếng Việt
 const fs = getFirestore(app);
 
 const withId = snap => ({ id: snap.id, ...snap.data() });
@@ -35,7 +37,9 @@ const AUTH_ERRORS = {
   "auth/weak-password": "Mật khẩu cần ít nhất 6 ký tự.",
   "auth/invalid-email": "Email không hợp lệ.",
   "auth/too-many-requests": "Bạn thử quá nhiều lần, vui lòng đợi một lát.",
-  "auth/network-request-failed": "Mất kết nối mạng."
+  "auth/network-request-failed": "Mất kết nối mạng.",
+  "auth/requires-recent-login": "Phiên đăng nhập đã lâu – hãy đăng xuất, đăng nhập lại rồi đổi mật khẩu.",
+  "auth/missing-password": "Vui lòng nhập mật khẩu."
 };
 
 function friendly(error) {
@@ -124,7 +128,20 @@ export const backend = {
   },
 
   async resetPassword(email) {
-    await guard(sendPasswordResetEmail(auth, email.trim()));
+    // Đặt lại xong, nút "Tiếp tục" trong trang của Firebase đưa người dùng về trang đăng nhập ONTA
+    await guard(sendPasswordResetEmail(auth, email.trim(), { url: `${window.location.origin}/#/auth/education?tab=signin` }));
+  },
+
+  // Đổi mật khẩu khi đang đăng nhập: xác nhận lại mật khẩu hiện tại rồi mới đổi
+  async changePassword(current, next) {
+    const u = auth.currentUser;
+    if (!u) throw new Error("Bạn cần đăng nhập lại.");
+    try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, current)); }
+    catch (e) {
+      if (["auth/invalid-credential", "auth/wrong-password"].includes(e?.code)) throw new Error("Mật khẩu hiện tại không đúng.");
+      throw friendly(e);
+    }
+    await guard(updatePassword(u, next));
   },
 
   // ---------- Theo dõi dữ liệu (realtime) ----------

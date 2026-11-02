@@ -204,6 +204,27 @@ export function SpaceIntro({ space }) {
 }
 
 /* ---------- A01 ĐĂNG NHẬP – mỗi không gian một giao diện ---------- */
+// Đã gửi email đặt lại mật khẩu: chỉ chỗ tìm thư, cho gửi lại sau 60 giây (tránh Firebase chặn vì gửi dồn).
+function ForgotSent({ email, onResend }) {
+  const [wait, setWait] = useState(60);
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const t = setTimeout(() => setWait(w => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  return (
+    <div className="au-sent">
+      <div className="au-note ok">Đã gửi đường dẫn đặt lại mật khẩu tới <b>{email}</b> (nếu email này có tài khoản ONTA).</div>
+      <ol>
+        <li>Mở hộp thư, tìm thư từ <b>noreply@uniplan-c759d.firebaseapp.com</b>.</li>
+        <li>Không thấy? Xem <b>Thư rác</b>, tab <b>Quảng cáo / Cập nhật</b>, hoặc tìm “uniplan-c759d”. Thư có thể đến chậm vài phút.</li>
+        <li>Bấm đường dẫn, đặt mật khẩu mới, rồi quay lại đây đăng nhập.</li>
+      </ol>
+      <button className="au-submit" disabled={wait > 0} onClick={async () => { try { await onResend(); setWait(60); } catch { /* đã báo lỗi */ } }}>{wait > 0 ? `Gửi lại sau ${wait}s` : "Gửi lại email"}</button>
+    </div>
+  );
+}
+
 export function AuthPage({ space }) {
   const { mode, backend, actions } = useApp();
   const { query } = useRoute();
@@ -241,7 +262,7 @@ export function AuthPage({ space }) {
         </form>
       )}
       {tab === "forgot" && (sent
-        ? <div className="au-note ok">Nếu email này có tài khoản, đường dẫn đặt lại đã được gửi. Kiểm tra cả thư rác.</div>
+        ? <ForgotSent email={form.email} onResend={() => actions.resetPassword(form.email)} />
         : <form onSubmit={submit(async () => { await actions.resetPassword(form.email); setSent(true); })}>
             <label htmlFor="fp-email">Email</label>
             <input id="fp-email" type="email" required autoFocus value={form.email} onChange={set("email")} placeholder="ban@email.com" />

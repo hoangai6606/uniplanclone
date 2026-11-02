@@ -53,6 +53,7 @@ export function SpaceSwitcher({ current, dark = false }) {
             <span className={`sp-plan-b ${plan?.tier}`}>{plan?.tier === "pro" ? "Pro" : "Free"}</span>
             <small>{plan?.tier === "pro" ? `Hết hạn ${shortDate(plan.until)}` : "Gói miễn phí"}</small>
           </div>
+          <button className="sp-admin" onClick={() => { setOpen(false); navigate("/account"); }}><span className="sp-switch-ic">👤</span><span><b>Tài khoản</b><small>Đổi mật khẩu, gói</small></span></button>
           {(isAdmin || (mode === "firebase" && isOwnerEmail(user?.email))) && <button className="sp-admin" onClick={() => { setOpen(false); navigate("/admin"); }}><span className="sp-switch-ic">🛡️</span><span><b>Trang quản trị</b><small>Người dùng & gói</small></span></button>}
         </div>
       )}

@@ -19,6 +19,7 @@ import TeacherPage from "./pages/TeacherPage.jsx";
 import DocsPage from "./pages/DocsPage.jsx";
 import StudyPage from "./pages/StudyPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
+import AccountPage from "./pages/AccountPage.jsx";
 
 function Toast() {
   const { toast } = useApp();
@@ -95,6 +96,7 @@ export default function App() {
   if (path === "/app/work") return (<><WorkApp /><Toast /></>);
   if (path === "/app/family") return (<><FamilyApp /><Toast /></>);
   if (path === "/admin") return (<><AdminPage /><Toast /></>);
+  if (path === "/account") return (<><AccountPage /><Toast /></>);
 
   const page = resolve(path, user);
   return (

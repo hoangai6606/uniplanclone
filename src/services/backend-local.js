@@ -163,6 +163,10 @@ export const backend = {
     throw new Error("Chế độ demo không dùng mật khẩu.");
   },
 
+  async changePassword() {
+    throw new Error("Chế độ demo không dùng mật khẩu.");
+  },
+
   async resetDemo() {
     db = buildSeed();
     persist();

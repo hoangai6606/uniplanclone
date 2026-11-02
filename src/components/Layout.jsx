@@ -113,6 +113,7 @@ function Sidebar() {
                   <Avatar name={u.name} id={u.id} size={26} /><span>{u.name}<small>{u.hint || u.email}</small></span>
                 </button>
               ))}
+              <button onClick={() => { setMenu(false); navigate("/account"); }}><span className="e-ic acc">👤</span><span>Tài khoản<small>Đổi mật khẩu, xem gói</small></span></button>
               <button onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}><span className="e-ic">⎋</span><span>Đăng xuất</span></button>
             </div>
           )}
