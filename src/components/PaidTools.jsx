@@ -3,7 +3,7 @@
 // Bản thử nghiệm chưa dùng AI: nhóm tự nhập câu hỏi / tự đánh giá; ONTA lo phần theo dõi, luyện lại, giao việc và kiểm tra lại.
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { navigate } from "../lib/router.js";
+import { navigate, useRoute } from "../lib/router.js";
 import { Avatar, StatusBadge } from "./ui.jsx";
 import { memberName, workers, isDone } from "../lib/task.js";
 import { addDays, todayStr, formatShort, daysUntil } from "../lib/date.js";
@@ -80,8 +80,12 @@ function FixTaskForm({ project, req, onDone, onCancel }) {
 
 export function RequirementChecker({ project, tasks, role }) {
   const { backend, notify, user } = useApp();
+  const { query } = useRoute();
   const [reqs, setReqs] = useState(null);
-  const [paste, setPaste] = useState("");
+  // Mở từ đề tài của giảng viên (Tủ tài liệu): điền sẵn nội dung đề để tách yêu cầu
+  const fromAnn = (project.announcements || []).find(a => a.id === query.from);
+  const [paste, setPaste] = useState(() => (fromAnn ? `${fromAnn.title}
+${fromAnn.body || ""}` : ""));
   const [fixing, setFixing] = useState(null);
   const [filter, setFilter] = useState("all");
   const isLeader = role === "leader";
@@ -130,8 +134,9 @@ export function RequirementChecker({ project, tasks, role }) {
       )}
 
       {isLeader && (
-        <details className="rq-import" open={!list.length}>
+        <details className="rq-import" open={!list.length || Boolean(fromAnn)}>
           <summary>{list.length ? "+ Thêm yêu cầu từ đề bài / rubric" : "Bước 1 – Dán đề bài hoặc rubric"}</summary>
+          {fromAnn && <p className="lp2-hint">Đã điền sẵn từ đề tài “{fromAnn.title}” của {fromAnn.byName || "giảng viên"} – xoá các dòng không phải yêu cầu trước khi tạo.</p>}
           <textarea value={paste} onChange={e => setPaste(e.target.value)} rows={6} placeholder={"Mỗi dòng một yêu cầu, ví dụ:\n1. Phân tích khách hàng mục tiêu\n2. Có bảng số liệu khảo sát ít nhất 30 người\n3. Có tài liệu tham khảo theo chuẩn APA\n4. Slide thuyết trình 10–12 trang"} />
           <div className="rq-import-f">
             <span>{parsed.length ? `ONTA tách được ${parsed.length} yêu cầu – kiểm tra lại trước khi tạo.` : "ONTA bỏ ký hiệu đầu dòng, số thứ tự và dòng trống."}</span>

@@ -34,7 +34,7 @@ export function TaskRow({ task, showProject = true }) {
           {showProject && <span className="meta-strong">{task.projectName}</span>}
           <span>Hạn: {formatDate(task.dueDate)}</span>
           {task.assigneeName && task.assigneeId === "all" && <span>Cả nhóm</span>}
-          {task.kind === "personal" && task.hours ? <span>~{task.hours} giờ</span> : null}
+          {task.kind === "personal" && task.hours ? <span>≈{task.hours} giờ</span> : null}
           {!done && <span style={{ color: d < 0 ? "var(--red)" : d <= 2 ? "var(--yellow)" : undefined, fontWeight: 700 }}>{dueLabel(task.dueDate)}</span>}
         </div>
       </div>
@@ -212,7 +212,7 @@ export function Contribution({ project, readOnly = false }) {
         {hasDone ? (
           <>
             <b>{top.name}</b> đang đóng góp nhiều nhất với <b>{top.share}%</b>
-            {low ? <> · <b>{low.name}</b> mới đóng góp <b>{low.share}%</b> (chia đều mỗi người ~{fair}%)</> : <> · các thành viên khá đều tay (chia đều ~{fair}%)</>}
+            {low ? <> · <b>{low.name}</b> mới đóng góp <b>{low.share}%</b> (chia đều mỗi người ≈{fair}%)</> : <> · các thành viên khá đều tay (chia đều ≈{fair}%)</>}
           </>
         ) : (
           <>Chưa có việc nào được duyệt nên chưa có % đóng góp thật. Bên dưới là <b>phần việc đang được giao</b> cho mỗi người – % đóng góp sẽ hiện khi nhóm trưởng duyệt bài.</>

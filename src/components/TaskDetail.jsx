@@ -112,7 +112,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
             <div className="tf-line">
               Dự kiến xong <b>{formatDate(fx.finish)}</b>{" "}
               {fx.slack < 0 ? <span className="txt-bad">· trễ {-fx.slack} ngày so với hạn</span> : <span className="txt-ok">· kịp hạn</span>}
-              {" "}· tiến độ ~{Math.round(fx.progress * 100)}% · còn ~{fx.remaining} giờ
+              {" "}· tiến độ ≈{Math.round(fx.progress * 100)}% · còn ≈{fx.remaining} giờ
             </div>
             {fx.reasons.length > 0 && <div className="tf-reasons">{fx.reasons.slice(0, 3).map(r => <span key={r.text} className={r.tone}>{r.text}</span>)}</div>}
             {lastCk && <div className="tf-ck">Cập nhật gần nhất: {lastCk.pct}%{lastCk.eta ? `, hẹn xong ${formatDate(lastCk.eta)}` : ""}{lastCk.note ? ` – “${lastCk.note}”` : ""} · {formatDateTime(lastCk.at)}</div>}

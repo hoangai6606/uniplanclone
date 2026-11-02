@@ -58,7 +58,14 @@ Tách đề bài/rubric thành checklist **nhóm trưởng sửa và chốt đư
 - Firestore giới hạn 1 MiB/document → không lưu tài liệu dài trong một document; bản đầu chỉ lưu văn bản trích xuất đã chia nhỏ. Lưu file gốc (Firebase Storage) cần nâng project lên gói Blaze.
 - Giới hạn AI, ghi chi phí, quyền truy cập dữ liệu và thanh toán **kiểm tra ở backend**.
 
-## 6. Hiện trạng (01/11/2026)
+## 6. Hiện trạng (02/11/2026)
+
+- **Free – Cứu tiến độ hoàn chỉnh:** dự báo về đích, việc hôm nay, đường nhanh hơn (chia lại việc), chỗ đang kẹt, nhắc leo thang, bản tin Zalo; **mới:** khi chia lại vẫn không kịp → gợi ý cắt bớt phạm vi (tạm gác việc phụ, xem trước ngày về đích, nhóm trưởng duyệt, khôi phục được; không tự chọn việc ưu tiên cao); khi đã quá deadline → nộp phần tối thiểu hoặc thư xin gia hạn soạn sẵn từ tiến độ thật.
+- **Plus – Ôn tập nhóm (Study Engine) – bản thử nghiệm, chưa AI:** ngân hàng câu hỏi chung có nguồn (nhập từng câu hoặc nhập nhanh nhiều câu), bài chẩn đoán rải đều chủ đề, sổ lỗi sai riêng (`users/{uid}/study/{pid}`), luyện điểm yếu, “lỗi đã sửa”, độ thành thạo theo chủ đề, lên lịch ôn chủ đề yếu trước ngày thi, báo câu hỏi sai.
+- **Pro – Kiểm tra yêu cầu đề bài (Requirement Checker) – bản thử nghiệm, chưa AI:** dán rubric hoặc mở từ đề tài của giảng viên trong Tủ tài liệu → tách thành checklist; gắn việc + bài nộp làm bằng chứng; nhóm trưởng đánh giá Đạt / Cần xem lại / Còn thiếu; giao việc bổ sung đúng người, theo dõi tới khi duyệt; sao chép bảng đối chiếu.
+- Khoá theo gói ở giao diện và trong Firestore rules (`planActive()` đọc `billing/project_<pid>.untilMs`).
+
+## 7. Hiện trạng nền tảng (01/11/2026)
 
 - Đã có: logic gói + `billingWorkspaceId` (`src/lib/plans.js`, test `tests/plans.test.js`); trang Bảng giá `#/bang-gia`; nhãn gói cạnh tên nhóm (Education, Work, Family); trang quản trị tab “Nhóm & gói” để admin cấp Plus/Pro theo nhóm, có nhật ký; quy tắc `billing` trong `firestore.rules`.
 - Chưa có: máy chủ gọi AI (cần khoá API nhà cung cấp AI + service account Firebase do chủ dự án tạo), thanh toán (PayOS), Study Engine, Requirement Checker.

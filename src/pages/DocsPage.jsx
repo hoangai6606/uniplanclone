@@ -7,6 +7,7 @@ import { roleOf, memberName } from "../lib/task.js";
 import { daysUntil, dueLabel, formatDate, formatDateTime } from "../lib/date.js";
 import { isValidUrl, linkKind, normalizeUrl, uid } from "../lib/utils.js";
 import { markSeen, useSeen } from "../lib/seen.js";
+import { navigate } from "../lib/router.js";
 
 const URL_RE = /https?:\/\/[^\s<>"')]+/g;
 
@@ -372,6 +373,7 @@ function AnnCard({ a, project, isNew: fresh, canManage, canEdit, canNote, onEdit
             ? <span className="chip chip-ok">✓ Đã có trong lịch của bạn</span>
             : <button className="btn btn-outline btn-small" onClick={() => actions.addPersonal({ title: `Nộp: ${a.title}`, type: "Bài tập", level: "Vừa", dueDate: a.dueDate, hours: 4 })}>+ Thêm hạn nộp vào lịch của tôi</button>)}
           {canEdit && project && <button className="btn btn-outline btn-small" onClick={onEdit}>✎ Sửa</button>}
+          {canNote && project && a.kind === "topic" && <button className="btn btn-outline btn-small" title="Tách đề bài thành checklist yêu cầu để đối chiếu bài làm (gói Pro)" onClick={() => navigate(`/projects/${project.id}?tab=requirements&from=${a.id}`)}>✅ Kiểm tra yêu cầu đề bài <span className="tab-tag pro">Pro</span></button>}
           {canNote && project && <button className="btn btn-soft btn-small" onClick={onNote}>📝 {a.teamNote ? "Sửa phần bổ sung" : "Bổ sung cho nhóm"}</button>}
           {canManage && project && <>
             <button className="btn btn-outline btn-small" onClick={() => actions.updateAnnouncement(project, a.id, { pinned: !a.pinned }, a.pinned ? "Đã bỏ ghim" : "Đã ghim lên đầu")}>{a.pinned ? "Bỏ ghim" : "Ghim"}</button>

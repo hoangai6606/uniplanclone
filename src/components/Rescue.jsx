@@ -271,7 +271,7 @@ export function LatePlan({ project }) {
     "",
     `• Hạn nộp hiện tại: ${formatDate(project.deadline)}${overdue ? ` (đã quá ${daysBetween(project.deadline, today)} ngày)` : ""}`,
     `• Đã hoàn thành và duyệt: ${done.length}/${tasks.length} phần${done.length ? ` – ${done.map(t => t.title).join("; ")}` : ""}`,
-    `• Còn lại: ${open.map(t => `${t.title} (~${Math.round(f.tasks[t.id]?.remaining || estimateHours(t))} giờ)`).join("; ") || "không"}`,
+    `• Còn lại: ${open.map(t => `${t.title} (≈${Math.round(f.tasks[t.id]?.remaining || estimateHours(t))} giờ)`).join("; ") || "không"}`,
     `• Nhóm dự kiến hoàn thành: ${formatDate(f.finish)}`,
     "",
     `Nhóm em xin được gia hạn đến ngày ${formatDate(f.finish)}. Nếu không thể, nhóm em xin nộp trước phần đã hoàn thành và bổ sung phần còn lại sau.`,
@@ -302,7 +302,7 @@ export function LatePlan({ project }) {
           {scope.candidates.map(id => { const t = byId[id]; const x = scope.before.tasks[id]; return (
             <label key={id} className={`lp2-item ${sel.has(id) ? "on" : ""}`}>
               <input type="checkbox" checked={sel.has(id)} onChange={() => toggle(id)} />
-              <span><b>{t.title}</b><small>{memberName(project, t.assigneeId)} · ưu tiên {PRIORITY_LABEL[t.priority] || "vừa"} · tiết kiệm ~{Math.round(x.remaining)} giờ</small></span>
+              <span><b>{t.title}</b><small>{memberName(project, t.assigneeId)} · ưu tiên {PRIORITY_LABEL[t.priority] || "vừa"} · tiết kiệm ≈{Math.round(x.remaining)} giờ</small></span>
             </label>
           ); })}
           <div className={`lp2-result ${preview?.onTrack || (overdue && sel.size) ? "ok" : "bad"}`}>
@@ -450,7 +450,7 @@ function RescueTaskModal({ project, task, tasks, f, onClose }) {
       <div className="rescue-modal">
         <div className="rm-task">
           <b>{task.title}</b>
-          <span>{owner} · hạn {formatShort(task.dueDate)} · còn ~{remaining} giờ{x ? ` · dự kiến xong ${formatShort(x.finish)}` : ""}</span>
+          <span>{owner} · hạn {formatShort(task.dueDate)} · còn ≈{remaining} giờ{x ? ` · dự kiến xong ${formatShort(x.finish)}` : ""}</span>
           {x?.reasons?.[0] && <span className="txt-bad">{x.reasons[0].text}</span>}
         </div>
         <label htmlFor="rm-to">Người nhận</label>
@@ -460,7 +460,7 @@ function RescueTaskModal({ project, task, tasks, f, onClose }) {
         <div className="rm-options">
           <button className="rm-option" disabled={busy || !to} onClick={addHelper}>
             <b>➕ Thêm người hỗ trợ</b>
-            <span>{name} nhận một nửa phần còn lại (~{Math.max(1, Math.round(remaining / 2))} giờ), {owner} vẫn giữ việc.</span>
+            <span>{name} nhận một nửa phần còn lại (≈{Math.max(1, Math.round(remaining / 2))} giờ), {owner} vẫn giữ việc.</span>
           </button>
           <button className="rm-option" disabled={busy || !to} onClick={reassign}>
             <b>⇄ Chuyển việc</b>
@@ -497,14 +497,14 @@ export function WorkloadHeatmap({ project, forecast: f, days = 10 }) {
               {cols.map((d, i) => {
                 const h = f.heat[m.id]?.[i] || 0;
                 const cls = h === 0 ? "" : h <= DAILY_HOURS * 0.75 ? "h1" : h <= DAILY_HOURS * 1.25 ? "h2" : h <= DAILY_HOURS * 2 ? "h3" : "h4";
-                return <td key={d} className={`hm-cell ${cls}`} title={`${m.name} · ${formatShort(d)}: cần ~${h.toFixed(1)} giờ`}>{h >= 0.5 ? h.toFixed(h >= 10 ? 0 : 1) : ""}</td>;
+                return <td key={d} className={`hm-cell ${cls}`} title={`${m.name} · ${formatShort(d)}: cần ≈${h.toFixed(1)} giờ`}>{h >= 0.5 ? h.toFixed(h >= 10 ? 0 : 1) : ""}</td>;
               })}
             </tr>
           ))}
         </tbody>
       </table>
       <div className="legend hm-legend">
-        <span><i className="hm-cell h1" /> Nhẹ</span><span><i className="hm-cell h2" /> Vừa sức (~{DAILY_HOURS} giờ/ngày)</span>
+        <span><i className="hm-cell h1" /> Nhẹ</span><span><i className="hm-cell h2" /> Vừa sức (≈{DAILY_HOURS} giờ/ngày)</span>
         <span><i className="hm-cell h3" /> Nặng</span><span><i className="hm-cell h4" /> Quá tải</span>
       </div>
     </div>
@@ -649,7 +649,7 @@ export function TodayBoard({ project }) {
       `✅ Đã xong: ${done}/${tasks.length} việc`,
       "",
       "📌 Hôm nay:",
-      ...(todayWork.length ? todayWork.map(t => `- ${owner(t)}: ${t.title} (~${Math.min(DAILY_HOURS, Math.ceil(f.tasks[t.id].remaining))} giờ)`) : ["- Không có việc nào xếp cho hôm nay"]),
+      ...(todayWork.length ? todayWork.map(t => `- ${owner(t)}: ${t.title} (≈${Math.min(DAILY_HOURS, Math.ceil(f.tasks[t.id].remaining))} giờ)`) : ["- Không có việc nào xếp cho hôm nay"]),
       ...(dueNoResult.length ? ["", "⚠️ Sắp hạn mà chưa nộp kết quả:", ...dueNoResult.map(t => `- ${t.title} (${owner(t)}) – hạn ${formatShort(t.dueDate)}`)] : []),
       ...(quiet.length ? ["", "🔕 Chưa cập nhật: " + [...new Set(quiet.map(t => `${owner(t)} (${f.tasks[t.id].silentDays} ngày)`))].join(", ")] : []),
       "",
