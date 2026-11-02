@@ -9,7 +9,25 @@ import celebrate from "../assets/illustrations/celebrate.jpg";
 export const ART = { planner, calendar, reminders, team, progress, celebrate };
 
 // Banner minh hoạ đầu trang: chữ bên trái, ảnh bên phải, có thể kèm "chip" nổi.
-export function PageHero({ art, eyebrow, title, text, actions, chips = [], tone = "violet" }) {
+// compact: dải tóm tắt gọn không ảnh (trang con) – nội dung chính lên sát đầu trang.
+export function PageHero({ art, eyebrow, title, text, actions, chips = [], tone = "violet", compact = false }) {
+  if (compact) {
+    return (
+      <section className={`page-strip hero-${tone}`}>
+        <div className="page-strip-t">
+          {eyebrow && <span className="hero-eyebrow">{eyebrow}</span>}
+          <h2>{title}</h2>
+          {text && <p>{text}</p>}
+          {actions && <div className="hero-actions">{actions}</div>}
+        </div>
+        {chips.length > 0 && (
+          <div className="page-strip-stats">
+            {chips.map(c => <span key={c.label} className={`ps-stat ${c.tone || ""}`}><b>{c.value}</b><small>{c.label}</small></span>)}
+          </div>
+        )}
+      </section>
+    );
+  }
   return (
     <section className={`page-hero hero-${tone}`}>
       <div className="page-hero-body">

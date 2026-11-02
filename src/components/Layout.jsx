@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Avatar } from "./ui.jsx";
@@ -21,6 +22,26 @@ const NAV = [
   { path: "/calendar", icon: "▦", label: "Lịch" },
   { path: "/teacher", icon: "◉", label: "Teacher View", key: "teacher" }
 ];
+
+// Điện thoại: 4 mục chính ở thanh dưới đáy, các mục còn lại trong “Thêm”
+const BOTTOM_MAIN = ["/", "/tasks", "/projects", "/rescue"];
+function BottomNav({ items, active, hot, unreadDocs }) {
+  const [more, setMore] = useState(false);
+  const main = items.filter(n => BOTTOM_MAIN.includes(n.path)).slice(0, 4);
+  const rest = items.filter(n => !main.includes(n));
+  const go = n => { setMore(false); navigate(n.path === "/" ? "/app/education" : n.path); };
+  const SHORT = { "/": "Tổng quan", "/tasks": "Việc", "/projects": "Nhóm", "/rescue": "Cứu", "/teacher": "Giảng viên" };
+  return createPortal(
+    <>
+      {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{n.label}{n.key === "docs" && unreadDocs > 0 && <em>{unreadDocs}</em>}</button>)}</div></div>}
+      <nav className="e-bnav" aria-label="Điều hướng chính">
+        {main.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{SHORT[n.path] || n.label}{n.key === "rescue" && hot > 0 && <em>{hot}</em>}</button>)}
+        <button className={more || rest.some(n => active(n.path)) ? "on" : ""} onClick={() => setMore(m => !m)}><span>☰</span>Thêm{unreadDocs > 0 && <em>{unreadDocs}</em>}</button>
+      </nav>
+    </>,
+    document.body
+  );
+}
 
 function useNotifications() {
   const { user, projects, tasksByProject, analysis, forecasts, myTasks, announcements } = useApp();
@@ -103,6 +124,7 @@ function Sidebar() {
             </button>
           ))}
         </nav>
+        <BottomNav items={NAV.filter(n => (n.key !== "teacher" || isTeacher) && (n.key !== "rescue" || isStudent))} active={active} hot={lateCount || criticalCount} unreadDocs={unreadDocs} />
         <div className="e-me" ref={menuRef}>
           {mode === "demo" && <span className="e-demo">Demo</span>}
           <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>
@@ -214,6 +236,7 @@ function SearchPalette({ onClose }) {
 
 export default function Layout({ title, subtitle, children }) {
   const { openModal, myTasks, notify } = useApp();
+  const { path } = useRoute();
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const onKey = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(s => !s); } };
@@ -243,8 +266,8 @@ export default function Layout({ title, subtitle, children }) {
           <div className="e-head-a">
             <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)">⌕ <span>Tìm việc, nhóm, tài liệu</span><kbd>Ctrl K</kbd></button>
             <NotificationBell />
-            <button className="e-btn ghost hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>
-            <button className="e-btn ghost hide-mobile" onClick={exportICS}>Xuất lịch</button>
+            {(path === "/" || path === "/app/education" || path === "/projects") && <button className="e-btn ghost hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>}
+            {(path === "/calendar" || path === "/tasks") && <button className="e-btn ghost hide-mobile" onClick={exportICS}>Xuất lịch</button>}
             <button className="e-btn primary" onClick={() => openModal("deadline")}>＋ Deadline</button>
           </div>
         </section>

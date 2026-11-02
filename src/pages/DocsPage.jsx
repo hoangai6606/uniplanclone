@@ -87,7 +87,7 @@ export default function DocsPage() {
   if (!projects.length) {
     return (
       <>
-        <PageHero art="planner" tone="violet" eyebrow="Tủ tài liệu" title="Đề bài, tài liệu, hạn nộp – không cần lục Zalo"
+        <PageHero compact art="planner" tone="violet" eyebrow="Tủ tài liệu" title="Đề bài, tài liệu, hạn nộp – không cần lục Zalo"
           text="Mọi thứ thầy cô giao và tài liệu của nhóm gom về một chỗ, tìm được trong 1 giây." />
         <Card>
           <Empty>

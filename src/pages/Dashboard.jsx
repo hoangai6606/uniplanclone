@@ -11,6 +11,30 @@ import { ForecastStrip } from "../components/Rescue.jsx";
 
 const estimateHours = t => Number(t.hours) || PRIORITY[t.priority]?.weight * 2 || 4;
 
+// Góc học tập hôm nay: kỳ thi gần nhất + số phút tập trung (dữ liệu của trang Góc học tập)
+function StudyToday({ userId }) {
+  const data = useMemo(() => { try { return JSON.parse(localStorage.getItem(`onta_study_${userId}`) || "{}"); } catch { return {}; } }, [userId]);
+  const today = todayStr();
+  const exam = (data.exams || []).filter(e => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const mins = (data.sessions || []).filter(x => x.date === today).reduce((a, x) => a + x.min, 0);
+  const n = exam ? daysUntil(exam.date) : null;
+  return (
+    <Card title="Góc học tập hôm nay" description="Kỳ thi gần nhất và thời gian tập trung của bạn."
+      actions={<button className="btn btn-soft btn-small" onClick={() => navigate("/study")}>Mở</button>}>
+      <div className="dash-study">
+        <div className={`dash-exam ${n !== null && n <= 3 ? "hot" : ""}`}>
+          {exam ? <><b>{n === 0 ? "Hôm nay" : n}</b><small>{n === 0 ? "thi" : "ngày nữa thi"}</small><span>{exam.subject}</span>{!exam.planned && <button className="ac-link" onClick={() => navigate("/study")}>Lên lịch ôn →</button>}</>
+            : <><b>—</b><span>Chưa có lịch thi</span><button className="ac-link" onClick={() => navigate("/study")}>+ Thêm kỳ thi</button></>}
+        </div>
+        <div className="dash-focus">
+          <b>{mins}<small> phút</small></b><span>đã tập trung hôm nay</span>
+          <button className="btn btn-primary btn-small" onClick={() => navigate("/study")}>▶ Bắt đầu 25 phút</button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function Dashboard() {
   const { user, projects, myTasks, analysis, forecasts, tasksByProject, projectsLoaded, openModal } = useApp();
   const today = todayStr();
@@ -101,15 +125,6 @@ export default function Dashboard() {
           { icon: "◷", tone: "yellow", value: stats[1].value, label: "việc sắp đến hạn" }
         ]} />
 
-      <div className="role-banner">
-        <span>●</span>
-        <span>
-          {leaderProjects.length > 0 && <>Bạn là <strong>nhóm trưởng</strong> của {leaderProjects.length} nhóm. </>}
-          {memberProjects.length > 0 && <>Bạn là <strong>thành viên</strong> của {memberProjects.length} nhóm. </>}
-          Quyền thao tác được áp dụng theo vai trò trong từng nhóm.
-        </span>
-      </div>
-
       <div className="stats">
         {stats.map(s => (
           <div key={s.label} className={`stat-card ${s.go ? "clickable" : ""}`} onClick={() => s.go && navigate(s.go)}>
@@ -143,7 +158,8 @@ export default function Dashboard() {
         </Card>
       )}
 
-      <Card style={{ marginBottom: 22 }} title="Tuần này của bạn" description="Gộp việc cá nhân và việc nhóm trong 7 ngày tới. Việc chưa nhập giờ được ước tính theo mức ưu tiên.">
+      <div className="dash-duo">
+      <Card title="Tuần này của bạn" description="Gộp việc cá nhân và việc nhóm trong 7 ngày tới. Việc chưa nhập giờ được ước tính theo mức ưu tiên.">
         <div className="group-progress-line">
           <span>Khối lượng: <strong>{hours} giờ</strong> / {WEEKLY_HOUR_LIMIT} giờ <span className={`contrib-flag ${load[0]}`}>{load[1]}</span></span>
         </div>
@@ -157,6 +173,8 @@ export default function Dashboard() {
           </div>
         )) : <Empty>Không có việc gấp. Bạn đang rất ổn!</Empty>}
       </Card>
+      <StudyToday userId={user.id} />
+      </div>
 
       <div className="content-grid">
         <Card title="Việc của tôi" description="Việc được giao từ nhóm và việc cá nhân, sắp theo hạn."

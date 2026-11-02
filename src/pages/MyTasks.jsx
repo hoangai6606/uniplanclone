@@ -30,7 +30,7 @@ export default function MyTasks() {
 
   return (
     <>
-    <PageHero art={allDone ? "celebrate" : "progress"} tone={allDone ? "green" : "blue"}
+    <PageHero compact art={allDone ? "celebrate" : "progress"} tone={allDone ? "green" : "blue"}
       eyebrow="Tiến độ của bạn"
       title={allDone ? "Hoàn thành tất cả – quá đỉnh! 🏆" : `Bạn đã hoàn thành ${done}/${myTasks.length} việc`}
       text={overdue ? `Còn ${overdue} việc quá hạn – xử lý hoặc báo nhóm trưởng sớm nhé.` : "Không có việc quá hạn. Cứ giữ nhịp này!"}

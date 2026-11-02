@@ -38,7 +38,7 @@ export default function CalendarPage() {
 
   return (
     <>
-    <PageHero art="calendar" tone="blue" eyebrow="Lịch của bạn"
+    <PageHero compact art="calendar" tone="blue" eyebrow="Lịch của bạn"
       title="Kéo mọi deadline về một chỗ"
       text="Hạn việc, mốc nháp và deadline nhóm hiện cùng nhau. Xuất file .ics để thêm vào Google Calendar hoặc Apple Calendar."
       chips={[{ icon: "▦", tone: "blue", value: upcoming, label: "mốc sắp tới" }]} />

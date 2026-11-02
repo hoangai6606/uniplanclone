@@ -15,7 +15,7 @@ export default function RescuePage() {
   if (!active.length) {
     return (
       <>
-        <PageHero art="planner" tone="violet" eyebrow="Cứu tiến độ" title="Biết trước nhóm có kịp deadline không"
+        <PageHero compact art="planner" tone="violet" eyebrow="Cứu tiến độ" title="Biết trước nhóm có kịp deadline không"
           text="Như Google Maps cho bài nhóm: ONTA cho biết ngày về đích, chỗ đang kẹt, và đường nhanh hơn để kịp hạn." />
         <Card title="Cứu tiến độ làm được gì cho nhóm bạn?"><RescueIntro /></Card>
       </>
