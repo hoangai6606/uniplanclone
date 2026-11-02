@@ -545,7 +545,7 @@
   .f-tabs { position: fixed; bottom: 12px; left: 12px; right: 12px; width: auto; margin: 0; z-index: 50; box-shadow: 0 16px 40px rgba(234,88,12,.25); }
   .f-tabs button { flex-direction: column; gap: 2px; padding: 8px 4px; font-size: 11px; } .f-tabs button span { font-size: 20px; } .f-tabs em { display: none; }
   .f-hero { padding: 22px; } .f-ring { width: 96px; height: 96px; } .f-ring svg { width: 96px; height: 96px; }
-  .f-out, .f-members { display: none; }
+  .f-out, .f-members { display: none; } .f-top .um { margin-left: auto; }
   .e-search span, .e-search kbd { display: none; }
 }
 
@@ -716,7 +716,7 @@
 .ac-main h1 { font-size: 28px; letter-spacing: -.03em; }
 .ac-card { display: flex; flex-direction: column; gap: 12px; padding: 22px; background: white; border: 1px solid #e8e8f0; border-radius: 18px; }
 .ac-card-h { display: flex; align-items: center; justify-content: space-between; } .ac-card-h b { font-size: 16px; }
-.ac-me { flex-direction: row; align-items: center; gap: 14px; } .ac-me > span:not(.sp-face):not(.ad-badge) { flex: 1; min-width: 0; } .ac-me b, .ac-me small { display: block; } .ac-me small { color: #64748b; overflow: hidden; text-overflow: ellipsis; }
+.ac-me { display: flex; flex-direction: row; align-items: center; gap: 14px; } .ac-me > span:not(.sp-face):not(.ad-badge) { flex: 1; min-width: 0; } .ac-me b, .ac-me small { display: block; } .ac-me small { color: #64748b; overflow: hidden; text-overflow: ellipsis; }
 .ac-field { display: flex; flex-direction: column; gap: 6px; }
 .ac-field label { margin: 0; color: #475569; font-size: 13px; font-weight: 800; }
 .ac-field input { padding: 11px 13px; background: white; border: 1px solid #e2e2ec; border-radius: 11px; font-size: 15px; }
@@ -731,6 +731,34 @@
 .ac-btn.primary { color: white; background: #7c3aed; } .ac-btn.ghost { color: #334155; background: white; border: 1px solid #e2e2ec; }
 .ac-btn.danger { color: #b91c1c; } .ac-btn:disabled { opacity: .6; }
 .e-ic.acc { color: #2563eb; background: #e8efff; }
+
+/* Menu avatar (tài khoản) */
+.um { position: relative; }
+.um-btn { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 3px; color: inherit; background: transparent; border-radius: 999px; text-align: left; }
+.um-btn:hover .sp-face { box-shadow: 0 0 0 3px rgba(99,102,241,.25); }
+.um-name { min-width: 0; } .um-name b, .um-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .um-name small { color: #6b7088; font-size: 11.5px; }
+.um-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 90; width: 250px; padding: 6px; color: #0f172a; background: white; border: 1px solid #e3e8f2; border-radius: 14px; box-shadow: 0 20px 50px rgba(15,23,42,.18); animation: rise .15s ease both; }
+.um.up .um-menu { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
+.um-h { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 12px; margin-bottom: 4px; border-bottom: 1px solid #eef1f6; }
+.um-h small { color: #64748b; font-size: 12px; overflow: hidden; text-overflow: ellipsis; } .um-h .sp-plan-b { align-self: flex-start; margin-top: 6px; }
+.um-menu button { display: block; width: 100%; padding: 9px 10px; color: inherit; background: transparent; border-radius: 9px; text-align: left; font-weight: 600; font-size: 14px; }
+.um-menu button:hover { background: #f1f4fa; } .um-menu button.out { color: #dc2626; }
+.um-sep { height: 1px; margin: 4px 0; background: #eef1f6; }
+.um.dark .um-menu { color: #e7e9f0; background: #14161d; border-color: #23262f; } .um.dark .um-h, .um.dark .um-sep { border-color: #23262f; background-color: transparent; } .um.dark .um-sep { background: #23262f; }
+.um.dark .um-menu button:hover { background: #1d2029; } .um.dark .um-h small { color: #8b90a8; }
+.w-side-foot .um { flex: 1; min-width: 0; } .w-side-foot .um-btn { width: 100%; border-radius: 10px; padding: 4px; } .w-side-foot .um-btn:hover { background: #161922; }
+.w-gate-top, .f-gate-top { display: flex; align-items: center; justify-content: space-between; }
+.f-top .um { margin-left: 4px; }
+.e-menu-h .sp-plan-b { display: inline-block; margin-top: 6px; }
+
+/* Cài đặt tài khoản – dạng các mục */
+.ac-sec-h { color: #64748b; font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.ac-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ac-row b, .ac-row small { display: block; } .ac-row small { color: #64748b; font-size: 13px; margin-top: 2px; }
+.ac-btn.sm { padding: 8px 16px; font-size: 13.5px; }
+.ac-pwform { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.ac-forgot { align-self: flex-end; margin-top: -6px; font-size: 12.5px; }
+.ac-actions { display: flex; justify-content: flex-end; gap: 8px; } .ac-actions .ac-btn { padding: 10px 18px; }
 
 /* Gói trong menu chuyển không gian */
 .sp-plan { display: flex; align-items: center; gap: 8px; margin: 6px 4px 2px; padding: 10px 8px 4px; border-top: 1px solid var(--line); }

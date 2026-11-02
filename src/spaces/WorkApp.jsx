@@ -1,9 +1,8 @@
 // ONTA WORK – không gian công việc kiểu Linear/Jira: dự án, việc, Kanban kéo thả, việc của tôi, thành viên.
 import { useEffect, useMemo, useState } from "react";
-import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
+import { SpaceSwitcher, UserMenu, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
 import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments, Overview } from "./WorkTools.jsx";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
@@ -142,7 +141,6 @@ function Projects({ w, onOpenProject }) {
 
 export default function WorkApp() {
   const w = useWorkspace("work");
-  const { actions } = useApp();
   const { query } = useRoute();
   const view = ["home", "my", "board", "load", "standup", "projects", "team"].includes(query.v) ? query.v : "home";
   const [open, setOpen] = useState(null);
@@ -165,7 +163,7 @@ export default function WorkApp() {
   if (!w.ws) {
     return (
       <div className="w-app w-gate-wrap">
-        <div className="w-gate-top"><SpaceSwitcher current="work" dark /></div>
+        <div className="w-gate-top"><SpaceSwitcher current="work" dark /><UserMenu dark size={34} /></div>
         <WorkspaceGate type="work" onCreate={w.create} onJoin={w.join}
           copy={{ title: "Tạo không gian làm việc", text: "Một nơi cho dự án, việc, người phụ trách và deadline của cả team.", createTitle: "Tạo workspace mới", placeholder: "VD: Team Marketing", createBtn: "Tạo workspace" }} />
       </div>
@@ -193,9 +191,7 @@ export default function WorkApp() {
           </div>
         )}
         <div className="w-side-foot">
-          <Face id={w.user.id} name={w.user.name} size={28} />
-          <span><b>{w.user.name}</b><small>{w.user.email}</small></span>
-          <button title="Đăng xuất" onClick={() => { actions.signOut(); navigate("/"); }}>⎋</button>
+          <UserMenu dark up size={28} showName />
         </div>
       </aside>
 

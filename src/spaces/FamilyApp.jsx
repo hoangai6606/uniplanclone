@@ -1,9 +1,8 @@
 // ONTA FAMILY – không gian gia đình: việc nhà lặp theo thứ, đi chợ, lịch chung, thành viên.
 import { useMemo, useState } from "react";
-import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, useWorkspace, WorkspaceGate, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
+import { SpaceSwitcher, UserMenu, useWorkspace, WorkspaceGate, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
 import { Meals, Stars, SLOTS, starsOf } from "./FamilyTools.jsx";
 
 const DOW = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -73,7 +72,6 @@ function ChoreForm({ f, onClose }) {
 
 export default function FamilyApp() {
   const f = useWorkspace("family");
-  const { actions } = useApp();
   const { query } = useRoute();
   const tab = ["today", "chores", "meals", "shop", "calendar", "home"].includes(query.v) ? query.v : "today";
   const go = v => navigate(`/app/family?v=${v}`, { replace: true });
@@ -95,7 +93,7 @@ export default function FamilyApp() {
   if (!f.ws) {
     return (
       <div className="f-app f-gate-wrap">
-        <div className="f-gate-top"><SpaceSwitcher current="family" /></div>
+        <div className="f-gate-top"><SpaceSwitcher current="family" /><UserMenu size={38} /></div>
         <WorkspaceGate type="family" onCreate={f.create} onJoin={f.join}
           copy={{ title: "Tạo tổ ấm của bạn", text: "Chia việc nhà, lịch chung và danh sách đi chợ cho cả nhà – ai cũng thấy, không ai quên.", createTitle: "Tạo nhà mới", placeholder: "VD: Nhà mình", createBtn: "Tạo nhà" }} />
       </div>
@@ -114,7 +112,7 @@ export default function FamilyApp() {
           <select value={f.ws.id} onChange={e => f.select(e.target.value)}>{f.list.map(x => <option key={x.id} value={x.id}>🏡 {x.name}</option>)}</select>
         </div>
         <div className="f-members">{f.members.slice(0, 5).map(m => <Face key={m.id} id={m.id} name={m.name} size={34} ring="#fff" />)}</div>
-        <button className="f-out" title="Đăng xuất" onClick={() => { actions.signOut(); navigate("/"); }}>Đăng xuất</button>
+        <UserMenu size={38} />
       </header>
 
       <nav className="f-tabs">{TABS.map(([id, ic, t, n]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}><span>{ic}</span>{t}{n ? <em>{n}</em> : null}</button>)}</nav>

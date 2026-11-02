@@ -30,7 +30,6 @@ export function SpaceSwitcher({ current, dark = false }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
-  const { isAdmin, plan, mode, user } = useApp();
   const s = SPACES[current];
   return (
     <div className={`sp-switch ${dark ? "dark" : ""}`} ref={ref}>
@@ -49,12 +48,46 @@ export function SpaceSwitcher({ current, dark = false }) {
               {id === current && <em>✓</em>}
             </button>
           ))}
-          <div className="sp-plan">
-            <span className={`sp-plan-b ${plan?.tier}`}>{plan?.tier === "pro" ? "Pro" : "Free"}</span>
-            <small>{plan?.tier === "pro" ? `Hết hạn ${shortDate(plan.until)}` : "Gói miễn phí"}</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Có hiện lối vào Trang quản trị không (admin, hoặc chủ sở hữu chưa xác minh email). */
+export function useShowAdmin() {
+  const { isAdmin, mode, user } = useApp();
+  return Boolean(isAdmin || (mode === "firebase" && isOwnerEmail(user?.email)));
+}
+
+// ---------- Menu avatar: tài khoản, quản trị, đăng xuất (giống các web phổ biến) ----------
+export function UserMenu({ dark = false, up = false, size = 32, showName = false }) {
+  const { user, plan, actions } = useApp();
+  const showAdmin = useShowAdmin();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  const go = to => { setOpen(false); navigate(to); };
+  return (
+    <div className={`um ${dark ? "dark" : ""} ${up ? "up" : ""}`} ref={ref}>
+      <button className="um-btn" onClick={() => setOpen(o => !o)} aria-label="Tài khoản" aria-expanded={open}>
+        <Face id={user.id} name={user.name} size={size} />
+        {showName && <span className="um-name"><b>{user.name}</b><small>{user.email}</small></span>}
+      </button>
+      {open && (
+        <div className="um-menu" role="menu">
+          <div className="um-h">
+            <b>{user.name}</b><small>{user.email}</small>
+            <span className={`sp-plan-b ${plan?.tier}`}>{plan?.tier === "pro" ? `Pro · đến ${shortDate(plan.until)}` : "Gói Free"}</span>
           </div>
-          <button className="sp-admin" onClick={() => { setOpen(false); navigate("/account"); }}><span className="sp-switch-ic">👤</span><span><b>Tài khoản</b><small>Đổi mật khẩu, gói</small></span></button>
-          {(isAdmin || (mode === "firebase" && isOwnerEmail(user?.email))) && <button className="sp-admin" onClick={() => { setOpen(false); navigate("/admin"); }}><span className="sp-switch-ic">🛡️</span><span><b>Trang quản trị</b><small>Người dùng & gói</small></span></button>}
+          <button role="menuitem" onClick={() => go("/account")}>⚙️ Cài đặt tài khoản</button>
+          {showAdmin && <button role="menuitem" onClick={() => go("/admin")}>🛡️ Trang quản trị</button>}
+          <div className="um-sep" />
+          <button role="menuitem" className="out" onClick={() => { setOpen(false); actions.signOut(); navigate("/"); }}>⎋ Đăng xuất</button>
         </div>
       )}
     </div>

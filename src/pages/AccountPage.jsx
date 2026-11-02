@@ -17,7 +17,7 @@ function PwInput({ id, label, value, onChange, show, auto, error }) {
   );
 }
 
-function ChangePassword() {
+function ChangePassword({ onClose, onForgot }) {
   const { backend, notify } = useApp();
   const [f, setF] = useState({ current: "", next: "", again: "" });
   const [show, setShow] = useState(false);
@@ -38,8 +38,8 @@ function ChangePassword() {
     setBusy(true);
     try {
       await backend.changePassword(f.current, f.next);
-      setF({ current: "", next: "", again: "" }); setDone(true);
-      notify("Đã đổi mật khẩu", "success");
+      notify("Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.", "success");
+      onClose(true);
     } catch (err) {
       const msg = err?.message || "Không đổi được mật khẩu.";
       if (msg.includes("hiện tại")) setErrors({ current: msg }); else notify(msg, "error");
@@ -48,53 +48,71 @@ function ChangePassword() {
 
   const strength = f.next.length >= 10 && /\d/.test(f.next) && /[a-zA-Z]/.test(f.next) ? "Mạnh" : f.next.length >= 8 ? "Trung bình" : f.next ? "Yếu" : "";
   return (
-    <form className="ac-card" onSubmit={submit} noValidate>
+    <form className="ac-pwform" onSubmit={submit} noValidate>
       <div className="ac-card-h"><b>Đổi mật khẩu</b><button type="button" className="ac-link" onClick={() => setShow(s => !s)}>{show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button></div>
       <PwInput id="ac-cur" label="Mật khẩu hiện tại" value={f.current} onChange={set("current")} show={show} auto="current-password" error={errors.current} />
+      <button type="button" className="ac-link ac-forgot" onClick={onForgot}>Quên mật khẩu hiện tại?</button>
       <PwInput id="ac-new" label="Mật khẩu mới" value={f.next} onChange={set("next")} show={show} auto="new-password" error={errors.next} />
       {strength && !errors.next && <small className={`ac-strength s-${strength === "Mạnh" ? 3 : strength === "Trung bình" ? 2 : 1}`}>Độ mạnh: {strength}{strength !== "Mạnh" ? " – nên dùng từ 10 ký tự, có cả chữ và số" : ""}</small>}
       <PwInput id="ac-again" label="Nhập lại mật khẩu mới" value={f.again} onChange={set("again")} show={show} auto="new-password" error={errors.again} />
-      {done && <div className="ac-ok">✓ Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.</div>}
-      <button className="ac-btn primary" disabled={busy}>{busy ? "Đang đổi…" : "Đổi mật khẩu"}</button>
+      <div className="ac-actions">
+        <button type="button" className="ac-btn ghost" onClick={() => onClose(false)}>Huỷ</button>
+        <button className="ac-btn primary" disabled={busy}>{busy ? "Đang đổi…" : "Lưu mật khẩu mới"}</button>
+      </div>
     </form>
   );
 }
 
-function ResetByEmail({ email }) {
-  const { backend, notify } = useApp();
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const send = async () => {
-    setBusy(true);
-    try { await backend.resetPassword(email); setSent(true); } catch (e) { notify(e?.message || "Không gửi được email.", "error"); } finally { setBusy(false); }
+// Mục Bảo mật: chỉ hiện một dòng "Mật khẩu"; bấm Đổi mới mở form.
+function Security({ email }) {
+  const { backend, notify, mode } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [changedAt, setChangedAt] = useState(null);
+  const [resetSent, setResetSent] = useState(false);
+  const forgot = async () => {
+    if (!window.confirm(`Gửi đường dẫn đặt lại mật khẩu tới ${email}?`)) return;
+    try { await backend.resetPassword(email); setResetSent(true); setEditing(false); }
+    catch (e) { notify(e?.message || "Không gửi được email.", "error"); }
   };
   return (
-    <div className="ac-card">
-      <div className="ac-card-h"><b>Quên mật khẩu hiện tại?</b></div>
-      <p className="ac-sub">ONTA gửi đường dẫn đặt lại mật khẩu tới <b>{email}</b>. Bấm đường dẫn trong thư để đặt mật khẩu mới.</p>
-      {sent && <div className="ac-ok">Đã gửi. Thư từ <b>noreply@uniplan-c759d.firebaseapp.com</b> – nếu không thấy trong Hộp thư đến, xem mục <b>Thư rác</b>, tab <b>Quảng cáo / Cập nhật</b>, hoặc tìm “uniplan-c759d”. Thư có thể đến chậm vài phút.</div>}
-      <button className="ac-btn ghost" disabled={busy} onClick={send}>{busy ? "Đang gửi…" : sent ? "Gửi lại" : "Gửi email đặt lại mật khẩu"}</button>
-    </div>
+    <section className="ac-card">
+      <div className="ac-sec-h">Bảo mật</div>
+      {mode === "demo" ? <p className="ac-sub">Chế độ demo đăng nhập bằng tài khoản mẫu, không dùng mật khẩu.</p> : editing
+        ? <ChangePassword onClose={ok => { setEditing(false); if (ok) setChangedAt(new Date()); }} onForgot={forgot} />
+        : (
+          <div className="ac-row">
+            <span><b>Mật khẩu</b><small>{changedAt ? `Đã đổi lúc ${changedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : "••••••••••"}</small></span>
+            <button className="ac-btn ghost sm" onClick={() => { setEditing(true); setResetSent(false); }}>Đổi</button>
+          </div>
+        )}
+      {resetSent && <div className="ac-ok">Đã gửi đường dẫn đặt lại tới <b>{email}</b>. Thư từ noreply@uniplan-c759d.firebaseapp.com – xem cả Thư rác nếu không thấy.</div>}
+    </section>
   );
 }
 
 export default function AccountPage() {
-  const { user, plan, mode, actions } = useApp();
+  const { user, plan } = useApp();
   const back = () => navigate(`/app/${getSpace()}`);
   return (
     <div className="ac-app">
       <header className="ac-top"><div className="ad-brand"><Mark size={30} /><b>ONTA</b></div><button className="ad-btn ghost" onClick={back}>← Về ứng dụng</button></header>
       <main className="ac-main">
-        <h1>Tài khoản</h1>
-        <div className="ac-card ac-me">
-          <Face id={user.id} name={user.name} size={56} />
-          <span><b>{user.name}</b><small>{user.email}</small></span>
-          <span className={`ad-badge ${plan.tier === "pro" ? "pro" : ""}`}>{plan.tier === "pro" ? `Pro · đến ${formatDate(plan.until)}` : "Gói Free"}</span>
-        </div>
-        {mode === "demo"
-          ? <div className="ac-card"><p className="ac-sub">Chế độ demo đăng nhập bằng tài khoản mẫu, không dùng mật khẩu.</p></div>
-          : <><ChangePassword /><ResetByEmail email={user.email} /></>}
-        <button className="ac-btn ghost danger" onClick={() => { actions.signOut(); navigate("/"); }}>Đăng xuất</button>
+        <h1>Cài đặt tài khoản</h1>
+        <section className="ac-card">
+          <div className="ac-sec-h">Hồ sơ</div>
+          <div className="ac-me">
+            <Face id={user.id} name={user.name} size={52} />
+            <span><b>{user.name}</b><small>{user.email}</small></span>
+          </div>
+        </section>
+        <section className="ac-card">
+          <div className="ac-sec-h">Gói dịch vụ</div>
+          <div className="ac-row">
+            <span><b>{plan.tier === "pro" ? "ONTA Pro" : "ONTA Free"}</b><small>{plan.tier === "pro" ? `Hết hạn ${formatDate(plan.until)}` : "Gói miễn phí"}</small></span>
+            <span className={`ad-badge ${plan.tier === "pro" ? "pro" : ""}`}>{plan.tier === "pro" ? "Pro" : "Free"}</span>
+          </div>
+        </section>
+        <Security email={user.email} />
       </main>
     </div>
   );
