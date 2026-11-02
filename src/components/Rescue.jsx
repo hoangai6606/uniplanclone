@@ -47,12 +47,18 @@ export function ScoreRing({ score, level, size = 46 }) {
 export function ForecastStrip({ project, forecast: f, compact = false }) {
   const today = todayStr();
   const v = verdict(f);
-  const end = [project.deadline, f.finish].filter(Boolean).sort().pop() || today;
-  const span = Math.max(1, daysBetween(today, end) + 1);
-  const pos = d => `${Math.min(100, Math.max(0, (daysBetween(today, d) / span) * 100))}%`;
+  // Thanh thời gian bắt đầu từ ngày sớm nhất (deadline đã qua thì bắt đầu từ deadline) để các mốc không chồng lên nhau
+  const start = [today, project.deadline].filter(Boolean).sort()[0];
+  const end = [project.deadline, f.finish, today].filter(Boolean).sort().pop();
+  const span = Math.max(1, daysBetween(start, end) + 1);
+  const pct = d => Math.min(100, Math.max(0, (daysBetween(start, d) / span) * 100));
+  const pos = d => `${pct(d)}%`;
+  // Nhãn sát mép thì canh vào trong; deadline sát "Hôm nay" thì đưa nhãn deadline lên trên
+  const edge = d => (pct(d) < 10 ? "edge-l" : pct(d) > 90 ? "edge-r" : "");
+  const overdue = f.daysLeft != null && f.daysLeft < 0;
 
   const status = { bad: "Trễ hạn", warn: "Sát nút", ok: "Đúng tiến độ" }[v.tone];
-  const safe = f.safeDeadline && f.safeDeadline < project.deadline ? f.safeDeadline : null;
+  const safe = f.safeDeadline && f.safeDeadline < project.deadline && f.safeDeadline >= today ? f.safeDeadline : null;
   const sub = !f.finish ? v.text
     : f.slack < 0 ? `Trễ ${-f.slack} ngày so với deadline ${formatShort(project.deadline)}`
       : safe && f.safeSlack < 0 ? `Kịp deadline ${formatShort(project.deadline)} nhưng qua hạn an toàn ${formatShort(safe)} – không còn thời gian ghép bài, sửa lỗi`
@@ -69,8 +75,8 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
           <div className="eta-sub">{sub}</div>
         </div>
         <div className="eta-side">
-          <b>{f.daysLeft == null ? "—" : Math.max(0, f.daysLeft)}</b>
-          <span>{f.daysLeft < 0 ? "đã qua deadline" : "ngày đến deadline"}</span>
+          <b>{f.daysLeft == null ? "—" : Math.abs(f.daysLeft)}</b>
+          <span>{overdue ? "ngày đã quá deadline" : f.daysLeft === 0 ? "deadline là hôm nay" : "ngày đến deadline"}</span>
           {!compact && f.lateCount > 0 && <small>{f.lateCount}/{f.openCount} việc dự kiến trễ</small>}
         </div>
       </div>
@@ -78,10 +84,11 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
         <div className="fc-track" aria-label="Dòng thời gian dự báo">
           <div className="fc-fill" style={{ width: pos(f.finish) }} />
           {f.slack < 0 && <div className="fc-over" style={{ left: pos(project.deadline), width: `calc(${pos(f.finish)} - ${pos(project.deadline)})` }} />}
-          <i className="fc-mark today" style={{ left: 0 }}><em>Hôm nay</em></i>
-          {safe && <i className="fc-mark safe" style={{ left: pos(safe) }} title="Hạn an toàn: nhóm nên xong trước ngày này"><em>An toàn {formatShort(safe)}</em></i>}
-          <i className="fc-mark deadline" style={{ left: pos(project.deadline) }}><em>Deadline {formatShort(project.deadline)}</em></i>
-          <i className="fc-mark finish" style={{ left: pos(f.finish) }}><em>Về đích {formatShort(f.finish)}</em></i>
+          {overdue && <div className="fc-past" style={{ width: pos(today) }} title="Khoảng đã quá deadline" />}
+          <i className={`fc-mark today ${overdue ? edge(today) || "mid" : ""}`} style={{ left: pos(today) }}><em>Hôm nay</em></i>
+          {safe && <i className={`fc-mark safe ${edge(safe)}`} style={{ left: pos(safe) }} title="Hạn an toàn: nhóm nên xong trước ngày này"><em>An toàn {formatShort(safe)}</em></i>}
+          <i className={`fc-mark deadline ${edge(project.deadline)}`} style={{ left: pos(project.deadline) }}><em>Deadline {formatShort(project.deadline)}</em></i>
+          <i className={`fc-mark finish ${edge(f.finish)}`} style={{ left: pos(f.finish) }}><em>Về đích {formatShort(f.finish)}</em></i>
         </div>
       )}
     </div>
@@ -564,7 +571,7 @@ export function TodayBoard({ project }) {
       <div className="tb-cols">
         <div className="tb-col">
           <div className="tb-col-head"><i className="tb-dot blue" />Việc của hôm nay <em>{todayWork.length}</em></div>
-          {todayWork.length ? todayWork.map(t => <Row key={t.id} t={t} right={`~${Math.min(DAILY_HOURS, Math.ceil(f.tasks[t.id].remaining))} giờ`} />)
+          {todayWork.length ? todayWork.map(t => <Row key={t.id} t={t} right={`≈${Math.min(DAILY_HOURS, Math.ceil(f.tasks[t.id].remaining))} giờ`} />)
             : <div className="tb-empty">Không có việc nào xếp cho hôm nay.</div>}
         </div>
         <div className="tb-col">

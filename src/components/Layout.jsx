@@ -114,6 +114,7 @@ function Sidebar() {
                   <Avatar name={u.name} id={u.id} size={26} /><span>{u.name}<small>{u.hint || u.email}</small></span>
                 </button>
               ))}
+              {mode === "demo" && <button onClick={() => { if (!window.confirm("Khôi phục dữ liệu mẫu? Mọi thay đổi trong bản demo sẽ bị xoá và ngày tháng được tính lại theo hôm nay.")) return; setMenu(false); actions.resetDemo().then(() => navigate("/auth/education")); }}><span className="e-ic acc">↺</span><span>Khôi phục dữ liệu mẫu<small>Làm mới ngày tháng theo hôm nay</small></span></button>}
               <button onClick={() => { setMenu(false); navigate("/account"); }}><span className="e-ic acc">⚙️</span><span>Cài đặt tài khoản</span></button>
               <button onClick={() => { setMenu(false); navigate("/bang-gia"); }}><span className="e-ic acc">💎</span><span>Bảng giá</span></button>
               {showAdmin && <button onClick={() => { setMenu(false); navigate("/admin"); }}><span className="e-ic acc">🛡️</span><span>Trang quản trị</span></button>}
