@@ -6,7 +6,7 @@ import { Mark } from "./components/Brand.jsx";
 import { useEffect } from "react";
 import WorkApp from "./spaces/WorkApp.jsx";
 import FamilyApp from "./spaces/FamilyApp.jsx";
-import { Welcome, SpaceIntro, AuthPage, PricingPage } from "./pages/Public.jsx";
+import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -69,6 +69,7 @@ export default function App() {
     let el;
     if (path === "/" || path === "/welcome") el = <Welcome />;
     else if (path === "/bang-gia") el = <PricingPage />;
+    else if (path === "/demo") el = <DemoGuide />;
     else if (path === "/education" || path === "/work" || path === "/family") el = <SpaceIntro key={path} space={path.slice(1)} />;
     else if (authSpace && isSpace(authSpace)) el = <AuthPage key={authSpace} space={authSpace} />;
     else {
@@ -98,6 +99,7 @@ export default function App() {
   if (path === "/app/family") return (<><FamilyApp /><Toast /></>);
   if (path === "/admin") return (<><AdminPage /><Toast /></>);
   if (path === "/bang-gia") return (<><PricingPage /><Toast /></>);
+  if (path === "/demo") return (<><DemoGuide /><Toast /></>);
   if (path === "/account") return (<><AccountPage /><Toast /></>);
 
   const page = resolve(path, user);

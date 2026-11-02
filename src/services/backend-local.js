@@ -2,6 +2,7 @@
 // Có cùng giao diện (API) với backend-firebase.js nên giao diện React không cần biết đang dùng loại nào.
 // Mẹo: mở 2 tab, đăng nhập 2 tài khoản khác nhau – dữ liệu tự đồng bộ giữa các tab.
 import { buildSeed, buildDemoBilling, DEMO_USERS } from "./seed.js";
+import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
 
@@ -50,15 +51,29 @@ function withDemoBilling(data) {
   return data;
 }
 
+// Bổ sung một lần 3 nhóm trình diễn Free / Plus / Pro (cả với dữ liệu demo cũ).
+function withShowcase(data) {
+  if (data.showcaseSeeded) return data;
+  const sc = buildShowcase();
+  data.users[sc.user.id] ||= sc.user;
+  for (const k of ["projects", "tasks", "billing", "questions", "requirements"]) data[k] = { ...(data[k] || {}), ...sc[k] };
+  data.studyStats = { ...(data.studyStats || {}), u_demo: { ...(data.studyStats?.u_demo || {}), ...sc.studyStats.u_demo } };
+  data.activity ||= {};
+  for (const pid of Object.keys(sc.projects)) data.activity[pid] ||= [];
+  data.showcaseSeeded = true;
+  safeSet(localStorage, DB_KEY, JSON.stringify(data));
+  return data;
+}
+
 function load() {
   const raw = safeGet(localStorage, DB_KEY);
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      if (parsed.version === 2) return withDemoBilling(withSampleAnnouncements(parsed));
+      if (parsed.version === 2) return withShowcase(withDemoBilling(withSampleAnnouncements(parsed)));
     } catch { /* dữ liệu hỏng → tạo lại */ }
   }
-  return withDemoBilling(buildSeed());
+  return withShowcase(withDemoBilling(buildSeed()));
 }
 
 let db = load();
@@ -140,8 +155,8 @@ export const backend = {
   },
 
   demoUsers() {
-    return DEMO_USERS.filter(u => db.users[u.id]).concat(
-      Object.values(db.users).filter(u => !DEMO_USERS.some(d => d.id === u.id)).map(u => ({ ...u, hint: "Tài khoản bạn tạo" }))
+    return [SHOWCASE_USER, ...DEMO_USERS].filter(u => db.users[u.id]).concat(
+      Object.values(db.users).filter(u => u.id !== SHOWCASE_USER.id && !DEMO_USERS.some(d => d.id === u.id)).map(u => ({ ...u, hint: "Tài khoản bạn tạo" }))
     );
   },
 
@@ -187,7 +202,7 @@ export const backend = {
   },
 
   async resetDemo() {
-    db = withDemoBilling(buildSeed());
+    db = withShowcase(withDemoBilling(buildSeed()));
     persist();
     setSession(null);
   },

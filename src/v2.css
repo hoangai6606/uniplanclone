@@ -848,6 +848,25 @@
   .late-plan { padding: 14px; } .lp2-tabs { display: flex; width: 100%; } .lp2-tabs button { flex: 1; }
 }
 
+/* Trang hướng dẫn demo 3 gói */
+.pg-demo { background: #fbfbfd; }
+.dg-warn { max-width: 640px; margin: 18px auto 0; padding: 12px 16px; color: #92400e; background: #fef3c7; border-radius: 12px; font-size: 14px; } .dg-warn a { color: #b45309; font-weight: 800; }
+.dg-list { display: flex; flex-direction: column; gap: 22px; padding-bottom: 60px; }
+.dg-card { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr); gap: 18px 28px; padding: 26px; background: white; border: 1px solid var(--line); border-left: 5px solid #64748b; border-radius: 22px; }
+.dg-card.plus { border-left-color: #2563eb; } .dg-card.pro { border-left-color: #7c3aed; }
+.dg-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.dg-head h2 { margin: 4px 0; font-size: 24px; letter-spacing: -.02em; } .dg-head p { color: #475569; font-size: 14.5px; line-height: 1.55; }
+.dg-problem { padding: 10px 12px; background: #f8fafc; border-radius: 12px; } .dg-head .pg-btn { margin-top: 6px; }
+.dg-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: dg; }
+.dg-steps li { counter-increment: dg; position: relative; padding: 12px 14px 12px 52px; background: #f8fafc; border-radius: 14px; }
+.dg-steps li::before { content: counter(dg); position: absolute; left: 14px; top: 12px; display: grid; place-items: center; width: 26px; height: 26px; color: white; background: #0f172a; border-radius: 50%; font-weight: 900; font-size: 13px; }
+.dg-card.plus .dg-steps li::before { background: #2563eb; } .dg-card.pro .dg-steps li::before { background: #7c3aed; }
+.dg-steps b { display: block; font-size: 14.5px; } .dg-steps span { display: block; margin-top: 3px; color: #475569; font-size: 13.5px; line-height: 1.55; }
+.dg-sample { grid-column: 2; padding: 12px 14px; background: #eff6ff; border-radius: 14px; } .dg-sample > div { display: flex; justify-content: space-between; } .dg-sample .ac-link { color: #2563eb; }
+.dg-sample pre { margin: 6px 0 0; font-family: inherit; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.dg-card .pr-value { grid-column: 1 / -1; }
+@media (max-width: 860px) { .dg-card { grid-template-columns: 1fr; padding: 18px; } .dg-sample { grid-column: auto; } }
+
 /* Project Studio */
 .ps-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ps-ready { display: flex; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 16px; }

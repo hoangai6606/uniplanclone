@@ -6,6 +6,7 @@ import { Avatar } from "../components/ui.jsx";
 import { Logo, Mark } from "../components/Brand.jsx";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
 import { navigate, useRoute } from "../lib/router.js";
+import { copyText } from "../lib/utils.js";
 import { SPACES, SPACE_IDS, setSpace, getSpace } from "../lib/spaces.js";
 import { TIERS, publicFeatures, STATUS_LABEL, formatVnd } from "../lib/plans.js";
 
@@ -22,6 +23,7 @@ function TopBar({ space, dark }) {
         <nav className="pg-links">
           {SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)} className={space === id ? "on" : ""}>{SPACES[id].icon} {SPACES[id].name}</a>)}
           <a href="#/bang-gia" onClick={go("/bang-gia")} className={space === "pricing" ? "on" : ""}>💎 Bảng giá</a>
+          <a href="#/demo" onClick={go("/demo")} className={space === "demo" ? "on" : ""}>🎬 Demo 3 gói</a>
         </nav>
         <div className="pg-bar-cta">
           {user ? <button className="pg-btn solid" onClick={go("/app/" + getSpace())}>Vào ứng dụng →</button> : <>
@@ -367,6 +369,7 @@ export function PricingPage() {
         <span className="pg-eyebrow">BẢNG GIÁ</span>
         <h1>Gói nào cũng làm nhóm được.</h1>
         <p>Gói cao hơn giải quyết công việc phức tạp hơn – không phải được thêm người. Gói gắn theo từng nhóm, mọi thành viên dùng chung.</p>
+        <div className="home-cta"><button className="pg-btn ghost lg" onClick={go("/demo")}>🎬 Xem demo từng gói với dữ liệu mẫu</button></div>
       </section>
 
       <section className="pg-wrap pr-cards">
@@ -414,6 +417,90 @@ export function PricingPage() {
             <button onClick={() => setOpen(open === i ? -1 : i)}><b>{q}</b><span>{open === i ? "−" : "+"}</span></button>
             {open === i && <p>{a}</p>}
           </div>
+        ))}
+      </section>
+      <Foot />
+    </div>
+  );
+}
+
+/* ---------- Hướng dẫn demo 3 gói (dữ liệu trình diễn chỉ có ở chế độ demo) ---------- */
+export const DEMO_SITE = "https://onta-demo.vercel.app";
+const SAMPLE_NOTES = "Định giá thâm nhập là đặt giá **thấp** để nhanh chóng chiếm thị phần.\nĐịnh giá hớt váng đặt giá **cao** ngay khi ra mắt sản phẩm mới.\nKênh phân phối **trực tiếp** là bán thẳng từ nhà sản xuất tới người tiêu dùng.\nChiến lược **kéo** tập trung quảng cáo tới người tiêu dùng cuối.";
+const DEMOS = [
+  {
+    tier: "free", title: "Free · Cứu tiến độ", group: "DEMO FREE · Báo cáo Kinh tế vi mô", go: "/projects/p_demo_free?tab=rescue",
+    problem: "Còn 3 ngày tới deadline nhưng khối lượng còn khoảng 30 giờ – chia lại việc trong nhóm cũng không đủ; Lan đã 4 ngày không cập nhật.",
+    steps: [
+      ["Xem “Dự báo về đích” ở đầu trang", "ONTA cho biết nhóm về đích ngày nào và trễ bao nhiêu ngày – trước khi quá muộn."],
+      ["Xem thẻ “Có đường nhanh hơn” (chia lại việc)", "ONTA thử giao lại / chia đôi việc giữa các thành viên – vẫn trễ, nên chuyển sang bước tiếp theo."],
+      ["Kéo xuống thẻ “Chia lại việc vẫn chưa đủ…” → tab Cắt bớt phạm vi", "ONTA chọn sẵn 2 việc ưu tiên thấp (Thiết kế slide, Phụ lục) – việc quan trọng như Tổng hợp báo cáo không bị chọn – và cho thấy gác 2 việc này thì kịp hạn. Bấm “Tạm gác” – dự báo đổi sang kịp hạn ngay; việc gác nằm ở mục “Đang tạm gác”, đưa trở lại được."],
+      ["(Nếu không muốn bỏ việc nào) tab “Xin gia hạn”", "Thư gửi Cô Thu Hạnh đã soạn sẵn từ tiến độ thật: phần đã xong, phần còn lại, ngày dự kiến xong. Bấm Sao chép."],
+      ["Lên đầu trang, mục “Hôm nay nhóm cần làm gì?” → “Gửi bản tin vào Zalo”, “Nhắc tất cả”", "Bản tin tiến độ copy sẵn để dán vào nhóm; Lan (im lặng 4 ngày) nhận lời nhắc trong ONTA."]
+    ],
+    value: "Nhóm trưởng không phải tự tính, tự soạn: biết sớm sẽ trễ, có ngay 2 lối ra và lời nhắc đúng người."
+  },
+  {
+    tier: "plus", title: "Plus · Exam Mission", group: "DEMO PLUS · Ôn thi Marketing căn bản", go: "/projects/p_demo_plus?tab=study",
+    problem: "Cả nhóm ôn chung nhưng mỗi người yếu một phần; ôn lại toàn bộ thì mất thời gian, vẫn sai chỗ cũ.",
+    steps: [
+      ["Mở “Hồ sơ ôn tập của tôi”", "10 câu, 3 chủ đề do nhóm góp. Bạn thấy “Chương 2 · STP” Chưa vững (20%), “Chương 1” đã Vững, 3 câu đang sai và 2 lỗi đã sửa."],
+      ["Bấm “Luyện điểm yếu”", "ONTA chỉ đưa lại đúng các câu bạn từng sai và chủ đề yếu – trả lời đúng thì cuối bài báo “đã sửa được N lỗi sai trước đây”."],
+      ["Tab “Ngân hàng câu hỏi” → “Tạo câu hỏi từ ghi chú”, dán đoạn mẫu bên dưới", "Mỗi **từ khoá** thành một câu hỏi điền khuyết, đáp án sai lấy từ các từ khoá khác – có ngay 4 câu mới."],
+      ["Quay lại Hồ sơ → “Lên lịch ôn” chủ đề yếu trước ngày thi", "Buổi ôn hiện trong Việc của tôi, Lịch và chọn được trong Pomodoro."]
+    ],
+    sample: SAMPLE_NOTES,
+    value: "Mỗi người ôn đúng chỗ mình yếu và kiểm tra được mình đã thật sự sửa lỗi hay chưa."
+  },
+  {
+    tier: "pro", title: "Pro · Kiểm tra yêu cầu + Hoàn thiện đồ án", group: "DEMO PRO · Đồ án Thương mại điện tử", go: "/projects/p_demo_pro?tab=requirements",
+    problem: "Đồ án sắp nộp: các phần đã xong nhưng không ai chắc bài đã đủ yêu cầu của đề, và nhóm trưởng phải tự ghép hồ sơ.",
+    steps: [
+      ["Tab “Yêu cầu đề bài”", "6 yêu cầu tách từ đề của Cô Thu Hạnh: 2 Đạt, 1 Còn thiếu (khảo sát mới 30/50 người – đã giao Đạt bổ sung), 1 Cần xem lại, 2 Chưa kiểm."],
+      ["Yêu cầu “Slide thuyết trình 12–15 trang” → bấm “Còn thiếu” → “Giao việc bổ sung” cho Lan", "Việc mới xuất hiện trong Bảng việc của nhóm và Việc của Lan; khi Lan nộp và bạn duyệt, ONTA nhắc kiểm tra lại yêu cầu."],
+      ["Tab “Hoàn thiện đồ án”", "Điểm sẵn sàng nộp và từng mục chưa ổn kèm tên người – ví dụ “Kế hoạch tài chính – Phương (chưa xong)”."],
+      ["Sắp lại dàn ý bằng ↑ ↓ → “Xuất hồ sơ đồ án (Word)”", "File Word có bìa, mục lục, từng phần kèm link bài gốc, bảng đối chiếu yêu cầu, bảng đóng góp."],
+      ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện đồ án", "Điểm sẵn sàng tăng lên ngay."]
+    ],
+    value: "Bài nộp đáp ứng đủ đề: thiếu ở đâu được giao đúng người sửa, và hồ sơ cuối gom sẵn trong một lần bấm."
+  }
+];
+
+export function DemoGuide() {
+  const { mode, actions, notify } = useApp();
+  const isDemo = mode === "demo";
+  const open = async d => {
+    try { await actions.signInDemo("u_demo"); setSpace("education"); navigate(d.go); }
+    catch { notify("Không vào được demo – thử bấm “Khôi phục dữ liệu mẫu” trong menu tài khoản.", "error"); }
+  };
+  const copySample = async () => { const ok = await copyText(SAMPLE_NOTES); notify(ok ? "Đã sao chép đoạn ghi chú mẫu." : "Không sao chép được.", ok ? "success" : "error"); };
+  return (
+    <div className="pg pg-demo">
+      <TopBar space="demo" />
+      <section className="pr-hero pg-wrap">
+        <span className="pg-eyebrow">DEMO 3 GÓI</span>
+        <h1>Thử từng gói với dữ liệu có sẵn</h1>
+        <p>Mỗi gói một nhóm mẫu đúng tình huống mà gói đó giải quyết. Bạn là nhóm trưởng của cả 3 nhóm. Dữ liệu chỉ nằm trên trình duyệt của bạn – thử thoải mái, “Khôi phục dữ liệu mẫu” trong menu tài khoản để làm lại từ đầu.</p>
+        {!isDemo && <div className="dg-warn">Bạn đang ở bản chạy thật (dữ liệu thật). Mở bản demo tại <a href={`${DEMO_SITE}/#/demo`}>{DEMO_SITE.replace("https://", "")}</a> để thử với dữ liệu mẫu.</div>}
+      </section>
+      <section className="pg-wrap dg-list">
+        {DEMOS.map((d, i) => (
+          <article key={d.tier} className={`dg-card ${d.tier}`}>
+            <div className="dg-head">
+              <span className={`tier-b ${d.tier}`}>{d.tier === "free" ? "Free" : d.tier === "plus" ? "Plus" : "Pro"}</span>
+              <h2>{i + 1}. {d.title}</h2>
+              <p><b>Nhóm mẫu:</b> {d.group}</p>
+              <p className="dg-problem"><b>Tình huống:</b> {d.problem}</p>
+              {isDemo && <button className="pg-btn solid lg" onClick={() => open(d)}>Vào demo →</button>}
+            </div>
+            <ol className="dg-steps">
+              {d.steps.map(([doIt, see]) => <li key={doIt}><b>{doIt}</b><span>{see}</span></li>)}
+            </ol>
+            {d.sample && (
+              <div className="dg-sample"><div><b>Đoạn ghi chú mẫu</b><button className="ac-link" onClick={copySample}>Sao chép</button></div><pre>{d.sample}</pre></div>
+            )}
+            <p className="pr-value"><b>Hiệu quả:</b> {d.value}</p>
+          </article>
         ))}
       </section>
       <Foot />
