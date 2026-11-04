@@ -7,9 +7,6 @@
 //   ANTHROPIC_API_KEY  (tuỳ chọn) để Claude viết lời nhắc theo hoàn cảnh từng người
 //   CRON_SECRET  chuỗi bí mật bất kỳ – Vercel gửi kèm khi chạy lịch
 //   APP_URL  (tuỳ chọn) mặc định https://onta-app.vercel.app
-import { initializeApp, cert, getApps } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { getAuth } from "firebase-admin/auth";
 import nodemailer from "nodemailer";
 import Anthropic from "@anthropic-ai/sdk";
 import { planDailyEmails, memberEmail, leaderEmail, defaultIntro } from "../src/lib/dailyNudge.js";
@@ -22,22 +19,40 @@ function todayVN() {
   return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-function firebase() {
+// firebase-admin chỉ nạp khi cần (không dùng firebase-admin/auth – không chạy được trên môi trường Vercel)
+let FieldValue;
+async function firebase() {
+  const { initializeApp, cert, getApps } = await import("firebase-admin/app");
+  const fsMod = await import("firebase-admin/firestore");
+  FieldValue = fsMod.FieldValue;
   if (!getApps().length) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT.trim();
     const json = JSON.parse(raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
     initializeApp({ credential: cert(json) });
   }
-  return { db: getFirestore(), auth: getAuth() };
+  return { db: fsMod.getFirestore() };
+}
+
+// Xác minh ID token Firebase bằng dịch vụ xác thực của Google (REST) → uid, hoặc null
+async function uidFromToken(token) {
+  const key = process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY;
+  if (!key) return null;
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(key)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token })
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return j.users?.[0]?.localId || null;
 }
 
 async function isAdminRequest(req) {
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!token || !process.env.FIREBASE_SERVICE_ACCOUNT) return false;
   try {
-    const { db, auth } = firebase();
-    const { uid } = await auth.verifyIdToken(token);
+    const uid = await uidFromToken(token);
+    if (!uid) return false;
     if (OWNER_UIDS.includes(uid)) return true;
+    const { db } = await firebase();
     return (await db.collection("admins").doc(uid).get()).exists;
   } catch { return false; }
 }
@@ -102,7 +117,12 @@ export default async function handler(req, res) {
 
   // Trạng thái cấu hình: chỉ cho biết biến nào còn thiếu, không lộ dữ liệu
   if (mode === "status") {
-    return res.status(200).json({ configured: !missing.length, missing, ai: Boolean(process.env.ANTHROPIC_API_KEY), cron: Boolean(process.env.CRON_SECRET) });
+    // Nạp thử thư viện máy chủ (không cần khoá) để biết môi trường chạy được trước khi cấu hình
+    const libs = {};
+    for (const [name, load] of [["firebase", () => import("firebase-admin/firestore")], ["email", () => import("nodemailer")]]) {
+      try { await load(); libs[name] = true; } catch (e) { libs[name] = e?.message || false; }
+    }
+    return res.status(200).json({ configured: !missing.length, missing, ai: Boolean(process.env.ANTHROPIC_API_KEY), cron: Boolean(process.env.CRON_SECRET), webKey: Boolean(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY), libs });
   }
   if (missing.length) return res.status(503).json({ error: "Máy chủ nhắc việc chưa được cấu hình", missing });
   if (!isCron && !(await isAdminRequest(req))) return res.status(401).json({ error: "Chỉ quản trị ONTA hoặc lịch chạy tự động mới gọi được" });
@@ -110,7 +130,7 @@ export default async function handler(req, res) {
   const appUrl = process.env.APP_URL || "https://onta-app.vercel.app";
   const today = todayVN();
   try {
-    const { db } = firebase();
+    const { db } = await firebase();
     const data = await loadData(db);
     // Không nhắc lại việc đã được nhắc qua email hôm nay (bấm Gửi 2 lần cũng không trùng)
     for (const list of Object.values(data.tasksByProject)) {
