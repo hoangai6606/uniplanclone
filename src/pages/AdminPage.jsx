@@ -64,8 +64,9 @@ const NEEDS = [
 ];
 
 function NudgeAdmin() {
-  const { backend, notify, mode } = useApp();
+  const { backend, notify, mode, user } = useApp();
   const [status, setStatus] = useState(null);
+  const [testTo, setTestTo] = useState(user?.email || "");
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState(null);
@@ -77,8 +78,9 @@ function NudgeAdmin() {
     if (m === "send" && !window.confirm("Gửi email nhắc việc ngay bây giờ cho tất cả người có việc cần nhắc?")) return;
     setBusy(m);
     try {
-      const r = await backend.callNudgeServer(m);
-      if (m === "send") { notify(`Đã gửi ${r.sent} email${r.failed?.length ? ` · ${r.failed.length} lỗi` : ""}.`, r.failed?.length ? "error" : "success"); setPreview(null); }
+      const r = await backend.callNudgeServer(m, m === "test" ? { to: testTo.trim() } : {});
+      if (m === "test") notify(`Đã gửi ${r.sent} email thử tới ${r.to} – mở hộp thư (xem cả Thư rác / Junk).`, "success");
+      else if (m === "send") { notify(`Đã gửi ${r.sent} email${r.failed?.length ? ` · ${r.failed.length} lỗi` : ""}.`, r.failed?.length ? "error" : "success"); setPreview(null); }
       else setPreview(r);
     } catch (e) { notify(e.message, "error"); } finally { setBusy(""); }
   };
@@ -105,11 +107,17 @@ function NudgeAdmin() {
               <li><b>Khoá Firebase:</b> console.firebase.google.com → dự án uniplan-c759d → ⚙ Project settings → Service accounts → <i>Generate new private key</i> → tải file .json.</li>
               <li><b>Gmail:</b> dùng một Gmail riêng cho ONTA. Bật xác minh 2 bước (myaccount.google.com → Bảo mật), rồi vào <i>Mật khẩu ứng dụng</i> tạo mật khẩu tên “ONTA” → được 16 ký tự.</li>
               <li><b>Khoá AI (tuỳ chọn):</b> console.anthropic.com → API Keys → Create key.</li>
-              <li><b>Dán vào Vercel:</b> vercel.com → dự án <i>uniplan</i> → Settings → Environment Variables, thêm: <code>FIREBASE_SERVICE_ACCOUNT</code> (dán toàn bộ nội dung file .json), <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>ANTHROPIC_API_KEY</code>, <code>CRON_SECRET</code> (gõ một chuỗi ngẫu nhiên bất kỳ, ví dụ 30 ký tự).</li>
+              <li><b>Dán vào Vercel:</b> vercel.com → dự án <i>uniplan</i> (ô có dòng onta-app.vercel.app – không phải onta-demo) → Settings → Environment Variables, thêm: <code>FIREBASE_SERVICE_ACCOUNT</code> (dán toàn bộ nội dung file .json), <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>ANTHROPIC_API_KEY</code>, <code>CRON_SECRET</code> (gõ một chuỗi ngẫu nhiên bất kỳ, ví dụ 30 ký tự).</li>
               <li>Báo lại để deploy lại – quay về tab này, các dòng phía trên chuyển sang ✓.</li>
             </ol>
             <p>Không gửi các khoá này qua chat hay Zalo – chỉ dán trực tiếp vào Vercel.</p>
           </details>
+          <div className="nd-test">
+            <b>Gửi thử trước khi gửi thật</b>
+            <small>Các email sáng nay (tối đa 5) gửi về một địa chỉ bạn chọn, tiêu đề có [THỬ]. Không ai khác nhận. Thử cả email trường (Outlook) để chắc thư không vào Junk.</small>
+            <div><input type="email" value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="email-cua-ban@gmail.com" aria-label="Địa chỉ nhận thư thử" />
+              <button className="ad-btn ghost" disabled={!status.configured || busy || !testTo.trim()} onClick={() => run("test")}>{busy === "test" ? "Đang gửi…" : "🧪 Gửi thử"}</button></div>
+          </div>
           <div className="nd-actions">
             <button className="ad-btn ghost" disabled={!status.configured || busy} onClick={() => run("preview")}>{busy === "preview" ? "Đang soạn…" : "👁 Xem trước email sáng nay"}</button>
             <button className="ad-btn primary" disabled={!status.configured || busy} onClick={() => run("send")}>{busy === "send" ? "Đang gửi…" : "✉ Gửi ngay"}</button>
@@ -117,6 +125,7 @@ function NudgeAdmin() {
           {preview && (
             <div className="nd-preview">
               <b>{preview.count ? `${preview.count} email sẽ được gửi (${preview.today})` : "Hôm nay không ai cần nhắc 🎉"}</b>
+              {preview.skipped > 0 && <small className="nd-skip">Bỏ qua {preview.skipped} địa chỉ không nhận được thư (tên miền gõ sai hoặc tài khoản thử nghiệm).</small>}
               {preview.emails?.map((e, i) => (
                 <div key={i} className="nd-mail">
                   <button onClick={() => setOpen(open === i ? null : i)}><span className={`nd-kind ${e.kind}`}>{e.kind === "leader" ? "Nhóm trưởng" : "Thành viên"}</span><span><b>{e.subject}</b><small>Tới {e.to}{e.ai ? " · lời nhắc do AI viết" : ""}</small></span><em>{open === i ? "−" : "+"}</em></button>

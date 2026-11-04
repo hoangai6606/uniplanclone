@@ -42,21 +42,23 @@ export function planDailyEmails({ projects, tasksByProject, users, today, appUrl
     if (p.leaderId && (issues.length || (f.finish && !f.onTrack) || waitingReview)) {
       (byLeader[p.leaderId] ||= []).push({
         projectId: p.id, projectName: p.name, deadline: p.deadline, finish: f.finish, onTrack: !f.finish || f.onTrack, slack: f.slack,
-        waitingReview, link: `${link}?tab=rescue`,
+        waitingReview, overdue: issues.filter(i => i.overdue).length, link: `${link}?tab=rescue`,
         issues: issues.map(i => ({ who: memberName(p, i.uid), title: i.title, reason: reasonOf(i) }))
       });
     }
   }
-  const wants = uid => users[uid]?.email && users[uid]?.preferences?.emailNudges !== false;
+  // Gửi tới email nhận nhắc riêng (vd. email trường Outlook) nếu người dùng đã đặt, không thì email đăng nhập
+  const inbox = uid => users[uid]?.preferences?.notifyEmail || users[uid]?.email;
+  const wants = uid => inbox(uid) && users[uid]?.preferences?.emailNudges !== false;
   return {
-    members: Object.entries(byMember).filter(([uid]) => wants(uid)).map(([uid, items]) => ({ uid, to: users[uid].email, name: users[uid].name || users[uid].email, items })),
-    leaders: Object.entries(byLeader).filter(([uid]) => wants(uid)).map(([uid, groups]) => ({ uid, to: users[uid].email, name: users[uid].name || users[uid].email, groups }))
+    members: Object.entries(byMember).filter(([uid]) => wants(uid)).map(([uid, items]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email, items })),
+    leaders: Object.entries(byLeader).filter(([uid]) => wants(uid)).map(([uid, groups]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email, groups }))
   };
 }
 
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const shell = (body, appUrl) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0f172a;max-width:560px">${body}
-<p style="color:#64748b;font-size:12px;margin-top:24px">Email tự động từ ONTA. Tắt email nhắc: ONTA → ảnh đại diện → Cài đặt tài khoản → Thông báo. <a href="${appUrl}">${esc(appUrl.replace(/^https?:\/\//, ""))}</a></p></div>`;
+<p style="color:#64748b;font-size:12px;margin-top:24px">Email tự động từ ONTA. Tắt email nhắc hoặc đổi email nhận: <a href="${appUrl}/#/account">Cài đặt tài khoản → Thông báo</a>. <a href="${appUrl}">${esc(appUrl.replace(/^https?:\/\//, ""))}</a></p></div>`;
 
 /** Email cho thành viên. `intro` là lời mở đầu (AI viết hoặc mẫu có sẵn). */
 export function memberEmail({ name, items, intro, appUrl }) {
@@ -66,7 +68,7 @@ export function memberEmail({ name, items, intro, appUrl }) {
   const html = shell(`<p>Chào ${esc(first)},</p><p>${esc(intro)}</p><ul>${items.map(i => `<li><b>${esc(i.title)}</b> <span style="color:#64748b">(${esc(i.projectName)})</span> – <span style="color:#b91c1c">${esc(i.reason)}</span>${i.waiting.length ? `<br><span style="color:#64748b">${esc(i.waiting.join(", "))} đang chờ phần này</span>` : ""}</li>`).join("")}</ul>
 <p><a href="${items[0].link}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Cập nhật tiến độ (10 giây)</a></p>`, appUrl);
   const late = items.filter(i => i.overdue).length;
-  return { subject: late ? `[ONTA] ${late} việc đang trễ – cần bạn cập nhật` : `[ONTA] ${items.length} việc cần bạn chú ý hôm nay`, text, html };
+  return { subject: `[ONTA] ${items.length} việc cần bạn cập nhật${late ? ` (${late} đã trễ hạn)` : " hôm nay"}`, text, html };
 }
 
 /** Lời mở đầu mẫu khi không dùng AI (hoặc AI lỗi). */
@@ -80,15 +82,18 @@ export function defaultIntro(items) {
 /** Email tóm tắt buổi sáng cho nhóm trưởng. */
 export function leaderEmail({ name, groups, today, appUrl }) {
   const first = name.split(" ").slice(-1)[0];
-  const status = g => g.onTrack ? "đang kịp hạn" : `dự kiến trễ ${-g.slack} ngày (về đích ${formatShort(g.finish)}, deadline ${formatShort(g.deadline)})`;
+  // Nhóm có việc đã quá hạn thì không báo "kịp hạn" dù dự báo tổng còn kịp
+  const bad = g => !g.onTrack || g.overdue > 0;
+  const status = g => !g.onTrack ? `dự kiến trễ ${-g.slack} ngày (về đích ${formatShort(g.finish)}, deadline ${formatShort(g.deadline)})`
+    : g.overdue ? `${g.overdue} việc đã quá hạn – cần xử lý ngay` : "đang kịp hạn";
   const text = [`Chào ${first}, tình hình nhóm sáng ${formatShort(today)}:`, "", ...groups.flatMap(g => [
     `■ ${g.projectName}: ${status(g)}${g.waitingReview ? ` · ${g.waitingReview} bài chờ bạn duyệt` : ""}`,
     ...g.issues.map(i => `   - ${i.who}: ${i.title} – ${i.reason}`), `   Mở Cứu tiến độ: ${g.link}`, ""
   ]), "Các thành viên trên đã được ONTA nhắc qua email."].join("\n");
   const html = shell(`<p>Chào ${esc(first)}, tình hình nhóm sáng ${formatShort(today)}:</p>${groups.map(g => `<div style="margin:12px 0;padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px">
-<b>${esc(g.projectName)}</b> – <span style="color:${g.onTrack ? "#15803d" : "#b91c1c"}">${esc(status(g))}</span>${g.waitingReview ? ` · ${g.waitingReview} bài chờ bạn duyệt` : ""}
+<b>${esc(g.projectName)}</b> – <span style="color:${bad(g) ? "#b91c1c" : "#15803d"}">${esc(status(g))}</span>${g.waitingReview ? ` · ${g.waitingReview} bài chờ bạn duyệt` : ""}
 ${g.issues.length ? `<ul>${g.issues.map(i => `<li>${esc(i.who)}: ${esc(i.title)} – ${esc(i.reason)}</li>`).join("")}</ul>` : ""}
 <a href="${g.link}">Mở Cứu tiến độ →</a></div>`).join("")}<p style="color:#64748b">Các thành viên trên đã được ONTA nhắc qua email.</p>`, appUrl);
-  const bad = groups.filter(g => !g.onTrack).length;
-  return { subject: bad ? `[ONTA] ${bad} nhóm có nguy cơ trễ – tóm tắt sáng ${formatShort(today)}` : `[ONTA] Tóm tắt nhóm sáng ${formatShort(today)}`, text, html };
+  const nBad = groups.filter(bad).length;
+  return { subject: nBad ? `[ONTA] ${nBad} nhóm có nguy cơ trễ – tóm tắt sáng ${formatShort(today)}` : `[ONTA] Tóm tắt nhóm sáng ${formatShort(today)}`, text, html };
 }

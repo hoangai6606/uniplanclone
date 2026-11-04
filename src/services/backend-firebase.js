@@ -131,9 +131,10 @@ export const backend = {
     return onSnapshot(doc(fs, "users", userId), snap => cb(snap.data()?.preferences || {}), () => cb({}));
   },
   // Gọi máy chủ nhắc việc (Vercel) kèm ID token để máy chủ xác minh quyền admin
-  async callNudgeServer(mode) {
+  async callNudgeServer(mode, params = {}) {
     const token = await auth.currentUser?.getIdToken();
-    const r = await fetch(`/api/daily-nudges?mode=${encodeURIComponent(mode)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const qs = new URLSearchParams({ mode, ...params }).toString();
+    const r = await fetch(`/api/daily-nudges?${qs}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     let body = {};
     try { body = await r.json(); } catch { /* không phải JSON */ }
     if (!r.ok && mode !== "status") throw Object.assign(new Error(body.error || `Máy chủ trả lỗi ${r.status}`), { body, status: r.status });

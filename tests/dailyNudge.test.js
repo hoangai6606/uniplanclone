@@ -43,7 +43,7 @@ test("nhóm ổn, không bài chờ duyệt → không ai nhận email", () => {
 test("nội dung email: tiêu đề nói rõ việc trễ, có link cập nhật, có cách tắt", () => {
   const items = [{ title: "Phân tích số liệu", projectName: "Nhóm A", reason: "trễ 2 ngày", overdue: 2, waiting: ["Ánh"], link: "https://onta.app/#/projects/p?tab=tasks" }];
   const e = memberEmail({ name: "Trần Bình", items, intro: defaultIntro(items), appUrl: "https://onta.app" });
-  assert.match(e.subject, /1 việc đang trễ/);
+  assert.match(e.subject, /1 việc cần bạn cập nhật \(1 đã trễ hạn\)/);
   assert.match(e.text, /^Chào Bình,/);
   assert.match(e.text, /Ánh đang chờ phần này/);
   assert.match(e.html, /Cập nhật tiến độ/);
@@ -51,4 +51,14 @@ test("nội dung email: tiêu đề nói rõ việc trễ, có link cập nhật
   const l = leaderEmail({ name: "Ngọc Ánh", groups: [{ projectName: "Nhóm A", onTrack: false, slack: -2, finish: d(6), deadline: d(4), waitingReview: 1, issues: [{ who: "Bình", title: "Phân tích", reason: "trễ 2 ngày" }], link: "x" }], today: T, appUrl: "https://onta.app" });
   assert.match(l.subject, /1 nhóm có nguy cơ trễ/);
   assert.match(l.text, /Bình: Phân tích – trễ 2 ngày/);
+});
+
+test("nhóm có việc quá hạn không bị báo \"kịp hạn\"; gửi tới email nhận nhắc riêng nếu có", () => {
+  const l = leaderEmail({ name: "Ánh", groups: [{ projectName: "Nhóm A", onTrack: true, overdue: 2, waitingReview: 0, issues: [], link: "x" }], today: T, appUrl: "https://onta.app" });
+  assert.match(l.text, /2 việc đã quá hạn/);
+  assert.doesNotMatch(l.text, /kịp hạn/);
+  assert.match(l.subject, /1 nhóm có nguy cơ trễ/);
+  const users = { a: { name: "Ánh", email: "a@gmail.com" }, b: { name: "Bình", email: "b@gmail.com", preferences: { notifyEmail: "b@vanlanguni.vn" } } };
+  const plan = planDailyEmails({ projects: [project], tasksByProject: { p: [task("t1", { dueDate: d(-2) })] }, users, today: T, appUrl: "https://onta.app" });
+  assert.equal(plan.members[0].to, "b@vanlanguni.vn");
 });

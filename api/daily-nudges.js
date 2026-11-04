@@ -8,12 +8,23 @@
 //   CRON_SECRET  chuỗi bí mật bất kỳ – Vercel gửi kèm khi chạy lịch
 //   APP_URL  (tuỳ chọn) mặc định https://onta-app.vercel.app
 import nodemailer from "nodemailer";
+import { resolveMx } from "node:dns/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { planDailyEmails, memberEmail, leaderEmail, defaultIntro } from "../src/lib/dailyNudge.js";
 import { OWNER_UIDS } from "../src/lib/plans.js";
 
 const REQUIRED = ["FIREBASE_SERVICE_ACCOUNT", "GMAIL_USER", "GMAIL_APP_PASSWORD"];
 const MAX_EMAILS = 200;
+
+// Bỏ qua địa chỉ không nhận được thư (tên miền gõ sai / không có máy chủ thư) – tránh thư bị trả về làm Gmail gửi bị đánh dấu spam
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const mxCache = {};
+async function canReceive(email) {
+  const domain = String(email).split("@")[1]?.toLowerCase();
+  if (!domain) return false;
+  if (!(domain in mxCache)) mxCache[domain] = resolveMx(domain).then(r => r.length > 0, () => false);
+  return mxCache[domain];
+}
 
 function todayVN() {
   return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
@@ -33,8 +44,8 @@ async function firebase() {
   return { db: fsMod.getFirestore() };
 }
 
-// Xác minh ID token Firebase bằng dịch vụ xác thực của Google (REST) → uid, hoặc null
-async function uidFromToken(token) {
+// Xác minh ID token Firebase bằng dịch vụ xác thực của Google (REST) → { uid, email }, hoặc null
+async function userFromToken(token) {
   const key = process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY;
   if (!key) return null;
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(key)}`, {
@@ -42,19 +53,21 @@ async function uidFromToken(token) {
   });
   if (!r.ok) return null;
   const j = await r.json();
-  return j.users?.[0]?.localId || null;
+  const u = j.users?.[0];
+  return u?.localId ? { uid: u.localId, email: u.email } : null;
 }
 
-async function isAdminRequest(req) {
+// Trả về { uid, email } của admin đang gọi, hoặc null
+async function adminFromRequest(req) {
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!token || !process.env.FIREBASE_SERVICE_ACCOUNT) return false;
+  if (!token || !process.env.FIREBASE_SERVICE_ACCOUNT) return null;
   try {
-    const uid = await uidFromToken(token);
-    if (!uid) return false;
-    if (OWNER_UIDS.includes(uid)) return true;
+    const me = await userFromToken(token);
+    if (!me) return null;
+    if (OWNER_UIDS.includes(me.uid)) return me;
     const { db } = await firebase();
-    return (await db.collection("admins").doc(uid).get()).exists;
-  } catch { return false; }
+    return (await db.collection("admins").doc(me.uid).get()).exists ? me : null;
+  } catch { return null; }
 }
 
 async function loadData(db) {
@@ -125,7 +138,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ configured: !missing.length, missing, ai: Boolean(process.env.ANTHROPIC_API_KEY), cron: Boolean(process.env.CRON_SECRET), webKey: Boolean(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY), libs });
   }
   if (missing.length) return res.status(503).json({ error: "Máy chủ nhắc việc chưa được cấu hình", missing });
-  if (!isCron && !(await isAdminRequest(req))) return res.status(401).json({ error: "Chỉ quản trị ONTA hoặc lịch chạy tự động mới gọi được" });
+  const admin = isCron ? null : await adminFromRequest(req);
+  if (!isCron && !admin) return res.status(401).json({ error: "Chỉ quản trị ONTA hoặc lịch chạy tự động mới gọi được" });
 
   const appUrl = process.env.APP_URL || "https://onta-app.vercel.app";
   const today = todayVN();
@@ -138,17 +152,40 @@ export default async function handler(req, res) {
     }
     const plan = planDailyEmails({ ...data, today, appUrl });
     plan.members = plan.members.map(m => ({ ...m, items: m.items.filter(i => !data.tasksByProject[i.projectId].find(t => t.id === i.taskId)?.__emailedToday) })).filter(m => m.items.length);
+    // Admin gửi thử: ?only=a@x.com,b@y.com → chỉ giữ thư tới các địa chỉ này
+    const only = isCron ? [] : String(req.query?.only || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+    if (only.length) { plan.members = plan.members.filter(m => only.includes(m.to.toLowerCase())); plan.leaders = plan.leaders.filter(l => only.includes(l.to.toLowerCase())); }
+    const reach = async list => (await Promise.all(list.map(async x => [x, await canReceive(x.to)]))).filter(([, ok]) => ok).map(([x]) => x);
+    const before = plan.members.length + plan.leaders.length;
+    plan.members = await reach(plan.members); plan.leaders = await reach(plan.leaders);
+    const skipped = before - plan.members.length - plan.leaders.length;
     const emails = await buildEmails(plan, today, appUrl);
 
-    if (mode !== "send") {
-      return res.status(200).json({ mode: "preview", today, count: emails.length, emails: emails.map(e => ({ kind: e.kind, to: e.to, subject: e.subject, text: e.text, ai: e.ai })) });
+    if (mode !== "send" && mode !== "test") {
+      return res.status(200).json({ mode: "preview", today, count: emails.length, skipped, emails: emails.map(e => ({ kind: e.kind, to: e.to, subject: e.subject, text: e.text, ai: e.ai })) });
     }
 
     const mailer = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+
+    // Gửi thử: toàn bộ email sáng nay gửi về MỘT địa chỉ admin chọn (mặc định email admin), tiêu đề có [THỬ].
+    // Không ai khác nhận, không ghi lời nhắc vào việc.
+    if (mode === "test") {
+      const to = String(req.query?.to || admin.email || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !(await canReceive(to))) return res.status(400).json({ error: `Địa chỉ ${to || "(trống)"} không nhận được thư` });
+      const list = emails.slice(0, 5);
+      if (!list.length) list.push({ to, subject: "Kiểm tra kết nối", text: "Hôm nay không ai cần nhắc. Email này chỉ để kiểm tra ONTA gửi được thư tới hộp thư của bạn.", html: "<p>Hôm nay không ai cần nhắc. Email này chỉ để kiểm tra ONTA gửi được thư tới hộp thư của bạn.</p>" });
+      try {
+        for (const e of list) await mailer.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to, replyTo: process.env.GMAIL_USER, subject: `[THỬ] ${e.subject}`, text: `(Bản gửi thử – thư thật sẽ tới ${e.to})\n\n${e.text}`, html: `<p style="color:#64748b;font-size:13px">Bản gửi thử – thư thật sẽ tới ${esc(e.to)}</p>${e.html}` });
+      } catch (err) {
+        const badLogin = /Invalid login|BadCredentials|535/i.test(err?.message || "");
+        return res.status(502).json({ error: badLogin ? "Gmail từ chối đăng nhập: GMAIL_USER hoặc mật khẩu ứng dụng 16 chữ chưa đúng" : `Gửi thất bại: ${err?.message}` });
+      }
+      return res.status(200).json({ mode: "test", today, to, sent: list.length, of: emails.length });
+    }
     const results = [];
     for (const e of emails) {
       try {
-        await mailer.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to: e.to, subject: e.subject, text: e.text, html: e.html });
+        await mailer.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to: e.to, replyTo: process.env.GMAIL_USER, subject: e.subject, text: e.text, html: e.html, headers: { "List-Unsubscribe": `<${appUrl}/#/account>`, "X-Entity-Ref-ID": `onta-${today}-${e.uid}` } });
         results.push({ to: e.to, ok: true });
         if (e.kind === "member") {
           // Ghi lời nhắc vào việc: người được nhắc mở ONTA sẽ thấy banner “Bạn đang được nhắc”
@@ -161,7 +198,7 @@ export default async function handler(req, res) {
       } catch (err) { results.push({ to: e.to, ok: false, error: err?.message }); }
     }
     await db.collection("adminLogs").add({ adminId: isCron ? "cron" : "admin", adminEmail: isCron ? "Lịch tự động" : "Quản trị", targetId: "daily-nudges", targetEmail: `${results.filter(r => r.ok).length} email`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${results.filter(r => r.ok).length}/${results.length} email (${emails.filter(e => e.ai).length} lời nhắc do AI viết)`, at: new Date().toISOString() });
-    return res.status(200).json({ mode: "send", today, sent: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok) });
+    return res.status(200).json({ mode: "send", today, skipped, sent: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok) });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: err?.message || "Lỗi máy chủ" });
