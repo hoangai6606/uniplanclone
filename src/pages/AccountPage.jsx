@@ -1,5 +1,5 @@
 // Tài khoản: thông tin, gói hiện tại, đổi mật khẩu, gửi email đặt lại mật khẩu.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
@@ -89,6 +89,27 @@ function Security({ email }) {
   );
 }
 
+// Email nhắc việc mỗi sáng: bật mặc định, mỗi người tự tắt được
+function Notifications() {
+  const { backend, user, notify } = useApp();
+  const [prefs, setPrefs] = useState(null);
+  useEffect(() => backend.watchPreferences?.(user.id, setPrefs), [backend, user.id]);
+  const on = prefs?.emailNudges !== false;
+  const toggle = async () => {
+    await backend.savePreferences(user.id, { emailNudges: !on });
+    notify(on ? "Đã tắt email nhắc việc." : "Đã bật email nhắc việc mỗi sáng.", "success");
+  };
+  return (
+    <section className="ac-card">
+      <div className="ac-sec-h">Thông báo</div>
+      <div className="ac-row">
+        <span><b>Email nhắc việc mỗi sáng</b><small>Khi bạn có việc trễ, sắp hạn chưa nộp hoặc lâu chưa cập nhật, ONTA gửi email tới {user.email}. Nhóm trưởng nhận thêm bản tóm tắt tình hình nhóm.</small></span>
+        <button className={`ac-switch ${on ? "on" : ""}`} role="switch" aria-checked={on} disabled={prefs === null} onClick={toggle}><i /></button>
+      </div>
+    </section>
+  );
+}
+
 export default function AccountPage() {
   const { user } = useApp();
   const back = () => navigate(`/app/${getSpace()}`);
@@ -111,6 +132,7 @@ export default function AccountPage() {
             <button className="ac-btn ghost sm" onClick={() => navigate("/bang-gia")}>Bảng giá</button>
           </div>
         </section>
+        <Notifications />
         <Security email={user.email} />
       </main>
     </div>

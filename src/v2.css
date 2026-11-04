@@ -848,6 +848,27 @@
   .late-plan { padding: 14px; } .lp2-tabs { display: flex; width: 100%; } .lp2-tabs button { flex: 1; }
 }
 
+/* Quản trị – nhắc tự động; Cài đặt – công tắc */
+.nd { display: flex; flex-direction: column; gap: 16px; }
+.nd-intro { padding: 16px 18px; background: white; border: 1px solid #e8e8f0; border-left: 4px solid #7c3aed; border-radius: 14px; } .nd-intro b { display: block; font-size: 16px; } .nd-intro span { display: block; margin-top: 4px; color: #475569; font-size: 14px; line-height: 1.6; }
+.nd-status { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.nd-status > div { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: white; border: 1px solid #e8e8f0; border-radius: 12px; }
+.nd-status i { display: grid; flex: 0 0 auto; place-items: center; width: 26px; height: 26px; color: white; border-radius: 50%; font-style: normal; font-weight: 900; font-size: 13px; }
+.nd-status .ok i { background: #16a34a; } .nd-status .bad i { background: #dc2626; } .nd-status .opt i { color: #64748b; background: #e2e8f0; }
+.nd-status b, .nd-status small { display: block; } .nd-status small { color: #64748b; font-size: 12.5px; }
+.nd-guide { padding: 14px 18px; background: #faf5ff; border-radius: 14px; } .nd-guide summary { cursor: pointer; font-weight: 800; }
+.nd-guide ol { margin: 10px 0; padding-left: 20px; line-height: 1.7; font-size: 14px; } .nd-guide code { padding: 1px 6px; background: white; border-radius: 6px; font-size: 12.5px; } .nd-guide p { color: #b91c1c; font-size: 13px; font-weight: 700; }
+.nd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nd-preview { display: flex; flex-direction: column; gap: 8px; }
+.nd-mail { background: white; border: 1px solid #e8e8f0; border-radius: 12px; }
+.nd-mail > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; color: #0f172a; background: transparent; text-align: left; }
+.nd-mail > button span:nth-child(2) { flex: 1; min-width: 0; } .nd-mail b, .nd-mail small { display: block; } .nd-mail small { color: #64748b; font-size: 12.5px; } .nd-mail em { color: #94a3b8; font-style: normal; font-size: 18px; }
+.nd-kind { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; } .nd-kind.member { color: #b91c1c; background: #fee2e2; } .nd-kind.leader { color: #6d28d9; background: #f3efff; }
+.nd-mail pre { margin: 0 14px 14px; padding: 12px; background: #f8fafc; border-radius: 10px; font-family: inherit; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; }
+.ac-switch { position: relative; flex: 0 0 auto; width: 48px; height: 28px; background: #cbd5e1; border-radius: 999px; transition: background .2s; }
+.ac-switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; background: white; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s; }
+.ac-switch.on { background: #16a34a; } .ac-switch.on i { transform: translateX(20px); }
+
 /* Trang hướng dẫn demo 3 gói */
 .pg-demo { background: #fbfbfd; }
 .dg-warn { max-width: 640px; margin: 18px auto 0; padding: 12px 16px; color: #92400e; background: #fef3c7; border-radius: 12px; font-size: 14px; } .dg-warn a { color: #b45309; font-weight: 800; }

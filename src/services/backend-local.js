@@ -187,6 +187,8 @@ export const backend = {
     setSession(null);
   },
 
+  watchPreferences(userId, cb) { return subscribe(() => clone(db.users[userId]?.preferences || {}), cb); },
+  async callNudgeServer() { throw new Error("Chế độ demo không có máy chủ nhắc việc – thử trên bản chạy thật."); },
   async savePreferences(userId, prefs) {
     if (!db.users[userId]) return;
     db.users[userId].preferences = { ...(db.users[userId].preferences || {}), ...prefs };

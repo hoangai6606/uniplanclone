@@ -127,6 +127,18 @@ export const backend = {
   async savePreferences(userId, prefs) {
     try { await setDoc(doc(fs, "users", userId), { preferences: prefs }, { merge: true }); } catch { /* không chặn người dùng nếu lỗi mạng */ }
   },
+  watchPreferences(userId, cb) {
+    return onSnapshot(doc(fs, "users", userId), snap => cb(snap.data()?.preferences || {}), () => cb({}));
+  },
+  // Gọi máy chủ nhắc việc (Vercel) kèm ID token để máy chủ xác minh quyền admin
+  async callNudgeServer(mode) {
+    const token = await auth.currentUser?.getIdToken();
+    const r = await fetch(`/api/daily-nudges?mode=${encodeURIComponent(mode)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    let body = {};
+    try { body = await r.json(); } catch { /* không phải JSON */ }
+    if (!r.ok && mode !== "status") throw Object.assign(new Error(body.error || `Máy chủ trả lỗi ${r.status}`), { body, status: r.status });
+    return body;
+  },
 
   async resetPassword(email) {
     // Đặt lại xong, nút "Tiếp tục" trong trang của Firebase đưa người dùng về trang đăng nhập ONTA

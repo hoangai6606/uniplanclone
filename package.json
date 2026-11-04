@@ -8,12 +8,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/risk.test.js tests/forecast.test.js tests/nudges.test.js tests/studyPlan.test.js tests/plans.test.js tests/paid.test.js",
+    "test": "node --test tests/risk.test.js tests/forecast.test.js tests/nudges.test.js tests/studyPlan.test.js tests/plans.test.js tests/paid.test.js tests/dailyNudge.test.js",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "deploy:functions": "firebase deploy --only functions"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.4.0",
     "firebase": "^10.12.2",
+    "firebase-admin": "^14.5.0",
+    "nodemailer": "^10.3.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

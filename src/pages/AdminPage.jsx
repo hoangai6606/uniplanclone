@@ -9,7 +9,7 @@ import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib
 import { getSpace } from "../lib/spaces.js";
 
 const KIND = { project: ["🎓", "Nhóm học tập"], work: ["💼", "Work"], family: ["🏡", "Family"] };
-const ACTION_LABEL = { set_plus: "Cấp / gia hạn Plus", set_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free", grant_pro: "Cấp Pro (gói theo người – cũ)" };
+const ACTION_LABEL = { daily_nudges: "Nhắc việc tự động", set_plus: "Cấp / gia hạn Plus", set_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free", grant_pro: "Cấp Pro (gói theo người – cũ)" };
 
 function PlanBadge({ sub }) {
   const p = effectivePlan(sub);
@@ -56,6 +56,81 @@ function PlanSheet({ group, sub, onClose, onSave }) {
   );
 }
 
+// ---------- Nhắc tự động: trạng thái máy chủ, xem trước, gửi ngay ----------
+const NEEDS = [
+  ["FIREBASE_SERVICE_ACCOUNT", "Khoá dịch vụ Firebase", "để máy chủ đọc nhóm, việc và ghi lời nhắc"],
+  ["GMAIL_USER", "Hộp thư Gmail gửi đi", "địa chỉ Gmail dùng để gửi email nhắc"],
+  ["GMAIL_APP_PASSWORD", "Mật khẩu ứng dụng Gmail", "16 ký tự, tạo trong cài đặt bảo mật Google"]
+];
+
+function NudgeAdmin() {
+  const { backend, notify, mode } = useApp();
+  const [status, setStatus] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [open, setOpen] = useState(null);
+  useEffect(() => {
+    if (mode !== "firebase") { setStatus({ demo: true }); return; }
+    backend.callNudgeServer("status").then(setStatus).catch(() => setStatus({ unreachable: true }));
+  }, [backend, mode]);
+  const run = async m => {
+    if (m === "send" && !window.confirm("Gửi email nhắc việc ngay bây giờ cho tất cả người có việc cần nhắc?")) return;
+    setBusy(m);
+    try {
+      const r = await backend.callNudgeServer(m);
+      if (m === "send") { notify(`Đã gửi ${r.sent} email${r.failed?.length ? ` · ${r.failed.length} lỗi` : ""}.`, r.failed?.length ? "error" : "success"); setPreview(null); }
+      else setPreview(r);
+    } catch (e) { notify(e.message, "error"); } finally { setBusy(""); }
+  };
+  if (!status) return <span className="ad-skel wide" />;
+  const missing = new Set(status.missing || []);
+  return (
+    <div className="nd">
+      <div className="nd-intro">
+        <b>ONTA tự nhắc người trễ hạn qua email mỗi sáng 8:00</b>
+        <span>Người có việc trễ, sắp hạn chưa nộp hoặc lâu chưa cập nhật nhận email riêng: việc nào, trễ bao lâu, ai đang chờ phần của họ, kèm nút cập nhật 10 giây. Nhóm trưởng nhận bản tóm tắt nhóm. Mỗi người tắt được trong Cài đặt tài khoản.</span>
+      </div>
+      {status.demo && <div className="ad-note">Chế độ demo không có máy chủ nhắc việc – mở trên onta-app.vercel.app để cấu hình.</div>}
+      {status.unreachable && <div className="ad-error">Không gọi được máy chủ nhắc việc (/api/daily-nudges). Nếu đang chạy trên máy (localhost) thì bình thường – máy chủ chỉ chạy trên Vercel.</div>}
+      {!status.demo && !status.unreachable && (
+        <>
+          <div className="nd-status">
+            {NEEDS.map(([k, t, d]) => <div key={k} className={missing.has(k) ? "bad" : "ok"}><i>{missing.has(k) ? "✕" : "✓"}</i><span><b>{t}</b><small>{d}</small></span></div>)}
+            <div className={status.ai ? "ok" : "opt"}><i>{status.ai ? "✓" : "○"}</i><span><b>AI viết lời nhắc (Claude)</b><small>{status.ai ? "Đang bật – mỗi lời nhắc viết theo hoàn cảnh từng người" : "Tuỳ chọn – chưa có thì dùng câu mẫu"}</small></span></div>
+            <div className={status.cron ? "ok" : "bad"}><i>{status.cron ? "✓" : "✕"}</i><span><b>Lịch chạy mỗi sáng</b><small>{status.cron ? "Vercel gọi lúc 8:00 hằng ngày" : "Thiếu CRON_SECRET – chưa tự chạy được"}</small></span></div>
+          </div>
+          <details className="nd-guide" open={!status.configured}>
+            <summary>Hướng dẫn cài đặt (làm một lần, khoảng 10 phút)</summary>
+            <ol>
+              <li><b>Khoá Firebase:</b> console.firebase.google.com → dự án uniplan-c759d → ⚙ Project settings → Service accounts → <i>Generate new private key</i> → tải file .json.</li>
+              <li><b>Gmail:</b> dùng một Gmail riêng cho ONTA. Bật xác minh 2 bước (myaccount.google.com → Bảo mật), rồi vào <i>Mật khẩu ứng dụng</i> tạo mật khẩu tên “ONTA” → được 16 ký tự.</li>
+              <li><b>Khoá AI (tuỳ chọn):</b> console.anthropic.com → API Keys → Create key.</li>
+              <li><b>Dán vào Vercel:</b> vercel.com → dự án <i>uniplan</i> → Settings → Environment Variables, thêm: <code>FIREBASE_SERVICE_ACCOUNT</code> (dán toàn bộ nội dung file .json), <code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code>, <code>ANTHROPIC_API_KEY</code>, <code>CRON_SECRET</code> (gõ một chuỗi ngẫu nhiên bất kỳ, ví dụ 30 ký tự).</li>
+              <li>Báo lại để deploy lại – quay về tab này, các dòng phía trên chuyển sang ✓.</li>
+            </ol>
+            <p>Không gửi các khoá này qua chat hay Zalo – chỉ dán trực tiếp vào Vercel.</p>
+          </details>
+          <div className="nd-actions">
+            <button className="ad-btn ghost" disabled={!status.configured || busy} onClick={() => run("preview")}>{busy === "preview" ? "Đang soạn…" : "👁 Xem trước email sáng nay"}</button>
+            <button className="ad-btn primary" disabled={!status.configured || busy} onClick={() => run("send")}>{busy === "send" ? "Đang gửi…" : "✉ Gửi ngay"}</button>
+          </div>
+          {preview && (
+            <div className="nd-preview">
+              <b>{preview.count ? `${preview.count} email sẽ được gửi (${preview.today})` : "Hôm nay không ai cần nhắc 🎉"}</b>
+              {preview.emails?.map((e, i) => (
+                <div key={i} className="nd-mail">
+                  <button onClick={() => setOpen(open === i ? null : i)}><span className={`nd-kind ${e.kind}`}>{e.kind === "leader" ? "Nhóm trưởng" : "Thành viên"}</span><span><b>{e.subject}</b><small>Tới {e.to}{e.ai ? " · lời nhắc do AI viết" : ""}</small></span><em>{open === i ? "−" : "+"}</em></button>
+                  {open === i && <pre>{e.text}</pre>}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // Chủ sở hữu chưa xác minh email: gửi link xác minh, bấm xong quay lại là vào được.
 function OwnerVerify({ back }) {
   const { backend, user, notify } = useApp();
@@ -88,7 +163,7 @@ function OwnerVerify({ back }) {
 export default function AdminPage() {
   const { backend, user, isAdmin, notify, mode } = useApp();
   const { query } = useRoute();
-  const tab = ["groups", "users", "logs", "payments"].includes(query.tab) ? query.tab : "groups";
+  const tab = ["groups", "users", "nudges", "logs", "payments"].includes(query.tab) ? query.tab : "groups";
   const [data, setData] = useState(null);
   const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
@@ -136,7 +211,7 @@ export default function AdminPage() {
     <div className="ad-app">
       <header className="ad-top">
         <div className="ad-brand"><Mark size={30} /><b>ONTA</b><span>Admin</span></div>
-        <nav>{[["groups", "Nhóm & gói"], ["users", "Người dùng"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
+        <nav>{[["groups", "Nhóm & gói"], ["users", "Người dùng"], ["nudges", "Nhắc tự động"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
         <div className="ad-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>Về ứng dụng</button></div>
       </header>
 
@@ -201,6 +276,8 @@ export default function AdminPage() {
             </div>
           </>
         )}
+
+        {tab === "nudges" && <NudgeAdmin />}
 
         {tab === "logs" && (
           <div className="ad-logs">
