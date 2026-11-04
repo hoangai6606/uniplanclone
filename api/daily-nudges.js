@@ -1,6 +1,7 @@
-// Máy chủ nhắc việc tự động (Vercel Serverless Function).
-// - Vercel Cron gọi mỗi sáng (vercel.json) với Authorization: Bearer CRON_SECRET → gửi thật.
-// - Admin gọi từ trang Quản trị với Firebase ID token: ?mode=status | preview (mặc định) | send.
+// Máy chủ nhắc việc qua email (Vercel Serverless Function).
+// - Vercel Cron gọi mỗi sáng (vercel.json) với Authorization: Bearer CRON_SECRET → gửi cho các nhóm đang bật email nhắc.
+// - Nhóm trưởng (Firebase ID token): ?mode=group&projectId=..&action=preview|test|send – chỉ nhóm mình.
+// - Quản trị: ?mode=status (công khai, chỉ báo cấu hình) | check (gửi 1 thư kiểm tra tới chính admin).
 // Biến môi trường (Vercel → Settings → Environment Variables):
 //   FIREBASE_SERVICE_ACCOUNT  JSON khoá dịch vụ Firebase (dán nguyên văn hoặc base64)
 //   GMAIL_USER, GMAIL_APP_PASSWORD  hộp thư gửi + mật khẩu ứng dụng Gmail
@@ -117,7 +118,7 @@ async function buildEmails(plan, today, appUrl) {
         else console.error("Claude API lỗi:", e?.message);
       }
     }
-    out.push({ kind: "member", uid: m.uid, to: m.to, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl }) });
+    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl }) });
   }
   for (const l of plan.leaders) out.push({ kind: "leader", uid: l.uid, to: l.to, ai: false, groups: l.groups, ...leaderEmail({ name: l.name, groups: l.groups, today, appUrl }) });
   return out.slice(0, MAX_EMAILS);
@@ -138,69 +139,101 @@ export default async function handler(req, res) {
     return res.status(200).json({ configured: !missing.length, missing, ai: Boolean(process.env.ANTHROPIC_API_KEY), cron: Boolean(process.env.CRON_SECRET), webKey: Boolean(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY), libs });
   }
   if (missing.length) return res.status(503).json({ error: "Máy chủ nhắc việc chưa được cấu hình", missing });
-  const admin = isCron ? null : await adminFromRequest(req);
-  if (!isCron && !admin) return res.status(401).json({ error: "Chỉ quản trị ONTA hoặc lịch chạy tự động mới gọi được" });
 
   const appUrl = process.env.APP_URL || "https://onta-app.vercel.app";
   const today = todayVN();
   try {
+    // Lịch 8:00 – gửi cho mọi nhóm đang bật email nhắc
+    if (isCron) {
+      const { db } = await firebase();
+      const data = await loadData(db);
+      data.projects = data.projects.filter(p => p.emailNudges !== false);
+      const plan = await prepare(data, today, appUrl);
+      const emails = await buildEmails(plan, today, appUrl);
+      const r = await deliver(db, emails, today, appUrl, { by: "onta-bot", byName: "ONTA (tự động)" });
+      await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${r.sent} email`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${r.sent}/${emails.length} email, bỏ qua ${plan.skipped} địa chỉ không nhận được thư`, at: new Date().toISOString() });
+      return res.status(200).json({ mode: "send", today, skipped: plan.skipped, ...r });
+    }
+
+    const me = await userFromToken((req.headers.authorization || "").replace(/^Bearer\s+/i, ""));
+    if (!me) return res.status(401).json({ error: "Cần đăng nhập" });
     const { db } = await firebase();
-    const data = await loadData(db);
-    // Không nhắc lại việc đã được nhắc qua email hôm nay (bấm Gửi 2 lần cũng không trùng)
-    for (const list of Object.values(data.tasksByProject)) {
-      for (const t of list) if ((t.nudges || []).some(n => n.channel === "email" && String(n.at).slice(0, 10) === today)) t.__emailedToday = true;
-    }
-    const plan = planDailyEmails({ ...data, today, appUrl });
-    plan.members = plan.members.map(m => ({ ...m, items: m.items.filter(i => !data.tasksByProject[i.projectId].find(t => t.id === i.taskId)?.__emailedToday) })).filter(m => m.items.length);
-    // Admin gửi thử: ?only=a@x.com,b@y.com → chỉ giữ thư tới các địa chỉ này
-    const only = isCron ? [] : String(req.query?.only || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
-    if (only.length) { plan.members = plan.members.filter(m => only.includes(m.to.toLowerCase())); plan.leaders = plan.leaders.filter(l => only.includes(l.to.toLowerCase())); }
-    const reach = async list => (await Promise.all(list.map(async x => [x, await canReceive(x.to)]))).filter(([, ok]) => ok).map(([x]) => x);
-    const before = plan.members.length + plan.leaders.length;
-    plan.members = await reach(plan.members); plan.leaders = await reach(plan.leaders);
-    const skipped = before - plan.members.length - plan.leaders.length;
-    const emails = await buildEmails(plan, today, appUrl);
 
-    if (mode !== "send" && mode !== "test") {
-      return res.status(200).json({ mode: "preview", today, count: emails.length, skipped, emails: emails.map(e => ({ kind: e.kind, to: e.to, subject: e.subject, text: e.text, ai: e.ai })) });
+    // Quản trị: chỉ kiểm tra hệ thống gửi được thư (1 email tới chính admin) – không gửi cho người dùng
+    if (mode === "check") {
+      if (!(await adminFromRequest(req))) return res.status(403).json({ error: "Chỉ quản trị ONTA" });
+      await mailer().sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to: me.email, subject: "[ONTA] Kiểm tra hệ thống email", text: "Hệ thống email nhắc việc của ONTA đang gửi được thư.", html: "<p>Hệ thống email nhắc việc của ONTA đang gửi được thư.</p>" });
+      return res.status(200).json({ mode: "check", to: me.email });
     }
 
-    const mailer = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+    // Nhóm trưởng: xem trước / gửi thử cho mình / gửi email nhắc thành viên trễ của nhóm mình
+    if (mode === "group") {
+      const pid = String(req.query?.projectId || "");
+      const action = String(req.query?.action || "preview");
+      const snap = pid ? await db.collection("projects").doc(pid).get() : null;
+      if (!snap?.exists) return res.status(404).json({ error: "Không tìm thấy nhóm" });
+      const project = { id: snap.id, ...snap.data() };
+      if (project.leaderId !== me.uid) return res.status(403).json({ error: "Chỉ nhóm trưởng của nhóm này mới gửi được email nhắc" });
+      const tasks = (await db.collection("projects").doc(pid).collection("tasks").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const uids = Object.keys(project.members || {});
+      const users = Object.fromEntries((await Promise.all(uids.map(u => db.collection("users").doc(u).get()))).filter(d => d.exists).map(d => [d.id, d.data()]));
+      const plan = await prepare({ projects: [project], tasksByProject: { [pid]: tasks }, users }, today, appUrl);
+      plan.leaders = []; // nhóm trưởng đang tự xem nhóm mình – không cần bản tóm tắt
+      const emails = await buildEmails(plan, today, appUrl);
+      const leaderName = project.members?.[me.uid]?.name || "Nhóm trưởng";
 
-    // Gửi thử: toàn bộ email sáng nay gửi về MỘT địa chỉ admin chọn (mặc định email admin), tiêu đề có [THỬ].
-    // Không ai khác nhận, không ghi lời nhắc vào việc.
-    if (mode === "test") {
-      const to = String(req.query?.to || admin.email || "").trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !(await canReceive(to))) return res.status(400).json({ error: `Địa chỉ ${to || "(trống)"} không nhận được thư` });
-      const list = emails.slice(0, 5);
-      if (!list.length) list.push({ to, subject: "Kiểm tra kết nối", text: "Hôm nay không ai cần nhắc. Email này chỉ để kiểm tra ONTA gửi được thư tới hộp thư của bạn.", html: "<p>Hôm nay không ai cần nhắc. Email này chỉ để kiểm tra ONTA gửi được thư tới hộp thư của bạn.</p>" });
-      try {
-        for (const e of list) await mailer.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to, replyTo: process.env.GMAIL_USER, subject: `[THỬ] ${e.subject}`, text: `(Bản gửi thử – thư thật sẽ tới ${e.to})\n\n${e.text}`, html: `<p style="color:#64748b;font-size:13px">Bản gửi thử – thư thật sẽ tới ${esc(e.to)}</p>${e.html}` });
-      } catch (err) {
-        const badLogin = /Invalid login|BadCredentials|535/i.test(err?.message || "");
-        return res.status(502).json({ error: badLogin ? "Gmail từ chối đăng nhập: GMAIL_USER hoặc mật khẩu ứng dụng 16 chữ chưa đúng" : `Gửi thất bại: ${err?.message}` });
+      if (action === "test") {
+        const list = emails.slice(0, 3);
+        for (const e of list) await mailer().sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to: me.email, replyTo: process.env.GMAIL_USER, subject: `[THỬ] ${e.subject}`, text: `(Bản gửi thử – thư thật sẽ tới ${e.to})\n\n${e.text}`, html: `<p style="color:#64748b;font-size:13px">Bản gửi thử – thư thật sẽ tới ${esc(e.to)}</p>${e.html}` });
+        return res.status(200).json({ mode: "test", sent: list.length, to: me.email });
       }
-      return res.status(200).json({ mode: "test", today, to, sent: list.length, of: emails.length });
+      if (action === "send") {
+        const r = await deliver(db, emails, today, appUrl, { by: me.uid, byName: `${leaderName} (qua email)` });
+        if (r.sent) await db.collection("projects").doc(pid).collection("activity").add({ at: new Date().toISOString(), by: me.uid, byName: leaderName, text: `đã gửi email nhắc tới ${r.sent} thành viên trễ hạn` });
+        return res.status(200).json({ mode: "send", today, skipped: plan.skipped, ...r });
+      }
+      return res.status(200).json({ mode: "preview", today, skipped: plan.skipped, count: emails.length, emails: emails.map(e => ({ to: e.to, name: e.name, subject: e.subject, text: e.text })) });
     }
-    const results = [];
-    for (const e of emails) {
-      try {
-        await mailer.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to: e.to, replyTo: process.env.GMAIL_USER, subject: e.subject, text: e.text, html: e.html, headers: { "List-Unsubscribe": `<${appUrl}/#/account>`, "X-Entity-Ref-ID": `onta-${today}-${e.uid}` } });
-        results.push({ to: e.to, ok: true });
-        if (e.kind === "member") {
-          // Ghi lời nhắc vào việc: người được nhắc mở ONTA sẽ thấy banner “Bạn đang được nhắc”
-          for (const i of e.items) {
-            await db.collection("projects").doc(i.projectId).collection("tasks").doc(i.taskId).update({
-              nudges: FieldValue.arrayUnion({ id: `email-${today}-${i.taskId}`, by: "onta-bot", byName: "ONTA (tự động)", at: new Date().toISOString(), level: 1, msg: e.subject, channel: "email" })
-            });
-          }
-        }
-      } catch (err) { results.push({ to: e.to, ok: false, error: err?.message }); }
-    }
-    await db.collection("adminLogs").add({ adminId: isCron ? "cron" : "admin", adminEmail: isCron ? "Lịch tự động" : "Quản trị", targetId: "daily-nudges", targetEmail: `${results.filter(r => r.ok).length} email`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${results.filter(r => r.ok).length}/${results.length} email (${emails.filter(e => e.ai).length} lời nhắc do AI viết)`, at: new Date().toISOString() });
-    return res.status(200).json({ mode: "send", today, skipped, sent: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok) });
+    return res.status(400).json({ error: "mode không hợp lệ" });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ error: err?.message || "Lỗi máy chủ" });
+    const badLogin = /Invalid login|BadCredentials|535/i.test(err?.message || "");
+    return res.status(badLogin ? 502 : 500).json({ error: badLogin ? "Hệ thống email đang lỗi đăng nhập Gmail – báo quản trị ONTA" : (err?.message || "Lỗi máy chủ") });
   }
+}
+
+const mailer = () => nodemailer.createTransport({ service: "gmail", auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+
+// Lập danh sách: bỏ việc đã nhắc qua email hôm nay và địa chỉ không nhận được thư
+async function prepare(data, today, appUrl) {
+  const emailedToday = t => (t.nudges || []).some(n => n.channel === "email" && String(n.at).slice(0, 10) === today);
+  const plan = planDailyEmails({ ...data, today, appUrl });
+  plan.members = plan.members.map(m => ({ ...m, items: m.items.filter(i => !emailedToday(data.tasksByProject[i.projectId].find(t => t.id === i.taskId) || {})) })).filter(m => m.items.length);
+  const reach = async list => (await Promise.all(list.map(async x => [x, await canReceive(x.to)]))).filter(([, ok]) => ok).map(([x]) => x);
+  const before = plan.members.length + plan.leaders.length;
+  plan.members = await reach(plan.members);
+  plan.leaders = await reach(plan.leaders);
+  plan.skipped = before - plan.members.length - plan.leaders.length;
+  return plan;
+}
+
+// Gửi thật + ghi lời nhắc vào việc (người được nhắc mở ONTA thấy banner “Bạn đang được nhắc”)
+async function deliver(db, emails, today, appUrl, actor) {
+  const m = mailer();
+  const results = [];
+  for (const e of emails) {
+    try {
+      await m.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to: e.to, replyTo: process.env.GMAIL_USER, subject: e.subject, text: e.text, html: e.html, headers: { "List-Unsubscribe": `<${appUrl}/#/account>`, "X-Entity-Ref-ID": `onta-${today}-${e.uid}` } });
+      results.push({ to: e.to, ok: true });
+      if (e.kind === "member") for (const i of e.items) {
+        await db.collection("projects").doc(i.projectId).collection("tasks").doc(i.taskId).update({
+          nudges: FieldValue.arrayUnion({ id: `email-${today}-${i.taskId}`, by: actor.by, byName: actor.byName, at: new Date().toISOString(), level: 1, msg: e.subject, channel: "email" })
+        });
+      }
+    } catch (err) {
+      if (/Invalid login|BadCredentials|535/i.test(err?.message || "")) throw err;
+      results.push({ to: e.to, ok: false, error: err?.message });
+    }
+  }
+  return { sent: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok) };
 }

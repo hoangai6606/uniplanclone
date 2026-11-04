@@ -56,7 +56,7 @@ function PlanSheet({ group, sub, onClose, onSave }) {
   );
 }
 
-// ---------- Nhắc tự động: trạng thái máy chủ, xem trước, gửi ngay ----------
+// ---------- Hệ thống email: chỉ trạng thái + kiểm tra gửi thư (việc nhắc thành viên thuộc về nhóm trưởng) ----------
 const NEEDS = [
   ["FIREBASE_SERVICE_ACCOUNT", "Khoá dịch vụ Firebase", "để máy chủ đọc nhóm, việc và ghi lời nhắc"],
   ["GMAIL_USER", "Hộp thư Gmail gửi đi", "địa chỉ Gmail dùng để gửi email nhắc"],
@@ -64,33 +64,25 @@ const NEEDS = [
 ];
 
 function NudgeAdmin() {
-  const { backend, notify, mode, user } = useApp();
+  const { backend, notify, mode } = useApp();
   const [status, setStatus] = useState(null);
-  const [testTo, setTestTo] = useState(user?.email || "");
-  const [preview, setPreview] = useState(null);
-  const [busy, setBusy] = useState("");
-  const [open, setOpen] = useState(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (mode !== "firebase") { setStatus({ demo: true }); return; }
     backend.callNudgeServer("status").then(setStatus).catch(() => setStatus({ unreachable: true }));
   }, [backend, mode]);
-  const run = async m => {
-    if (m === "send" && !window.confirm("Gửi email nhắc việc ngay bây giờ cho tất cả người có việc cần nhắc?")) return;
-    setBusy(m);
-    try {
-      const r = await backend.callNudgeServer(m, m === "test" ? { to: testTo.trim() } : {});
-      if (m === "test") notify(`Đã gửi ${r.sent} email thử tới ${r.to} – mở hộp thư (xem cả Thư rác / Junk).`, "success");
-      else if (m === "send") { notify(`Đã gửi ${r.sent} email${r.failed?.length ? ` · ${r.failed.length} lỗi` : ""}.`, r.failed?.length ? "error" : "success"); setPreview(null); }
-      else setPreview(r);
-    } catch (e) { notify(e.message, "error"); } finally { setBusy(""); }
+  const check = async () => {
+    setBusy(true);
+    try { const r = await backend.callNudgeServer("check"); notify(`Đã gửi thư kiểm tra tới ${r.to} – hệ thống email hoạt động.`, "success"); }
+    catch (e) { notify(e.message, "error"); } finally { setBusy(false); }
   };
   if (!status) return <span className="ad-skel wide" />;
   const missing = new Set(status.missing || []);
   return (
     <div className="nd">
       <div className="nd-intro">
-        <b>ONTA tự nhắc người trễ hạn qua email mỗi sáng 8:00</b>
-        <span>Người có việc trễ, sắp hạn chưa nộp hoặc lâu chưa cập nhật nhận email riêng: việc nào, trễ bao lâu, ai đang chờ phần của họ, kèm nút cập nhật 10 giây. Nhóm trưởng nhận bản tóm tắt nhóm. Mỗi người tắt được trong Cài đặt tài khoản.</span>
+        <b>Hệ thống email nhắc việc</b>
+        <span>Quản trị chỉ lo hệ thống chạy được. Việc nhắc thành viên do <b>nhóm trưởng</b> của từng nhóm điều khiển (nhóm → Cứu tiến độ → Nhắc qua email): bật/tắt gửi tự động 8:00, xem trước, gửi ngay. Mỗi người dùng tắt được email cho riêng mình trong Cài đặt tài khoản.</span>
       </div>
       {status.demo && <div className="ad-note">Chế độ demo không có máy chủ nhắc việc – mở trên onta-app.vercel.app để cấu hình.</div>}
       {status.unreachable && <div className="ad-error">Không gọi được máy chủ nhắc việc (/api/daily-nudges). Nếu đang chạy trên máy (localhost) thì bình thường – máy chủ chỉ chạy trên Vercel.</div>}
@@ -112,28 +104,9 @@ function NudgeAdmin() {
             </ol>
             <p>Không gửi các khoá này qua chat hay Zalo – chỉ dán trực tiếp vào Vercel.</p>
           </details>
-          <div className="nd-test">
-            <b>Gửi thử trước khi gửi thật</b>
-            <small>Các email sáng nay (tối đa 5) gửi về một địa chỉ bạn chọn, tiêu đề có [THỬ]. Không ai khác nhận. Thử cả email trường (Outlook) để chắc thư không vào Junk.</small>
-            <div><input type="email" value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="email-cua-ban@gmail.com" aria-label="Địa chỉ nhận thư thử" />
-              <button className="ad-btn ghost" disabled={!status.configured || busy || !testTo.trim()} onClick={() => run("test")}>{busy === "test" ? "Đang gửi…" : "🧪 Gửi thử"}</button></div>
-          </div>
           <div className="nd-actions">
-            <button className="ad-btn ghost" disabled={!status.configured || busy} onClick={() => run("preview")}>{busy === "preview" ? "Đang soạn…" : "👁 Xem trước email sáng nay"}</button>
-            <button className="ad-btn primary" disabled={!status.configured || busy} onClick={() => run("send")}>{busy === "send" ? "Đang gửi…" : "✉ Gửi ngay"}</button>
+            <button className="ad-btn ghost" disabled={!status.configured || busy} onClick={check}>{busy ? "Đang gửi…" : "🔧 Kiểm tra gửi thư (gửi 1 thư tới tôi)"}</button>
           </div>
-          {preview && (
-            <div className="nd-preview">
-              <b>{preview.count ? `${preview.count} email sẽ được gửi (${preview.today})` : "Hôm nay không ai cần nhắc 🎉"}</b>
-              {preview.skipped > 0 && <small className="nd-skip">Bỏ qua {preview.skipped} địa chỉ không nhận được thư (tên miền gõ sai hoặc tài khoản thử nghiệm).</small>}
-              {preview.emails?.map((e, i) => (
-                <div key={i} className="nd-mail">
-                  <button onClick={() => setOpen(open === i ? null : i)}><span className={`nd-kind ${e.kind}`}>{e.kind === "leader" ? "Nhóm trưởng" : "Thành viên"}</span><span><b>{e.subject}</b><small>Tới {e.to}{e.ai ? " · lời nhắc do AI viết" : ""}</small></span><em>{open === i ? "−" : "+"}</em></button>
-                  {open === i && <pre>{e.text}</pre>}
-                </div>
-              ))}
-            </div>
-          )}
         </>
       )}
     </div>
@@ -220,7 +193,7 @@ export default function AdminPage() {
     <div className="ad-app">
       <header className="ad-top">
         <div className="ad-brand"><Mark size={30} /><b>ONTA</b><span>Admin</span></div>
-        <nav>{[["groups", "Nhóm & gói"], ["users", "Người dùng"], ["nudges", "Nhắc tự động"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
+        <nav>{[["groups", "Nhóm & gói"], ["users", "Người dùng"], ["nudges", "Hệ thống email"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
         <div className="ad-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>Về ứng dụng</button></div>
       </header>
 

@@ -14,6 +14,7 @@ import TaskSheet from "../components/TaskSheet.jsx";
 import { TierBadge, useGroupPlan } from "../spaces/shared.jsx";
 import { StudyEngine, RequirementChecker, LockedFeature } from "../components/PaidTools.jsx";
 import { ProjectStudio } from "../components/ProjectStudio.jsx";
+import { EmailNudgePanel } from "../components/EmailNudge.jsx";
 import { canUse } from "../lib/plans.js";
 
 // ================= Tổng quan =================
@@ -227,6 +228,11 @@ function Rescue({ project, role }) {
           : "Việc của bạn ảnh hưởng thế nào tới cả nhóm – cập nhật nhanh để nhóm trưởng kịp xoay xở."}>
         <RescueRoom project={project} />
       </Card>
+      {role === "leader" && (
+        <Card style={{ marginBottom: 18 }} title="Nhắc qua email" description="Thành viên im lặng thường không mở app – email đưa việc trễ tới tận hộp thư (Gmail / Outlook trường).">
+          <EmailNudgePanel project={project} />
+        </Card>
+      )}
       {role === "leader" && waiting.length > 0 && (
         <Card title={`Đang chờ bạn duyệt (${waiting.length})`} description="Duyệt sớm để thành viên làm tiếp phần sau.">
           <div className="risk-list">{waiting.map(r => <RiskCard key={r.id} project={project} risk={r} />)}</div>
