@@ -3,6 +3,9 @@
    Education: sáng, sổ tay học tập (#2563EB) · Work: tối, kiểu Linear (#6366F1 trên #0B0D12)
    Family: ấm, bo tròn (#EA580C trên #FFF8F1)
    ===================================================================== */
+
+/* Khung trang cố định: không trượt ngang, không nảy khi kéo quá đầu/cuối trang (touchpad, cảm ứng) */
+html, body { overflow-x: clip; overscroll-behavior: none; }
 :root { --ink: #0f1222; --sub: #5b6075; --line: #e7e8ef; }
 
 /* ---------- Dùng chung ---------- */
