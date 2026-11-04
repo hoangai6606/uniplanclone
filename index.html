@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <script>
+      // Giữ khung trang cố định như ứng dụng: chặn phóng to / thu nhỏ bằng Ctrl + lăn chuột,
+      // chụm 2 ngón trên touchpad / màn hình cảm ứng và Ctrl + / Ctrl −. Ctrl + 0 vẫn dùng được để đưa về 100%.
+      (function () {
+        var stop = function (e) { e.preventDefault(); };
+        window.addEventListener("wheel", function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+        window.addEventListener("keydown", function (e) {
+          if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "Add", "Subtract"].indexOf(e.key) >= 0) e.preventDefault();
+        });
+        ["gesturestart", "gesturechange", "gestureend"].forEach(function (t) { document.addEventListener(t, stop, { passive: false }); });
+        document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+      })();
+    </script>
     <meta name="description" content="ONTA – biết bài nhóm về đích ngày nào, chỗ nào đang kẹt và đường nhanh hơn để kịp deadline." />
     <title>ONTA | Google Maps cho bài nhóm</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
