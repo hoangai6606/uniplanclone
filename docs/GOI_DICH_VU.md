@@ -34,10 +34,10 @@ Tài liệu gốc cho phần thu phí. Mọi thay đổi về gói, giá, trạn
 |---|---|---|---|
 | 1 | Study Engine / Exam Mission | Plus | Đang phát triển → mở thử nghiệm |
 | 2 | Requirement Checker | Pro | Đang phát triển → mở thử nghiệm |
-| 3 | Document Repair | Plus | Sắp có (chỉ công bố khi có lộ trình đáng tin cậy) |
-| 4 | Thư viện cá nhân / nhóm | Plus | Sắp có |
+| 3 | Document Repair | Plus | Thử nghiệm (chưa AI): rà lỗi bằng quy tắc, chấp nhận/bỏ qua từng đề xuất, giữ bản gốc. Phần viết lại diễn đạt cần AI |
+| 4 | Thư viện nhóm | Plus | Thử nghiệm (chưa AI): tìm đoạn trong tài liệu nhóm. Thư viện cá nhân, đọc file PDF/Word, tóm tắt cần AI hoặc máy chủ |
 | 5 | Project Studio | Pro | Thử nghiệm (chưa AI): điểm sẵn sàng nộp, dàn ý báo cáo, xuất hồ sơ Word. Phần AI (ghép nội dung, trùng lặp, slide) làm sau khi Requirement Checker được kiểm chứng |
-| 6 | Change Control | Pro | Phát triển sau (hiện trên bảng giá, chưa dùng được) |
+| 6 | Change Control | Pro | Thử nghiệm (chưa AI): sổ số liệu, tìm số cũ trong ONTA, giao việc cập nhật, lịch sử. Đọc file ngoài cần AI |
 
 ### Study Engine (Plus)
 Cả nhóm dùng chung tài liệu; mỗi người làm bài chẩn đoán, được xác định chủ đề chưa vững, giải thích lỗi sai **theo đoạn tài liệu**, luyện lại bằng câu khác. Kết quả: hồ sơ lỗi sai riêng từng người; chủ đề yếu thành buổi ôn trước ngày thi (nối với Góc học tập – Lên lịch ôn, Việc của tôi, Lịch, Pomodoro). Có nút báo câu hỏi sai.
@@ -61,7 +61,11 @@ Mỗi gói có: **Dành cho** · danh sách tính năng · **Giá trị**. Mỗi
 - Firestore giới hạn 1 MiB/document → không lưu tài liệu dài trong một document; bản đầu chỉ lưu văn bản trích xuất đã chia nhỏ. Lưu file gốc (Firebase Storage) cần nâng project lên gói Blaze.
 - Giới hạn AI, ghi chi phí, quyền truy cập dữ liệu và thanh toán **kiểm tra ở backend**.
 
-## 6. Hiện trạng (02/11/2026)
+## 6. Hiện trạng (05/11/2026)
+
+- **Plus – Thư viện nhóm (`projects/{pid}/library`) – thử nghiệm, chưa AI:** dán tài liệu hoặc chọn file .txt/.md (tối đa 200.000 ký tự); tìm đoạn bằng BM25, gõ không dấu được (`searchLibrary` trong `src/lib/docTools.js`); chỉ trả đoạn chứa từ một nửa từ khoá trở lên, không đủ thì báo không tìm thấy. Không tự viết câu trả lời.
+- **Plus – Sửa tài liệu – thử nghiệm, chưa AI:** `reviewDocument` rà khoảng trắng, dấu câu, viết tắt, lặp từ, viết hoa (có đề xuất sửa) và câu dài, văn nói, thiếu dấu đóng, câu trùng (chỉ gợi ý). Rà ngay trên trình duyệt; bản sửa lưu vào Thư viện kèm trường `original`.
+- **Pro – Kiểm soát thay đổi (`projects/{pid}/facts`) – thử nghiệm, chưa AI:** sổ số liệu; khi đổi giá trị, `findImpacted` tìm việc đã gắn và chuỗi giá trị cũ trong nội dung việc, ghi chú bài nộp, Thư viện; giao việc cập nhật, theo dõi tới khi xong, lưu lịch sử. Không đọc được file ngoài ONTA nên việc được gắn tay luôn tính.
 
 - **Free – Cứu tiến độ hoàn chỉnh:** dự báo về đích, việc hôm nay, đường nhanh hơn (chia lại việc), chỗ đang kẹt, nhắc leo thang, bản tin Zalo; **mới:** khi chia lại vẫn không kịp → gợi ý cắt bớt phạm vi (tạm gác việc phụ, xem trước ngày về đích, nhóm trưởng duyệt, khôi phục được; không tự chọn việc ưu tiên cao); khi đã quá deadline → nộp phần tối thiểu hoặc thư xin gia hạn soạn sẵn từ tiến độ thật.
 - **Plus – Ôn tập nhóm (Study Engine) – bản thử nghiệm, chưa AI:** ngân hàng câu hỏi chung có nguồn (nhập từng câu hoặc nhập nhanh nhiều câu), bài chẩn đoán rải đều chủ đề, sổ lỗi sai riêng (`users/{uid}/study/{pid}`), luyện điểm yếu, “lỗi đã sửa”, độ thành thạo theo chủ đề, lên lịch ôn chủ đề yếu trước ngày thi, báo câu hỏi sai.

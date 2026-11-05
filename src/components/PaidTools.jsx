@@ -22,6 +22,14 @@ const PITCH = {
     icon: "📦", problem: "Nhóm trưởng phải tự gom bài từng người, tự soát đủ chưa, rồi ghép thành hồ sơ nộp – sát hạn mới phát hiện thiếu.",
     steps: ["Điểm sẵn sàng nộp: việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp", "Mỗi mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "Sắp dàn ý báo cáo từ các phần đã duyệt", "Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp"]
   },
+  library: {
+    icon: "📚", problem: "Tài liệu mỗi người giữ một nơi; cần một ý phải lật cả giáo trình, còn bài nộp thì đầy lỗi trình bày khi ghép lại.",
+    steps: ["Cả nhóm góp tài liệu vào Thư viện, sắp theo chủ đề, kèm nguồn", "Hỏi bằng câu thường – ONTA chỉ ra đúng đoạn và nguồn, không thấy thì nói không thấy", "Dán bài cần nộp – ONTA rà lỗi trình bày, viết tắt, câu trùng khi ghép bài", "Chấp nhận hoặc bỏ qua từng đề xuất, bản gốc luôn được giữ"]
+  },
+  change_control: {
+    icon: "🔁", problem: "Sửa một con số ở khảo sát nhưng báo cáo, tài chính, slide vẫn dùng số cũ – tới lúc thuyết trình mới bị hỏi vì sao lệch.",
+    steps: ["Ghi các số quan trọng vào sổ số liệu chung, kèm nguồn và phần đang dùng", "Khi số đổi, ONTA tìm việc, bài nộp, tài liệu còn số cũ", "Giao việc cập nhật cho đúng người phụ trách từng phần", "Lưu lịch sử: ai đổi, khi nào, vì sao; báo khi bài chưa cập nhật xong"]
+  },
   requirement_checker: {
     icon: "✅", problem: "Làm xong hết việc nhưng bài cuối vẫn thiếu ý so với đề bài và rubric.",
     steps: ["Dán đề bài / rubric – ONTA tách thành checklist yêu cầu", "Gắn mỗi yêu cầu với việc và bài nộp làm bằng chứng", "Yêu cầu còn thiếu → tạo việc bổ sung cho đúng người", "Người đó nộp, nhóm trưởng duyệt, ONTA nhắc kiểm tra lại"]

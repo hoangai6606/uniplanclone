@@ -146,6 +146,19 @@ service cloud.firestore {
         allow read: if isMember(pid);
         allow write: if isLeader(pid) && planActive(pid, ["pro"]);
       }
+      // Plus – Thư viện: cả nhóm góp tài liệu; người đăng hoặc nhóm trưởng sửa/xoá (hết gói vẫn xoá được)
+      match /library/{docId} {
+        allow read: if isMember(pid);
+        allow create: if isMember(pid) && planActive(pid, ["plus", "pro"]) && request.resource.data.by == request.auth.uid;
+        allow update: if isMember(pid) && planActive(pid, ["plus", "pro"]) && (resource.data.by == request.auth.uid || isLeader(pid));
+        allow delete: if isMember(pid) && (resource.data.by == request.auth.uid || isLeader(pid));
+      }
+      // Pro – Kiểm soát thay đổi: nhóm trưởng giữ sổ số liệu, cả nhóm xem
+      match /facts/{factId} {
+        allow read: if isMember(pid);
+        allow create, update: if isLeader(pid) && planActive(pid, ["pro"]);
+        allow delete: if isLeader(pid);
+      }
       // Plus – Study Engine: cả nhóm đóng góp câu hỏi; người viết hoặc nhóm trưởng sửa/xoá; ai cũng báo được câu sai
       match /questions/{qid} {
         allow read: if isMember(pid);

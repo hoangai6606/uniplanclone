@@ -25,15 +25,17 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
   assert.equal(canUse("study_engine", { tier: "free" }), false);
   assert.equal(canUse("requirement_checker", { tier: "plus" }), false);
   assert.equal(canUse("requirement_checker", { tier: "pro" }), true);
-  assert.equal(canUse("document_repair", { tier: "pro" }), false, "sắp có");
+  assert.equal(canUse("document_repair", { tier: "plus" }), true);
+  assert.equal(canUse("library", { tier: "free" }), false);
   assert.equal(canUse("project_studio", { tier: "pro" }), true);
   assert.equal(canUse("project_studio", { tier: "plus" }), false);
   assert.equal(canUse("khong_co", { tier: "pro" }), false);
 });
 
-test("thứ tự công bố đúng như đã chốt; Change Control ở mức Phát triển sau, chưa dùng được", () => {
+test("thứ tự công bố đúng như đã chốt; Change Control dành cho Pro", () => {
   assert.deepEqual(publicFeatures().map(f => f.id), ["study_engine", "requirement_checker", "document_repair", "library", "project_studio", "change_control"]);
-  assert.equal(canUse("change_control", { tier: "pro" }), false);
+  assert.equal(canUse("change_control", { tier: "pro" }), true);
+  assert.equal(canUse("change_control", { tier: "plus" }), false);
 });
 
 test("mỗi tính năng công bố đều ghi rõ phần nào có ngay, phần nào cần AI", () => {

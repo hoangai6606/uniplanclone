@@ -447,7 +447,9 @@ const DEMOS = [
       ["Mở “Hồ sơ ôn tập của tôi”", "10 câu, 3 chủ đề do nhóm góp. Bạn thấy “Chương 2 · STP” Chưa vững (20%), “Chương 1” đã Vững, 3 câu đang sai và 2 lỗi đã sửa."],
       ["Bấm “Luyện điểm yếu”", "ONTA chỉ đưa lại đúng các câu bạn từng sai và chủ đề yếu – trả lời đúng thì cuối bài báo “đã sửa được N lỗi sai trước đây”."],
       ["Tab “Ngân hàng câu hỏi” → “Tạo câu hỏi từ ghi chú”, dán đoạn mẫu bên dưới", "Mỗi **từ khoá** thành một câu hỏi điền khuyết, đáp án sai lấy từ các từ khoá khác – có ngay 4 câu mới."],
-      ["Quay lại Hồ sơ → “Lên lịch ôn” chủ đề yếu trước ngày thi", "Buổi ôn hiện trong Việc của tôi, Lịch và chọn được trong Pomodoro."]
+      ["Quay lại Hồ sơ → “Lên lịch ôn” chủ đề yếu trước ngày thi", "Buổi ôn hiện trong Việc của tôi, Lịch và chọn được trong Pomodoro."],
+      ["Tab “Thư viện” → hỏi “định vị thương hiệu là gì”, rồi thử “lãi suất ngân hàng”", "Câu đầu ONTA chỉ đúng đoạn trong tài liệu kèm nguồn, gõ không dấu cũng ra. Câu sau ONTA nói rõ không tìm thấy, không đoán."],
+      ["Trong Thư viện → “Sửa tài liệu”, dán: “Nhóm ko  làm dc phần này của của bạn ấy . kết quả sẽ gửi sau.”", "ONTA chỉ từng lỗi kèm lý do; bạn chấp nhận hoặc bỏ qua từng cái, bản gốc giữ nguyên."]
     ],
     sample: SAMPLE_NOTES,
     value: "Mỗi người ôn đúng chỗ mình yếu và kiểm tra được mình đã thật sự sửa lỗi hay chưa."
@@ -460,7 +462,8 @@ const DEMOS = [
       ["Yêu cầu “Slide thuyết trình 12–15 trang” → bấm “Còn thiếu” → “Giao việc bổ sung” cho Lan", "Việc mới xuất hiện trong Bảng việc của nhóm và Việc của Lan; khi Lan nộp và bạn duyệt, ONTA nhắc kiểm tra lại yêu cầu."],
       ["Tab “Hoàn thiện đồ án”", "Điểm sẵn sàng nộp và từng mục chưa ổn kèm tên người – ví dụ “Kế hoạch tài chính – Phương (chưa xong)”."],
       ["Sắp lại dàn ý bằng ↑ ↓ → “Xuất hồ sơ đồ án (Word)”", "File Word có bìa, mục lục, từng phần kèm link bài gốc, bảng đối chiếu yêu cầu, bảng đóng góp."],
-      ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện đồ án", "Điểm sẵn sàng tăng lên ngay."]
+      ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện đồ án", "Điểm sẵn sàng tăng lên ngay."],
+      ["Tab “Số liệu” → “Tỷ lệ chuyển đổi từ khảo sát” → “Đổi giá trị” thành 3,2%", "ONTA tìm ra 2 việc đã gắn và bản nháp trong Thư viện còn số 2,5%. Bấm giao việc: Đạt và Phương nhận việc cập nhật, thẻ số liệu báo còn phần chưa cập nhật, lịch sử ghi lại lần đổi."]
     ],
     value: "Bài nộp đáp ứng đủ đề: thiếu ở đâu được giao đúng người sửa, và hồ sơ cuối gom sẵn trong một lần bấm."
   }

@@ -82,7 +82,7 @@ export function buildShowcase() {
     task(pro.id, "r2", { title: "Phân tích đối thủ cạnh tranh", assigneeId: "u_lan", hours: 5, status: "approved", dueDate: d(-1), handoffs: ho(2, link("doi-thu")), reviews: ok }),
     task(pro.id, "r3", { title: "Khảo sát khách hàng", assigneeId: "u_dat", hours: 6, status: "approved", dueDate: d(-1), handoffs: ho(2, link("khao-sat")), reviews: ok }),
     task(pro.id, "r4", { title: "Mô hình kinh doanh Canvas", assigneeId: "u_demo", hours: 4, status: "submitted", dueDate: d(1), handoffs: ho(1, link("canvas")) }),
-    task(pro.id, "r5", { title: "Kế hoạch tài chính", assigneeId: "u_phuong", hours: 6, status: "doing", dueDate: d(3), checkins: [{ id: "c2", by: "u_phuong", at: at(0), pct: 50, eta: d(3), note: "" }] }),
+    task(pro.id, "r5", { title: "Kế hoạch tài chính", assigneeId: "u_phuong", hours: 6, status: "doing", dueDate: d(3), description: "Doanh thu dự kiến tính từ tỷ lệ chuyển đổi 2,5% của khảo sát", checkins: [{ id: "c2", by: "u_phuong", at: at(0), pct: 50, eta: d(3), note: "" }] }),
     task(pro.id, "r6", { title: "Bổ sung: Có khảo sát thực tế ≥ 50 người", assigneeId: "u_dat", hours: 3, priority: "high", status: "todo", dueDate: d(2), expectedOutput: "Thêm 20 phiếu khảo sát, cập nhật bảng số liệu" })
   ]);
   const R = (id, order, text, status, taskId, note = "", fixTaskId = "") => [id, { id, order, text, status, taskId, note, fixTaskId, createdAt: at(-2) }];
@@ -103,6 +103,26 @@ export function buildShowcase() {
     billing: { [`project_${plus.id}`]: plan("plus", 30, plus.id), [`project_${pro.id}`]: plan("pro", 30, pro.id) },
     questions: { [plus.id]: questions },
     studyStats: { u_demo: { [plus.id]: studyStats } },
-    requirements: { [pro.id]: requirements }
+    requirements: { [pro.id]: requirements },
+    library: {
+      [plus.id]: {
+        l1: { id: "l1", title: "Tóm tắt Chương 2 – STP", topic: "Chương 2 · STP", source: "Giáo trình Marketing căn bản, tr.30–44", by: "u_demo", byName: "Bạn", createdAt: at(-5),
+          text: "Phân khúc thị trường là chia thị trường thành các nhóm khách hàng có nhu cầu và hành vi giống nhau. Các tiêu chí phân khúc thường dùng gồm địa lý, nhân khẩu học, tâm lý và hành vi.\n\nThị trường mục tiêu là nhóm khách hàng doanh nghiệp chọn phục vụ sau khi đánh giá quy mô, khả năng sinh lời và mức độ cạnh tranh của từng phân khúc.\n\nĐịnh vị là tạo cho thương hiệu một chỗ đứng khác biệt trong tâm trí khách hàng mục tiêu so với đối thủ. Định vị tốt trả lời được: dành cho ai, khác gì đối thủ, vì sao nên tin." },
+        l2: { id: "l2", title: "Ghi chú lớp – Hành vi người tiêu dùng", topic: "Chương 3 · Hành vi", source: "Ghi chú buổi 6", by: "u_dat", byName: "Đạt", createdAt: at(-3),
+          text: "Quy trình quyết định mua gồm 5 bước: nhận biết nhu cầu, tìm kiếm thông tin, đánh giá phương án, quyết định mua và hành vi sau mua.\n\nTháp nhu cầu Maslow có 5 bậc: sinh lý, an toàn, xã hội, được tôn trọng và tự khẳng định.\n\nBằng chứng xã hội (social proof) là việc đánh giá và lựa chọn của người khác ảnh hưởng tới quyết định mua. Vì vậy các trang bán hàng thường hiển thị số lượt mua và đánh giá của khách." }
+      },
+      [pro.id]: {
+        l3: { id: "l3", title: "Bản nháp Tóm tắt điều hành", topic: "Báo cáo", source: "Phương viết", by: "u_phuong", byName: "Phương", createdAt: at(-1),
+          text: "Khảo sát cho thấy tỷ lệ chuyển đổi 2,5% trên nhóm khách hàng sinh viên. Với chi phí quảng cáo 15 triệu đồng mỗi tháng, shop dự kiến hoà vốn sau 5 tháng." }
+      }
+    },
+    facts: {
+      [pro.id]: {
+        fc1: { id: "fc1", name: "Tỷ lệ chuyển đổi từ khảo sát", value: "2,5%", source: "Khảo sát khách hàng (30 phiếu)", taskIds: ["r3", "r5"], updates: [], by: "u_demo", createdAt: at(-3),
+          history: [{ value: "2,5%", source: "Khảo sát khách hàng (30 phiếu)", note: "Giá trị ban đầu", at: at(-3), byName: "Bạn" }] },
+        fc2: { id: "fc2", name: "Chi phí quảng cáo mỗi tháng", value: "15 triệu đồng", source: "Báo giá Meta Ads", taskIds: ["r5"], updates: [], by: "u_demo", createdAt: at(-2),
+          history: [{ value: "15 triệu đồng", source: "Báo giá Meta Ads", note: "Giá trị ban đầu", at: at(-2), byName: "Bạn" }] }
+      }
+    }
   };
 }

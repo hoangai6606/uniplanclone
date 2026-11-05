@@ -15,6 +15,7 @@ import { TierBadge, useGroupPlan } from "../spaces/shared.jsx";
 import { StudyEngine, RequirementChecker, LockedFeature } from "../components/PaidTools.jsx";
 import { ProjectStudio } from "../components/ProjectStudio.jsx";
 import { EmailNudgePanel } from "../components/EmailNudge.jsx";
+import { LibraryRoom, ChangeControl } from "../components/LibraryTools.jsx";
 import { canUse } from "../lib/plans.js";
 
 // ================= Tổng quan =================
@@ -358,7 +359,9 @@ export default function ProjectDetail({ id }) {
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
     role !== "teacher" && { id: "study", label: "Ôn tập", tag: "Plus" },
+    role !== "teacher" && { id: "library", label: "Thư viện", tag: "Plus" },
     role !== "teacher" && { id: "requirements", label: "Yêu cầu đề bài", tag: "Pro" },
+    role !== "teacher" && { id: "facts", label: "Số liệu", tag: "Pro" },
     role !== "teacher" && { id: "studio", label: "Hoàn thiện đồ án", tag: "Pro" },
     { id: "contribution", label: "Đóng góp" },
     { id: "members", label: "Thành viên" }
@@ -391,6 +394,8 @@ export default function ProjectDetail({ id }) {
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}
         {tab === "study" && (canUse("study_engine", plan) ? <StudyEngine project={project} role={role} /> : <LockedFeature featureId="study_engine" role={role} />)}
+        {tab === "library" && (canUse("library", plan) ? <LibraryRoom project={project} role={role} /> : <LockedFeature featureId="library" role={role} />)}
+        {tab === "facts" && (canUse("change_control", plan) ? <ChangeControl project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="change_control" role={role} />)}
         {tab === "studio" && (canUse("project_studio", plan) ? <ProjectStudio project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="project_studio" role={role} />)}
         {tab === "requirements" && (canUse("requirement_checker", plan) ? <RequirementChecker project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="requirement_checker" role={role} />)}
         {tab === "contribution" && (

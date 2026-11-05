@@ -53,10 +53,21 @@ function withDemoBilling(data) {
 
 // Bổ sung một lần 3 nhóm trình diễn Free / Plus / Pro (cả với dữ liệu demo cũ).
 function withShowcase(data) {
-  if (data.showcaseSeeded) return data;
+  if (data.showcaseSeeded) {
+    // Trình duyệt đã có demo cũ: bổ sung dữ liệu mẫu Thư viện / Số liệu một lần
+    if (data.showcaseTools) return data;
+    const more = buildShowcase();
+    for (const k of ["library", "facts"]) data[k] = { ...(data[k] || {}), ...more[k] };
+    const r5 = data.tasks?.[SHOWCASE.pro]?.r5;
+    if (r5 && !r5.description) r5.description = more.tasks[SHOWCASE.pro].r5.description;
+    data.showcaseTools = true;
+    safeSet(localStorage, DB_KEY, JSON.stringify(data));
+    return data;
+  }
   const sc = buildShowcase();
   data.users[sc.user.id] ||= sc.user;
-  for (const k of ["projects", "tasks", "billing", "questions", "requirements"]) data[k] = { ...(data[k] || {}), ...sc[k] };
+  data.showcaseTools = true;
+  for (const k of ["projects", "tasks", "billing", "questions", "requirements", "library", "facts"]) data[k] = { ...(data[k] || {}), ...sc[k] };
   data.studyStats = { ...(data.studyStats || {}), u_demo: { ...(data.studyStats?.u_demo || {}), ...sc.studyStats.u_demo } };
   data.activity ||= {};
   for (const pid of Object.keys(sc.projects)) data.activity[pid] ||= [];
@@ -291,6 +302,8 @@ export const backend = {
     delete db.projects[projectId];
     delete db.tasks[projectId];
     delete db.activity[projectId];
+    if (db.library) delete db.library[projectId];
+    if (db.facts) delete db.facts[projectId];
     persist();
   },
 
@@ -447,6 +460,14 @@ export const backend = {
   async addQuestions(pid, list) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.questions[pid] ||= {}); list.forEach(q => { const id = uid("q"); m[id] = { flags: [], ...clone(q), id, createdAt: nowIso() }; }); persist(); },
   async updateQuestion(pid, qid, patch) { ensurePaid(); paidGuard(pid, "plus"); const q = db.questions[pid]?.[qid]; if (q) Object.assign(q, clone(patch)); persist(); },
   async deleteQuestion(pid, qid) { ensurePaid(); paidGuard(pid, "plus"); if (db.questions[pid]) delete db.questions[pid][qid]; persist(); },
+  watchLibrary(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.library[pid] || {}).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), cb); },
+  async addLibraryDoc(pid, item) { ensurePaid(); paidGuard(pid, "plus"); const id = uid("doc"); (db.library[pid] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
+  async updateLibraryDoc(pid, id, patch) { ensurePaid(); paidGuard(pid, "plus"); const d = db.library[pid]?.[id]; if (d) Object.assign(d, clone(patch), { updatedAt: nowIso() }); persist(); },
+  async deleteLibraryDoc(pid, id) { ensurePaid(); if (db.library[pid]) delete db.library[pid][id]; persist(); },
+  watchFacts(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.facts[pid] || {}).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))), cb); },
+  async addFact(pid, item) { ensurePaid(); paidGuard(pid, "pro"); const id = uid("fact"); (db.facts[pid] ||= {})[id] = { taskIds: [], history: [], updates: [], ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
+  async updateFact(pid, id, patch) { ensurePaid(); paidGuard(pid, "pro"); const f = db.facts[pid]?.[id]; if (f) Object.assign(f, clone(patch), { updatedAt: nowIso() }); persist(); },
+  async deleteFact(pid, id) { ensurePaid(); if (db.facts[pid]) delete db.facts[pid][id]; persist(); },
   watchStudyStats(userId, pid, cb) { ensurePaid(); return subscribe(() => clone(db.studyStats[userId]?.[pid] || {}), cb); },
   async saveStudyStats(userId, pid, stats) { ensurePaid(); (db.studyStats[userId] ||= {})[pid] = clone(stats); persist(); }
 };
@@ -457,7 +478,7 @@ function paidGuard(pid, need) {
   const ok = b && (need === "plus" ? ["plus", "pro"] : ["pro"]).includes(b.tier) && (b.untilMs || untilMsOf(b.until)) > Date.now();
   if (!ok) throw new Error(`Tính năng này cần nhóm dùng gói ${need === "plus" ? "Plus" : "Pro"} còn hạn.`);
 }
-function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; }
+function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; }
 
 function ensureAdmin() {
   db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= [];

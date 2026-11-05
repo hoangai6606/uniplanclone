@@ -231,13 +231,14 @@ export const backend = {
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const p = snap.data();
-    const [tasks, acts] = await Promise.all([
+    const [tasks, acts, library, facts] = await Promise.all([
       getDocs(collection(fs, "projects", projectId, "tasks")),
-      getDocs(collection(fs, "projects", projectId, "activity"))
+      getDocs(collection(fs, "projects", projectId, "activity")),
+      getDocs(collection(fs, "projects", projectId, "library")),
+      getDocs(collection(fs, "projects", projectId, "facts"))
     ]);
     const batch = writeBatch(fs);
-    tasks.docs.forEach(d => batch.delete(d.ref));
-    acts.docs.forEach(d => batch.delete(d.ref));
+    [tasks, acts, library, facts].forEach(s => s.docs.forEach(d => batch.delete(d.ref)));
     if (p.inviteCode) batch.delete(doc(fs, "invites", p.inviteCode));
     if (p.teacherCode) batch.delete(doc(fs, "invites", p.teacherCode));
     batch.delete(ref);
@@ -403,6 +404,20 @@ export const backend = {
   },
   async updateQuestion(pid, qid, patch) { await guard(updateDoc(doc(fs, "projects", pid, "questions", qid), patch)); },
   async deleteQuestion(pid, qid) { await guard(deleteDoc(doc(fs, "projects", pid, "questions", qid))); },
+  // Plus – Thư viện học tập: projects/{pid}/library/{docId}
+  watchLibrary(pid, cb, onError) {
+    return onSnapshot(collection(fs, "projects", pid, "library"), snap => cb(snap.docs.map(withId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), onError || (() => cb([])));
+  },
+  async addLibraryDoc(pid, item) { const ref = await guard(addDoc(collection(fs, "projects", pid, "library"), { ...item, createdAt: nowIso() })); return ref.id; },
+  async updateLibraryDoc(pid, id, patch) { await guard(updateDoc(doc(fs, "projects", pid, "library", id), { ...patch, updatedAt: nowIso() })); },
+  async deleteLibraryDoc(pid, id) { await guard(deleteDoc(doc(fs, "projects", pid, "library", id))); },
+  // Pro – Kiểm soát thay đổi: projects/{pid}/facts/{factId}
+  watchFacts(pid, cb, onError) {
+    return onSnapshot(collection(fs, "projects", pid, "facts"), snap => cb(snap.docs.map(withId).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))), onError || (() => cb([])));
+  },
+  async addFact(pid, item) { const ref = await guard(addDoc(collection(fs, "projects", pid, "facts"), { taskIds: [], history: [], updates: [], ...item, createdAt: nowIso() })); return ref.id; },
+  async updateFact(pid, id, patch) { await guard(updateDoc(doc(fs, "projects", pid, "facts", id), { ...patch, updatedAt: nowIso() })); },
+  async deleteFact(pid, id) { await guard(deleteDoc(doc(fs, "projects", pid, "facts", id))); },
   watchStudyStats(uid, pid, cb) {
     return onSnapshot(doc(fs, "users", uid, "study", pid), snap => cb(snap.exists() ? snap.data().stats || {} : {}), () => cb({}));
   },
