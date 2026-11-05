@@ -1,5 +1,6 @@
 // Góc học tập – tiện ích riêng của Education: hẹn giờ tập trung (Pomodoro), đếm ngược kỳ thi, tính GPA.
 // Dữ liệu cá nhân, lưu trên trình duyệt theo từng tài khoản.
+import { setFocusing } from "../lib/focus.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { isDone } from "../lib/task.js";
@@ -60,6 +61,7 @@ function Focus({ data, save, tasks, notify }) {
 
   function pick(m) { setMode(m); setRunning(false); setLeft(MODES[m].min * 60); }
   const toggle = () => { if (!running) endAt.current = Date.now() + left * 1000; setRunning(r => !r); };
+  useEffect(() => { setFocusing(running); return () => setFocusing(false); }, [running]);
 
   const total = MODES[mode].min * 60;
   const r = 108, c = 2 * Math.PI * r;

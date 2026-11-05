@@ -16,27 +16,25 @@ const NAV = [
   { path: "/", icon: "⌂", label: "Tổng quan" },
   { path: "/tasks", icon: "✓", label: "Việc của tôi" },
   { path: "/projects", icon: "▣", label: "Nhóm học tập" },
-  { path: "/docs", icon: "❐", label: "Tủ tài liệu", key: "docs" },
-  { path: "/rescue", icon: "⚑", label: "Cứu tiến độ", key: "rescue" },
-  { path: "/study", icon: "◔", label: "Góc học tập" },
   { path: "/calendar", icon: "▦", label: "Lịch" },
+  { path: "/study", icon: "◔", label: "Góc học tập" },
   { path: "/teacher", icon: "◉", label: "Teacher View", key: "teacher" }
 ];
 
 // Điện thoại: 4 mục chính ở thanh dưới đáy, các mục còn lại trong “Thêm”
-const BOTTOM_MAIN = ["/", "/tasks", "/projects", "/rescue"];
-function BottomNav({ items, active, hot, unreadDocs }) {
+const BOTTOM_MAIN = ["/", "/tasks", "/projects", "/calendar"];
+function BottomNav({ items, active }) {
   const [more, setMore] = useState(false);
   const main = items.filter(n => BOTTOM_MAIN.includes(n.path)).slice(0, 4);
   const rest = items.filter(n => !main.includes(n));
   const go = n => { setMore(false); navigate(n.path === "/" ? "/app/education" : n.path); };
-  const SHORT = { "/": "Tổng quan", "/tasks": "Việc", "/projects": "Nhóm", "/rescue": "Cứu", "/teacher": "Giảng viên" };
+  const SHORT = { "/": "Tổng quan", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/teacher": "Giảng viên" };
   return createPortal(
     <>
-      {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{n.label}{n.key === "docs" && unreadDocs > 0 && <em>{unreadDocs}</em>}</button>)}</div></div>}
+      {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{n.label}</button>)}</div></div>}
       <nav className="e-bnav" aria-label="Điều hướng chính">
-        {main.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{SHORT[n.path] || n.label}{n.key === "rescue" && hot > 0 && <em>{hot}</em>}</button>)}
-        <button className={more || rest.some(n => active(n.path)) ? "on" : ""} onClick={() => setMore(m => !m)}><span>☰</span>Thêm{unreadDocs > 0 && <em>{unreadDocs}</em>}</button>
+        {main.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{SHORT[n.path] || n.label}</button>)}
+        <button className={more || rest.some(n => active(n.path)) ? "on" : ""} onClick={() => setMore(m => !m)}><span>☰</span>Thêm</button>
       </nav>
     </>,
     document.body
@@ -88,20 +86,25 @@ function useNotifications() {
   }, [user, projects, tasksByProject, analysis, forecasts, myTasks, announcements, seenDocs]);
 }
 
-function Sidebar() {
-  const { user, projects, analysis, forecasts, actions, mode, backend, announcements } = useApp();
-  const showAdmin = useShowAdmin();
-  const { path } = useRoute();
+// Mục con của Nhóm học tập: Tủ tài liệu luôn dễ mở; Cứu tiến độ chỉ hiện khi có nhóm gặp vấn đề
+const GROUP_PATHS = ["/projects", "/docs", "/rescue"];
+function GroupNav({ path }) {
+  const { user, projects, forecasts, announcements } = useApp();
   const seen = useSeen(user.id);
   const unreadDocs = announcements.filter(a => a.by !== user.id && !seen.has(a.id)).length;
-  const lateCount = projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).length;
-  const criticalCount = projects.filter(p => roleOf(p, user.id) === "leader")
-    .reduce((s, p) => s + Object.values(forecasts[p.id]?.tasks || {}).filter(x => x.level === "critical").length, 0);
+  const late = projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).length;
+  const items = [["/projects", "Nhóm của tôi", 0], ["/docs", "Tủ tài liệu", unreadDocs], (late > 0 || path === "/rescue") && ["/rescue", "Cứu tiến độ", late]].filter(Boolean);
+  return <nav className="e-subnav" aria-label="Nhóm học tập">{items.map(([to, label, n]) => <button key={to} className={path === to ? "on" : ""} onClick={() => navigate(to)}>{label}{n > 0 && <em>{n}</em>}</button>)}</nav>;
+}
+
+function Sidebar() {
+  const { user, projects, analysis, forecasts, actions, mode, backend } = useApp();
+  const showAdmin = useShowAdmin();
+  const { path } = useRoute();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
 
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
-  const isStudent = !projects.length || projects.some(p => roleOf(p, user.id) !== "teacher");
 
   useEffect(() => {
     const close = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
@@ -109,22 +112,20 @@ function Sidebar() {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const active = p => (p === "/" ? path === "/" || path === "/app/education" : path.startsWith(p));
+  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
 
   return (
     <header className="e-top">
       <div className="e-top-in">
         <SpaceSwitcher current="education" />
         <nav className="e-nav">
-          {NAV.filter(n => (n.key !== "teacher" || isTeacher) && (n.key !== "rescue" || isStudent)).map(n => (
+          {NAV.filter(n => n.key !== "teacher" || isTeacher).map(n => (
             <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => navigate(n.path === "/" ? "/app/education" : n.path)}>
               <span>{n.icon}</span>{n.label}
-              {n.key === "rescue" && (lateCount || criticalCount) > 0 && <em className="hot">{lateCount || criticalCount}</em>}
-              {n.key === "docs" && unreadDocs > 0 && <em>{unreadDocs}</em>}
             </button>
           ))}
         </nav>
-        <BottomNav items={NAV.filter(n => (n.key !== "teacher" || isTeacher) && (n.key !== "rescue" || isStudent))} active={active} hot={lateCount || criticalCount} unreadDocs={unreadDocs} />
+        <BottomNav items={NAV.filter(n => n.key !== "teacher" || isTeacher)} active={active} />
         <div className="e-me" ref={menuRef}>
           {mode === "demo" && <span className="e-demo">Demo</span>}
           <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>
@@ -271,6 +272,7 @@ export default function Layout({ title, subtitle, children }) {
             <button className="e-btn primary" onClick={() => openModal("deadline")}>＋ Deadline</button>
           </div>
         </section>
+        {GROUP_PATHS.includes(path) && <GroupNav path={path} />}
         <NudgeInbox />
         <div className="e-content">{children}</div>
       </main>

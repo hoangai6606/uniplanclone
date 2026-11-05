@@ -1,4 +1,5 @@
 // PHÒNG CỨU HỘ – giao diện của tính năng cứu tiến độ (dự báo, điểm nguy cơ, kế hoạch cứu, nhắc leo thang).
+import { useFocusing } from "../lib/focus.js";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty, Modal } from "./ui.jsx";
@@ -7,7 +8,7 @@ import { addDays, daysBetween, daysUntil, formatDate, formatShort, todayStr, par
 import { isDone, memberName, roleOf, isAssignedTo, workers } from "../lib/task.js";
 import { buildRescuePlan, suggestScopeCut, forecastProject, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
-import { navigate } from "../lib/router.js";
+import { navigate, useRoute } from "../lib/router.js";
 import { pendingNudge, nudgesFor } from "../lib/nudges.js";
 
 const LEVEL = {
@@ -555,12 +556,16 @@ const NOTIFIED_KEY = uid => `uniplan_notified_${uid}`;
 export function NudgeInbox() {
   const { user, projects, tasksByProject, openModal } = useApp();
   const list = useMemo(() => (user ? nudgesFor(user.id, projects, tasksByProject) : []), [user, projects, tasksByProject]);
+  const { path } = useRoute();
+  const overview = path === "/" || path === "/app/education";
+  const focusing = useFocusing();
+  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(null);
   const [perm, setPerm] = useState(() => (typeof Notification === "undefined" ? "unsupported" : Notification.permission));
 
   // Thông báo bật lên trên máy cho lời nhắc mới (mỗi lời nhắc chỉ báo 1 lần)
   useEffect(() => {
-    if (!user || !list.length || perm !== "granted") return;
+    if (!user || !list.length || perm !== "granted" || focusing) return;
     let seen = [];
     try { seen = JSON.parse(localStorage.getItem(NOTIFIED_KEY(user.id)) || "[]"); } catch { /* bỏ qua */ }
     const fresh = list.filter(x => !seen.includes(x.nudge.id));
@@ -571,19 +576,25 @@ export function NudgeInbox() {
       } catch { /* trình duyệt chặn */ }
     }
     if (fresh.length) try { localStorage.setItem(NOTIFIED_KEY(user.id), JSON.stringify([...seen, ...fresh.map(x => x.nudge.id)].slice(-200))); } catch { /* bỏ qua */ }
-  }, [list, perm, user, openModal]);
+  }, [list, perm, user, openModal, focusing]);
 
-  if (!list.length) return null;
+  if (!list.length || focusing) return null;
   const askPermission = async () => { try { setPerm(await Notification.requestPermission()); } catch { /* bỏ qua */ } };
 
+  // Trang khác: chỉ một dòng nhỏ, chi tiết nằm ở Tổng quan
+  if (!overview) return <button className="ni-slim" onClick={() => navigate("/app/education")}>{list.length} thông báo cần xem</button>;
+
+  const overdue = list.filter(x => daysUntil(x.task.dueDate) < 0).length;
+  const rest = list.length - overdue;
+  const summary = [overdue && `${overdue} việc đang quá hạn`, rest && `${rest} việc cần xác nhận tiến độ`].filter(Boolean).join(", ");
   return (
-    <div className="nudge-inbox" role="alert">
-      <div className="ni-head">
-        <span className="ni-bell">📣</span>
-        <div><b>Bạn đang được nhắc {list.length > 1 ? `ở ${list.length} việc` : ""}</b><span>Cập nhật tiến độ hoặc nộp kết quả là thông báo tự tắt.</span></div>
-        {perm === "default" && <button className="btn btn-glass btn-small" onClick={askPermission}>Bật thông báo trên máy</button>}
+    <div className={`ni-card ${overdue ? "urgent" : ""}`} role="status">
+      <div className="ni-card-h">
+        <div><b>Bạn có {list.length} việc cần chú ý</b><span>{summary}.</span></div>
+        {perm === "default" && <button className="btn btn-outline btn-small" onClick={askPermission}>Bật thông báo trên máy</button>}
+        <button className="btn btn-primary btn-small" onClick={() => setOpen(o => !o)}>{open ? "Thu gọn" : "Xem và xử lý các việc này"}</button>
       </div>
-      {list.map(x => {
+      {open && list.map(x => {
         const d = daysUntil(x.task.dueDate);
         return (
           <div key={x.nudge.id} className="ni-item">
@@ -593,7 +604,7 @@ export function NudgeInbox() {
               {x.nudge.msg && (expanded === x.nudge.id ? <p className="ni-msg">{x.nudge.msg}</p> : <button className="link-btn ni-more" onClick={() => setExpanded(x.nudge.id)}>Xem lời nhắn</button>)}
             </div>
             <div className="ni-actions">
-              <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id, checkin: true })}>⏱ Cập nhật nhanh</button>
+              <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id, checkin: true })}>Cập nhật nhanh</button>
               <button className="btn btn-outline btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id })}>Nộp kết quả / Cần hỗ trợ</button>
             </div>
           </div>
@@ -674,7 +685,7 @@ export function TodayBoard({ project }) {
         <div><b>Hôm nay nhóm cần làm gì?</b><span>ONTA tự xếp lịch từ số giờ còn lại của từng việc – bấm vào việc để cập nhật hoặc nhắc.</span></div>
         {isLeader && (
           <div className="tb-actions">
-            {toNudge.length > 0 && <button className="btn btn-danger" onClick={nudgeAll}>📣 Nhắc tất cả ({toNudge.length})</button>}
+            {toNudge.length > 0 && <button className="btn btn-outline" onClick={nudgeAll}>Nhắc tất cả ({toNudge.length})</button>}
             <button className="btn btn-primary" onClick={sendDigest}>📋 Gửi bản tin vào Zalo</button>
           </div>
         )}
@@ -695,7 +706,6 @@ export function TodayBoard({ project }) {
           {quiet.length ? quiet.map(t => (
             <div key={t.id} className="tb-row-wrap">
               <Row t={t} tone={f.tasks[t.id].silentDays >= SILENT_DAYS ? "warn" : ""} right={`${f.tasks[t.id].silentDays} ngày`} />
-              {isLeader && <NudgeButton project={project} task={t} />}
             </div>
           )) : <div className="tb-empty">Mọi người đều cập nhật trong 2 ngày qua.</div>}
         </div>
