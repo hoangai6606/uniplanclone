@@ -20,7 +20,7 @@ const PITCH = {
   },
   project_studio: {
     icon: "📦", problem: "Nhóm trưởng phải tự gom bài từng người, tự soát đủ chưa, rồi ghép thành hồ sơ nộp – sát hạn mới phát hiện thiếu.",
-    steps: ["Điểm sẵn sàng nộp: việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp", "Mỗi mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "Sắp dàn ý báo cáo từ các phần đã duyệt", "Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp"]
+    steps: ["Kiểm tra sẵn sàng nộp: việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp", "Mỗi mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "Sắp dàn ý báo cáo từ các phần đã duyệt", "Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp"]
   },
   library: {
     icon: "📚", problem: "Tài liệu mỗi người giữ một nơi; cần một ý phải lật cả giáo trình, còn bài nộp thì đầy lỗi trình bày khi ghép lại.",

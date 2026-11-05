@@ -460,9 +460,9 @@ const DEMOS = [
     steps: [
       ["Tab “Yêu cầu đề bài”", "6 yêu cầu tách từ đề của Cô Thu Hạnh: 2 Đạt, 1 Còn thiếu (khảo sát mới 30/50 người – đã giao Đạt bổ sung), 1 Cần xem lại, 2 Chưa kiểm."],
       ["Yêu cầu “Slide thuyết trình 12–15 trang” → bấm “Còn thiếu” → “Giao việc bổ sung” cho Lan", "Việc mới xuất hiện trong Bảng việc của nhóm và Việc của Lan; khi Lan nộp và bạn duyệt, ONTA nhắc kiểm tra lại yêu cầu."],
-      ["Tab “Hoàn thiện đồ án”", "Điểm sẵn sàng nộp và từng mục chưa ổn kèm tên người – ví dụ “Kế hoạch tài chính – Phương (chưa xong)”."],
+      ["Tab “Hoàn thiện đồ án”", "Số mục đã ổn và từng mục chưa ổn kèm tên người – ví dụ “Kế hoạch tài chính – Phương (chưa xong)”."],
       ["Sắp lại dàn ý bằng ↑ ↓ → “Xuất hồ sơ đồ án (Word)”", "File Word có bìa, mục lục, từng phần kèm link bài gốc, bảng đối chiếu yêu cầu, bảng đóng góp."],
-      ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện đồ án", "Điểm sẵn sàng tăng lên ngay."],
+      ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện đồ án", "Số mục đã ổn tăng lên ngay."],
       ["Tab “Số liệu” → “Tỷ lệ chuyển đổi từ khảo sát” → “Đổi giá trị” thành 3,2%", "ONTA tìm ra 2 việc đã gắn và bản nháp trong Thư viện còn số 2,5%. Bấm giao việc: Đạt và Phương nhận việc cập nhật, thẻ số liệu báo còn phần chưa cập nhật, lịch sử ghi lại lần đổi."]
     ],
     value: "Bài nộp đáp ứng đủ đề: thiếu ở đâu được giao đúng người sửa, và hồ sơ cuối gom sẵn trong một lần bấm."

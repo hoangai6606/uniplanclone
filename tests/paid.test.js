@@ -46,7 +46,7 @@ test("kiểm tra sẵn sàng nộp: chỉ sẵn sàng khi mọi mục đều ổ
   const name = id => ({ a: "Ánh", b: "Bình" }[id] || id);
   const good = readinessChecks({ tasks: [t("p1"), t("p2")], reqs: [{ text: "R1", status: "ok" }], shares: [{ name: "Ánh", share: 100, total: 2 }], memberName: name, daysLeft: 3 });
   assert.equal(good.ready, true);
-  assert.equal(good.score, 100);
+  assert.equal(good.score, undefined, "không có điểm phần trăm");
   const bad = readinessChecks({
     tasks: [t("p1"), t("p2", { status: "submitted", handoffs: [] }), t("Bổ sung: R2", { status: "todo", assigneeId: "b" }), t("p3", { deferred: true, status: "todo" })],
     reqs: [{ text: "R1", status: "ok" }, { text: "R2", status: "missing" }],

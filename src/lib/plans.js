@@ -56,7 +56,7 @@ export const FEATURES = [
     what: "Cả nhóm góp tài liệu vào một nơi; đặt câu hỏi, ONTA chỉ ra đúng đoạn và nguồn; nói rõ khi không tìm thấy bằng chứng.",
     bullets: [["Tài liệu chung của nhóm, sắp theo chủ đề, kèm nguồn", "now"], ["Hỏi bằng câu thường, gõ không dấu cũng được – chỉ ra đúng đoạn trong tài liệu", "now"], ["Nói rõ khi không tìm thấy, không đoán", "now"], ["Tóm tắt câu trả lời từ các đoạn tìm được; đọc file PDF, Word", "ai"]] },
   { id: "project_studio", tier: "pro", order: 5, status: "beta", name: "Project Studio – Phòng hoàn thiện đồ án",
-    what: "Điểm sẵn sàng nộp (việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp), dàn ý báo cáo từ các phần đã duyệt và xuất hồ sơ đồ án ra Word.",
+    what: "Kiểm tra sẵn sàng nộp (việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp), dàn ý báo cáo từ các phần đã duyệt và xuất hồ sơ đồ án ra Word.",
     bullets: [["Kiểm tra sẵn sàng nộp – mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "now"], ["Sắp dàn ý báo cáo từ các phần đã duyệt", "now"], ["Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp", "now"], ["Tự ghép nội dung, phát hiện trùng lặp, chưa nhất quán", "ai"], ["Tạo slide PowerPoint chỉnh sửa được", "ai"]] },
   { id: "change_control", tier: "pro", order: 6, status: "beta", name: "Change Control – Kiểm soát thay đổi",
     what: "Sổ số liệu chung của nhóm: khi một số đổi, ONTA tìm các phần còn dùng số cũ, giao việc cập nhật đúng người và lưu lịch sử phiên bản.",

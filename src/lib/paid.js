@@ -93,7 +93,6 @@ export function readinessChecks({ tasks = [], reqs = [], forecast = null, shares
   const idle = shares.filter(m => m.total > 0 && m.share === 0);
   checks.push({ id: "contribution", level: idle.length ? "warn" : "ok", title: "Mọi thành viên đều có phần đóng góp được duyệt",
     detail: idle.length ? `${idle.length} người chưa có phần nào được duyệt` : "Ai cũng đã có phần được duyệt", items: idle.map(m => m.name) });
-  const pts = { ok: 1, warn: 0.5, bad: 0 };
-  const score = Math.round((checks.reduce((s, c) => s + pts[c.level], 0) / checks.length) * 100);
-  return { checks, score, ready: checks.every(c => c.level === "ok") };
+  // Không tính điểm phần trăm: ONTA biết mục nào đã có bằng chứng, không biết bài đạt bao nhiêu
+  return { checks, ready: checks.every(c => c.level === "ok") };
 }
