@@ -5,6 +5,7 @@ import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
 import { moveToTrash, restoreFromTrash, removeFromTrash } from "../lib/trash.js";
+import { purgeAtOf, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
 import { isOwnerEmail, OWNER_UIDS } from "../lib/plans.js";
@@ -16,6 +17,7 @@ export function AppProvider({ children }) {
   const [backendError, setBackendError] = useState(null);
   const [user, setUser] = useState(undefined); // undefined = đang tải
   const [projects, setProjects] = useState([]);
+  const [dissolvedProjects, setDissolvedProjects] = useState([]); // nhóm mình giải tán, còn khôi phục được
   const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [tasksByProject, setTasksByProject] = useState({});
   const [personal, setPersonal] = useState([]);
@@ -46,12 +48,17 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!backend || !user) {
       setProjects([]);
+      setDissolvedProjects([]);
       setPersonal([]);
       setProjectsLoaded(false);
       return undefined;
     }
     const onErr = err => console.error(err);
-    const u1 = backend.watchProjects(user.id, list => { setProjects(list); setProjectsLoaded(true); }, onErr);
+    const u1 = backend.watchProjects(user.id, list => {
+      setProjects(list.filter(p => !p.dissolvedAt));
+      setDissolvedProjects(list.filter(p => p.dissolvedAt && p.leaderId === user.id));
+      setProjectsLoaded(true);
+    }, onErr);
     const u2 = backend.watchPersonal(user.id, setPersonal, onErr);
     return () => { u1(); u2(); };
   }, [backend, user?.id]);
@@ -191,7 +198,23 @@ export function AppProvider({ children }) {
         await run(() => backend.updateProject(project.id, patch), success);
         if (logText) log(project.id, logText);
       },
-      deleteProject: project => run(() => backend.deleteProject(project.id), `Đã xoá nhóm "${project.name}"`),
+      deleteProject: project => run(() => backend.deleteProject(project.id), `Đã xoá hẳn nhóm "${project.name}"`),
+      // Email báo thành viên chỉ gửi trên bản thật; gửi lỗi thì nhóm vẫn được giải tán / khôi phục
+      dissolveProject: async project => {
+        await run(() => backend.dissolveProject(project.id, user.id, purgeAtOf()));
+        log(project.id, "đã giải tán nhóm");
+        let mailed = "";
+        if (backend.mode === "firebase") {
+          try { const r = await backend.callNudgeServer("group", { projectId: project.id, action: "dissolved" }); mailed = `, đã email báo ${r.sent} thành viên`; }
+          catch { mailed = ", chưa gửi được email báo thành viên"; }
+        }
+        notify(`Đã giải tán "${project.name}"${mailed}. Khôi phục được trong ${DISSOLVE_DAYS} ngày.`, "success");
+      },
+      restoreProject: async project => {
+        await run(() => backend.restoreProject(project.id), `Đã khôi phục "${project.name}"`);
+        log(project.id, "đã khôi phục nhóm");
+        if (backend.mode === "firebase") backend.callNudgeServer("group", { projectId: project.id, action: "restored" }).catch(() => {});
+      },
       joinByCode: async code => {
         const res = await run(() => backend.joinByCode(user, code));
         notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
@@ -336,6 +359,7 @@ export function AppProvider({ children }) {
     user,
     isAdmin,
     projects,
+    dissolvedProjects,
     projectsLoaded,
     tasksByProject,
     personal,

@@ -231,18 +231,24 @@ export const backend = {
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const p = snap.data();
-    const [tasks, acts, library, facts] = await Promise.all([
-      getDocs(collection(fs, "projects", projectId, "tasks")),
-      getDocs(collection(fs, "projects", projectId, "activity")),
-      getDocs(collection(fs, "projects", projectId, "library")),
-      getDocs(collection(fs, "projects", projectId, "facts"))
-    ]);
-    const batch = writeBatch(fs);
-    [tasks, acts, library, facts].forEach(s => s.docs.forEach(d => batch.delete(d.ref)));
-    if (p.inviteCode) batch.delete(doc(fs, "invites", p.inviteCode));
-    if (p.teacherCode) batch.delete(doc(fs, "invites", p.teacherCode));
-    batch.delete(ref);
-    await guard(batch.commit());
+    const subs = await Promise.all(["tasks", "activity", "library", "facts", "requirements", "questions"].map(c => getDocs(collection(fs, "projects", projectId, c))));
+    const refs = subs.flatMap(s => s.docs.map(d => d.ref));
+    if (p.inviteCode) refs.push(doc(fs, "invites", p.inviteCode));
+    if (p.teacherCode) refs.push(doc(fs, "invites", p.teacherCode));
+    // Mỗi lần ghi của Firestore tối đa 500 thao tác; xoá nhóm sau cùng để còn quyền xoá phần bên trong
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = writeBatch(fs);
+      refs.slice(i, i + 400).forEach(r => batch.delete(r));
+      await guard(batch.commit());
+    }
+    await guard(deleteDoc(ref));
+  },
+  // Giải tán: ẩn nhóm, giữ 7 ngày; máy chủ xoá sạch khi quá hạn (api/daily-nudges.js)
+  async dissolveProject(projectId, by, purgeAt) {
+    await guard(updateDoc(doc(fs, "projects", projectId), { dissolvedAt: nowIso(), dissolvedBy: by, purgeAt }));
+  },
+  async restoreProject(projectId) {
+    await guard(updateDoc(doc(fs, "projects", projectId), { dissolvedAt: null, dissolvedBy: null, purgeAt: null }));
   },
 
   async regenerateCode(projectId, kind) {

@@ -981,6 +981,8 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 /* Chuyển động nhẹ khi trạng thái đổi; không nhấp nháy */
 @keyframes soft-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .td-next, .rr-result { animation: soft-in .25s ease both; } .td-flow li { transition: background .3s, color .3s; } .fx-mode { animation: none; }
+/* Giải tán nhóm */
+.dg-box { display: flex; flex-direction: column; gap: 8px; max-width: 560px; font-size: 14px; } .dg-box ul { margin: 0; padding-left: 20px; color: #475569; line-height: 1.6; } .dg-box label { color: #475569; font-size: 13px; font-weight: 700; } .dg-box input { padding: 10px 12px; border: 1px solid #d9e0ee; border-radius: 10px; font-size: 14px; } .dg-box > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 /* Thư viện, Sửa tài liệu, Sổ số liệu */
 .lb-ask, .lb-docs, .lb-repair, .lb-facts, .lb-impact { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lb-q { display: flex; flex-wrap: wrap; gap: 8px; } .lb-q input { flex: 1 1 260px; min-width: 0; padding: 11px 14px; border: 1px solid #d9e0ee; border-radius: 12px; font-size: 15px; background: white; } .lb-q select { padding: 10px; border: 1px solid #d9e0ee; border-radius: 12px; background: white; }

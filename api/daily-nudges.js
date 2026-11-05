@@ -11,7 +11,8 @@
 import nodemailer from "nodemailer";
 import { resolveMx } from "node:dns/promises";
 import Anthropic from "@anthropic-ai/sdk";
-import { planDailyEmails, memberEmail, leaderEmail, defaultIntro } from "../src/lib/dailyNudge.js";
+import { planDailyEmails, memberEmail, leaderEmail, defaultIntro, dissolveEmail } from "../src/lib/dailyNudge.js";
+import { expiredGroups } from "../src/lib/dissolve.js";
 import { OWNER_UIDS } from "../src/lib/plans.js";
 
 const REQUIRED = ["FIREBASE_SERVICE_ACCOUNT", "GMAIL_USER", "GMAIL_APP_PASSWORD"];
@@ -147,12 +148,14 @@ export default async function handler(req, res) {
     if (isCron) {
       const { db } = await firebase();
       const data = await loadData(db);
-      data.projects = data.projects.filter(p => p.emailNudges !== false);
+      const expired = expiredGroups(data.projects);
+      for (const p of expired) await purgeGroup(db, p);
+      data.projects = data.projects.filter(p => p.emailNudges !== false && !p.dissolvedAt);
       const plan = await prepare(data, today, appUrl);
       const emails = await buildEmails(plan, today, appUrl);
       const r = await deliver(db, emails, today, appUrl, { by: "onta-bot", byName: "ONTA (tự động)" });
       await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${r.sent} email`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${r.sent}/${emails.length} email, bỏ qua ${plan.skipped} địa chỉ không nhận được thư`, at: new Date().toISOString() });
-      return res.status(200).json({ mode: "send", today, skipped: plan.skipped, ...r });
+      return res.status(200).json({ mode: "send", today, skipped: plan.skipped, purged: expired.length, ...r });
     }
 
     const me = await userFromToken((req.headers.authorization || "").replace(/^Bearer\s+/i, ""));
@@ -174,6 +177,8 @@ export default async function handler(req, res) {
       if (!snap?.exists) return res.status(404).json({ error: "Không tìm thấy nhóm" });
       const project = { id: snap.id, ...snap.data() };
       if (project.leaderId !== me.uid) return res.status(403).json({ error: "Chỉ nhóm trưởng của nhóm này mới gửi được email nhắc" });
+      if (action === "dissolved" || action === "restored") return res.status(200).json(await notifyDissolve(db, project, action, me.uid, appUrl));
+      if (project.dissolvedAt) return res.status(409).json({ error: "Nhóm đã giải tán" });
       const tasks = (await db.collection("projects").doc(pid).collection("tasks").get()).docs.map(d => ({ id: d.id, ...d.data() }));
       const uids = Object.keys(project.members || {});
       const users = Object.fromEntries((await Promise.all(uids.map(u => db.collection("users").doc(u).get()))).filter(d => d.exists).map(d => [d.id, d.data()]));
@@ -200,6 +205,38 @@ export default async function handler(req, res) {
     const badLogin = /Invalid login|BadCredentials|535/i.test(err?.message || "");
     return res.status(badLogin ? 502 : 500).json({ error: badLogin ? "Hệ thống email đang lỗi đăng nhập Gmail – báo quản trị ONTA" : (err?.message || "Lỗi máy chủ") });
   }
+}
+
+// Báo thành viên khi giải tán / khôi phục. Mỗi lần giải tán chỉ gửi một cặp email: dissolveNotified đánh dấu đã báo
+async function notifyDissolve(db, project, action, leaderId, appUrl) {
+  const restored = action === "restored";
+  const ref = db.collection("projects").doc(project.id);
+  if (restored ? project.dissolvedAt || !project.dissolveNotified : !project.dissolvedAt || project.dissolveNotified) return { sent: 0 };
+  const uids = Object.entries(project.members || {}).filter(([uid]) => uid !== leaderId).map(([uid]) => uid);
+  const users = await Promise.all(uids.map(u => db.collection("users").doc(u).get()));
+  const addresses = uids.map((u, i) => users[i].data()?.preferences?.notifyEmail || users[i].data()?.email || project.members[u].email).filter(Boolean);
+  const ok = (await Promise.all(addresses.map(async a => [a, await canReceive(a)]))).filter(([, yes]) => yes).map(([a]) => a);
+  const mail = dissolveEmail({ projectName: project.name, leaderName: project.members?.[leaderId]?.name || "Nhóm trưởng", purgeAt: project.purgeAt, restored, appUrl });
+  const m = mailer();
+  let sent = 0;
+  for (const to of ok) {
+    try { await m.sendMail({ from: `ONTA <${process.env.GMAIL_USER}>`, to, replyTo: process.env.GMAIL_USER, ...mail }); sent++; }
+    catch (err) { if (/Invalid login|BadCredentials|535/i.test(err?.message || "")) throw err; }
+  }
+  await ref.update({ dissolveNotified: restored ? null : project.dissolvedAt });
+  return { sent };
+}
+
+// Xoá sạch nhóm đã hết thời gian khôi phục: nhóm, mọi dữ liệu bên trong, mã mời, gói, kết quả ôn tập của từng người
+async function purgeGroup(db, p) {
+  const ref = db.collection("projects").doc(p.id);
+  await db.recursiveDelete(ref);
+  await Promise.all([
+    ...[p.inviteCode, p.teacherCode].filter(Boolean).map(c => db.collection("invites").doc(c).delete()),
+    db.collection("billing").doc(`project_${p.id}`).delete(),
+    ...(p.memberIds || []).map(u => db.collection("users").doc(u).collection("study").doc(p.id).delete())
+  ]);
+  await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: p.id, targetEmail: p.name, action: "group_purged", detail: `Đã xoá sạch nhóm giải tán "${p.name}"`, at: new Date().toISOString() });
 }
 
 const mailer = () => nodemailer.createTransport({ service: "gmail", auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });

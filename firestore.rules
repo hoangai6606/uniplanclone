@@ -119,6 +119,7 @@ service cloud.firestore {
             && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1)
         // 4. Tham gia bằng mã mời hợp lệ
         || (!(request.auth.uid in resource.data.memberIds)
+            && resource.data.get('dissolvedAt', null) == null
             && onlyChanged(['memberIds', 'members', 'lastJoinCode'])
             && request.resource.data.memberIds.hasAll(resource.data.memberIds)
             && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
@@ -148,7 +149,8 @@ service cloud.firestore {
       // Pro – Requirement Checker: thành viên xem, nhóm trưởng sửa khi nhóm còn gói Pro
       match /requirements/{rid} {
         allow read: if isMember(pid);
-        allow write: if isLeader(pid) && planActive(pid, ["pro"]);
+        allow create, update: if isLeader(pid) && planActive(pid, ["pro"]);
+        allow delete: if isLeader(pid); // hết gói vẫn xoá được khi giải tán nhóm
       }
       // Plus – Thư viện: cả nhóm góp tài liệu; người đăng hoặc nhóm trưởng sửa/xoá (hết gói vẫn xoá được)
       match /library/{docId} {

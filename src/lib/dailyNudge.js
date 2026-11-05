@@ -79,6 +79,17 @@ export function defaultIntro(items) {
     : "Nhóm cần biết phần của bạn đang tới đâu. Nếu đang vướng, chỉ cần cập nhật % đã làm hoặc báo “cần hỗ trợ” – không cần làm xong mới cập nhật.";
 }
 
+/** Báo thành viên khi nhóm bị giải tán, hoặc được khôi phục. */
+export function dissolveEmail({ projectName, leaderName, purgeAt, restored = false, appUrl }) {
+  const day = purgeAt ? formatShort(String(purgeAt).slice(0, 10)) : "";
+  const subject = restored ? `[ONTA] Nhóm "${projectName}" đã được khôi phục` : `[ONTA] Nhóm "${projectName}" đã được giải tán`;
+  const body = restored
+    ? [`${leaderName} đã khôi phục nhóm "${projectName}". Nhóm và toàn bộ dữ liệu đã trở lại trong ONTA của bạn.`]
+    : [`${leaderName} đã giải tán nhóm "${projectName}". Nhóm tạm ẩn khỏi ONTA của bạn.`,
+      `Dữ liệu được giữ tới ngày ${day}, sau đó bị xoá vĩnh viễn. Nếu cần giữ lại bài làm hoặc tài liệu, hãy nhờ ${leaderName} khôi phục nhóm trước ngày đó.`];
+  return { subject, text: [...body, "", appUrl].join("\n"), html: shell(body.map(p => `<p>${esc(p)}</p>`).join(""), appUrl) };
+}
+
 /** Email tóm tắt buổi sáng cho nhóm trưởng. */
 export function leaderEmail({ name, groups, today, appUrl }) {
   const first = name.split(" ").slice(-1)[0];

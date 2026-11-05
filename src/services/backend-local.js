@@ -295,6 +295,8 @@ export const backend = {
     persist();
   },
 
+  async dissolveProject(projectId, by, purgeAt) { Object.assign(requireProject(projectId), { dissolvedAt: nowIso(), dissolvedBy: by, purgeAt }); persist(); },
+  async restoreProject(projectId) { Object.assign(requireProject(projectId), { dissolvedAt: null, dissolvedBy: null, purgeAt: null }); persist(); },
   async deleteProject(projectId) {
     const p = requireProject(projectId);
     delete db.invites[p.inviteCode];
@@ -302,8 +304,7 @@ export const backend = {
     delete db.projects[projectId];
     delete db.tasks[projectId];
     delete db.activity[projectId];
-    if (db.library) delete db.library[projectId];
-    if (db.facts) delete db.facts[projectId];
+    for (const k of ["library", "facts", "requirements", "questions"]) if (db[k]) delete db[k][projectId];
     persist();
   },
 

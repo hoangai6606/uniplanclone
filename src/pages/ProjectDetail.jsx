@@ -16,6 +16,7 @@ import { StudyEngine, RequirementChecker, LockedFeature } from "../components/Pa
 import { ProjectStudio } from "../components/ProjectStudio.jsx";
 import { EmailNudgePanel } from "../components/EmailNudge.jsx";
 import { LibraryRoom, ChangeControl } from "../components/LibraryTools.jsx";
+import { dissolveImpact, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { canUse } from "../lib/plans.js";
 
 // ================= Tổng quan =================
@@ -310,13 +311,7 @@ function Settings({ project, role }) {
       </Card>
 
       <Card title="Vùng nguy hiểm">
-        {isLeader ? (
-          <button className="btn btn-danger" onClick={() => {
-            if (window.prompt(`Nhập tên nhóm "${project.name}" để xác nhận xoá vĩnh viễn:`) === project.name) {
-              actions.deleteProject(project).then(() => navigate("/projects"));
-            }
-          }}>Xoá nhóm vĩnh viễn</button>
-        ) : (
+        {isLeader ? <DissolveGroup project={project} /> : (
           <button className="btn btn-danger" onClick={() => {
             if (window.confirm(`Rời khỏi "${project.name}"?`)) actions.leaveProject(project).then(() => navigate("/projects"));
           }}>Rời nhóm</button>
@@ -327,6 +322,37 @@ function Settings({ project, role }) {
 }
 
 // ================= Trang chi tiết =================
+// Giải tán: cho thấy trước sẽ mất gì, gõ đúng tên nhóm mới bấm được
+function DissolveGroup({ project }) {
+  const { actions, tasksByProject } = useApp();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const impact = dissolveImpact(project, tasksByProject[project.id]);
+  if (!open) return <button className="btn btn-danger" onClick={() => setOpen(true)}>Giải tán nhóm</button>;
+  const go = async () => {
+    setBusy(true);
+    try { await actions.dissolveProject(project); navigate("/projects"); }
+    catch { setBusy(false); }
+  };
+  return (
+    <div className="dg-box">
+      <b>Giải tán “{project.name}”?</b>
+      <ul>
+        <li>{impact.members} thành viên sẽ không còn thấy nhóm và nhận email báo.</li>
+        <li>{impact.tasks} việc, {impact.materials} tài liệu nhóm và lịch sử được giữ {DISSOLVE_DAYS} ngày.</li>
+        <li>Trong {DISSOLVE_DAYS} ngày bạn khôi phục được ở trang Nhóm của tôi. Quá hạn, toàn bộ dữ liệu và gói của nhóm bị xoá vĩnh viễn.</li>
+      </ul>
+      <label htmlFor="dg-name">Gõ đúng tên nhóm để xác nhận</label>
+      <input id="dg-name" value={name} onChange={e => setName(e.target.value)} placeholder={project.name} autoComplete="off" />
+      <div>
+        <button className="btn btn-outline" onClick={() => { setOpen(false); setName(""); }}>Huỷ</button>
+        <button className="btn btn-danger" disabled={busy || name !== project.name} onClick={go}>{busy ? "Đang giải tán…" : "Giải tán nhóm"}</button>
+      </div>
+    </div>
+  );
+}
+
 export default function ProjectDetail({ id }) {
   const { projects, tasksByProject, analysis, forecasts, user, openModal, projectsLoaded, notify } = useApp();
   const { query } = useRoute();
