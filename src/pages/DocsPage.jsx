@@ -1,9 +1,10 @@
+import { purgeTrash, trashDaysLeft, TRASH_DAYS } from "../lib/trash.js";
 import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Card, Empty, Field, Modal } from "../components/ui.jsx";
 import { PageHero } from "../components/Hero.jsx";
 import { ANNOUNCE_KINDS, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
-import { roleOf, memberName } from "../lib/task.js";
+import { roleOf, memberName, isDone } from "../lib/task.js";
 import { daysUntil, dueLabel, formatDate, formatDateTime } from "../lib/date.js";
 import { isValidUrl, linkKind, normalizeUrl, uid } from "../lib/utils.js";
 import { markSeen, useSeen } from "../lib/seen.js";
@@ -74,7 +75,7 @@ export default function DocsPage() {
       for (const m of p.materials || []) out.push({ id: m.id, name: m.name, url: m.url, key: `m${p.id}${m.id}`, projectId: p.id, projectName: p.name, source: m.category || "Tài liệu nhóm", at: m.addedAt, material: m });
       for (const t of tasksByProject[p.id] || []) {
         const h = (t.handoffs || []).slice(-1)[0];
-        if (h?.url) out.push({ id: h.id, name: t.title, url: h.url, key: `h${p.id}${t.id}`, projectId: p.id, projectName: p.name, source: `Bàn giao · ${memberName(p, h.by)}`, at: h.at });
+        if (h?.url) out.push({ id: h.id, name: t.title, url: h.url, key: `h${p.id}${t.id}`, projectId: p.id, projectName: p.name, source: `Bàn giao · ${memberName(p, h.by)}`, at: h.at, version: isDone(t) ? "approved" : "draft" });
       }
     }
     return out.map(f => ({ ...f, badge: fileBadge(f) })).sort((a, b) => ((a.at || "") < (b.at || "") ? 1 : -1));
@@ -201,6 +202,7 @@ export default function DocsPage() {
                 </div>
               );
             })}
+            <TrashBin projects={projects.filter(p => inGroup(p.id))} />
             {!materials.length && (
               <Empty action={workable.length > 0 && <button className="btn btn-soft btn-small" onClick={() => setAdding(true)}>+ Thêm tài liệu nhóm</button>}>
                 {term ? "Không có tài liệu nào khớp tìm kiếm." : "Nhóm chưa có tài liệu nào. Lưu link Google Docs, Drive, Canva của nhóm vào đây để không trôi trong Zalo."}
@@ -238,6 +240,25 @@ export default function DocsPage() {
 }
 
 // Lưới tệp kiểu Google Drive
+// Tài liệu đã xoá: khôi phục trong 30 ngày; ai xoá được thì khôi phục được, nhóm trưởng xoá hẳn được
+function TrashBin({ projects }) {
+  const { user, actions } = useApp();
+  const items = projects.flatMap(p => purgeTrash(p.trash).map(x => ({ p, x }))).filter(({ p, x }) => roleOf(p, user.id) === "leader" || x.addedBy === user.id);
+  if (!items.length) return null;
+  return (
+    <details className="room-more file-trash">
+      <summary><b>Thùng rác ({items.length})</b><span>Tự xoá sau {TRASH_DAYS} ngày</span></summary>
+      {items.map(({ p, x }) => (
+        <div key={p.id + x.id} className="file-trash-row">
+          <span><b>{x.name}</b><small>{p.name} · còn {trashDaysLeft(x)} ngày</small></span>
+          <button className="btn btn-outline btn-small" onClick={() => actions.restoreMaterial(p, x)}>Khôi phục</button>
+          {roleOf(p, user.id) === "leader" && <button className="btn btn-outline btn-small td-del" onClick={() => { if (window.confirm(`Xoá hẳn "${x.name}"? Không khôi phục được nữa.`)) actions.deleteTrashItem(p, x); }}>Xoá hẳn</button>}
+        </div>
+      ))}
+    </details>
+  );
+}
+
 function FileGrid({ files, projects }) {
   const { user, actions } = useApp();
   return (
@@ -250,12 +271,10 @@ function FileGrid({ files, projects }) {
           <div key={f.key} className="file-tile">
             <a href={f.url} target="_blank" rel="noopener noreferrer" className="file-link">
               <i className={`ann-file-icon ${cls}`}>{label}</i>
-              <span className="file-meta"><b>{f.name}</b><small>{f.source}</small><small>{f.projectName}{f.at ? ` · ${formatDate(f.at.slice(0, 10))}` : ""}</small></span>
+              <span className="file-meta"><b>{f.name}</b>{f.version && <em className={`file-ver ${f.version}`}>{f.version === "approved" ? "Bản đã duyệt" : "Bản nháp"}</em>}<small>{f.source}</small><small>{f.projectName}{f.at ? ` · ${formatDate(f.at.slice(0, 10))}` : ""}</small></span>
             </a>
             {canDelete && (
-              <button className="icon-mini" title="Xoá khỏi kho" onClick={() => {
-                if (window.confirm(`Xoá "${f.name}" khỏi tài liệu nhóm?`)) actions.updateProject(p, { materials: (p.materials || []).filter(m => m.id !== f.material.id) }, `đã xoá tài liệu "${f.name}"`, "Đã xoá tài liệu");
-              }}>×</button>
+              <button className="icon-mini" title="Chuyển vào thùng rác" aria-label={`Xoá ${f.name}`} onClick={() => actions.trashMaterial(p, f.material)}>×</button>
             )}
           </div>
         );

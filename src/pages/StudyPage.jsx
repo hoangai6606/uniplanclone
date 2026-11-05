@@ -1,5 +1,6 @@
 // Góc học tập – tiện ích riêng của Education: hẹn giờ tập trung (Pomodoro), đếm ngược kỳ thi, tính GPA.
 // Dữ liệu cá nhân, lưu trên trình duyệt theo từng tài khoản.
+import { createPortal } from "react-dom";
 import { setFocusing } from "../lib/focus.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
@@ -33,6 +34,7 @@ function Focus({ data, save, tasks, notify }) {
   const [running, setRunning] = useState(false);
   const [label, setLabel] = useState("");
   const [round, setRound] = useState(0);
+  const [shrunk, setShrunk] = useState(false);
   const endAt = useRef(0);
 
   useEffect(() => {
@@ -60,7 +62,7 @@ function Focus({ data, save, tasks, notify }) {
   }, [left, running, mode]);
 
   function pick(m) { setMode(m); setRunning(false); setLeft(MODES[m].min * 60); }
-  const toggle = () => { if (!running) endAt.current = Date.now() + left * 1000; setRunning(r => !r); };
+  const toggle = () => { if (!running) { endAt.current = Date.now() + left * 1000; setShrunk(false); } setRunning(r => !r); };
   useEffect(() => { setFocusing(running); return () => setFocusing(false); }, [running]);
 
   const total = MODES[mode].min * 60;
@@ -74,6 +76,16 @@ function Focus({ data, save, tasks, notify }) {
 
   return (
     <section className="st-card st-focus">
+      {running && !shrunk && createPortal(
+        <div className="fx-mode" role="dialog" aria-label="Chế độ tập trung">
+          <small>{MODES[mode].label}</small>
+          <b>{String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}</b>
+          {label && <p>{label}</p>}
+          <div>
+            <button onClick={toggle}>Tạm dừng</button>
+            <button onClick={() => setShrunk(true)}>Thu nhỏ</button>
+          </div>
+        </div>, document.body)}
       <div className="st-card-h"><div><span className="st-eyebrow">Hẹn giờ tập trung</span><h2>Pomodoro</h2></div><span className="st-streak" title="Số ngày liên tiếp có học">🔥 {streak} ngày</span></div>
       <div className="st-modes">{Object.entries(MODES).map(([id, m]) => <button key={id} className={mode === id ? "on" : ""} onClick={() => pick(id)}>{m.label} · {m.min}′</button>)}</div>
       <div className={`st-timer ${mode}`}>

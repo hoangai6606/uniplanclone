@@ -3,7 +3,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { Card } from "../components/ui.jsx";
 import { MonthCalendar } from "../components/Shared.jsx";
 import { isDone, isOverdue, roleOf } from "../lib/task.js";
-import { todayStr } from "../lib/date.js";
+import { todayStr, daysUntil, formatShort } from "../lib/date.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
 
@@ -19,13 +19,13 @@ export default function CalendarPage() {
     for (const t of source) {
       if (isDone(t)) continue;
       const click = () => openModal("taskDetail", { projectId: t.projectId, taskId: t.id });
-      list.push({ id: `d-${t.id}`, date: t.dueDate, title: t.title, meta: t.projectName, tone: isOverdue(t) ? "late" : "default", onClick: click });
+      list.push({ id: `d-${t.id}`, date: t.dueDate, title: isOverdue(t) ? `Quá hạn: ${t.title}` : t.title, meta: t.projectName, tone: isOverdue(t) ? "late" : "default", onClick: click });
       if (t.checkpointDate && !(t.handoffs || []).length) {
         list.push({ id: `c-${t.id}`, date: t.checkpointDate, title: `Nháp: ${t.title}`, meta: t.projectName, tone: "checkpoint", onClick: click });
       }
     }
     for (const p of projects) {
-      if (roleOf(p, user.id)) list.push({ id: `p-${p.id}`, date: p.deadline, title: `⚑ ${p.name}`, meta: "Deadline chung", tone: "deadline" });
+      if (roleOf(p, user.id)) list.push({ id: `p-${p.id}`, date: p.deadline, title: `⚑ Hạn nộp: ${p.name}`, meta: "Deadline chung", tone: "deadline" });
     }
     myTasks.filter(t => t.kind === "personal" && !isDone(t)).forEach(t => list.push({ id: `pe-${t.id}`, date: t.dueDate, title: t.title, meta: "Cá nhân", tone: "personal" }));
     announcements.filter(a => a.dueDate).forEach(a => list.push({
@@ -34,7 +34,9 @@ export default function CalendarPage() {
     return list;
   }, [scope, myTasks, projects, tasksByProject, announcements, user.id, openModal]);
 
-  const upcoming = events.filter(e => e.date >= todayStr()).length;
+  const today = todayStr();
+  const upcoming = events.filter(e => e.date >= today).length;
+  const next = events.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
 
   return (
     <>
@@ -49,6 +51,15 @@ export default function CalendarPage() {
           <button className={`filter-btn ${scope === "all" ? "active" : ""}`} onClick={() => setScope("all")}>Toàn bộ nhóm</button>
         </div>
       }>
+      {next.length > 0 && (
+        <div className="cal-next" aria-label="Sắp tới">
+          <b>Sắp tới</b>
+          {next.map(e => {
+            const n = daysUntil(e.date);
+            return <button key={e.id} disabled={!e.onClick} onClick={e.onClick}><span className={n <= 2 ? "soon" : ""}>{n === 0 ? "Hôm nay" : n === 1 ? "Ngày mai" : formatShort(e.date)}</span><em>{e.title}</em></button>;
+          })}
+        </div>
+      )}
       <MonthCalendar events={events} />
     </Card>
     </>

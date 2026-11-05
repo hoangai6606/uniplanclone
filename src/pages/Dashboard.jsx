@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Card, Empty, Progress } from "../components/ui.jsx";
-import { TaskRow, ProjectCard, RiskCard, EmptyProjects } from "../components/Shared.jsx";
+import { TaskRow, ProjectCard, EmptyProjects } from "../components/Shared.jsx";
 import { daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
-import { isDone, roleOf } from "../lib/task.js";
+import { isDone, roleOf, memberName } from "../lib/task.js";
 import { PRIORITY, WEEKLY_HOUR_LIMIT } from "../lib/constants.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
@@ -54,9 +54,16 @@ export default function Dashboard() {
     { label: "Nhóm đang tham gia", value: projects.length, desc: `${leaderProjects.length} nhóm bạn làm nhóm trưởng`, icon: "♙", cls: "icon-green", go: "/projects" }
   ];
 
-  const topRisks = useMemo(() => leaderProjects
-    .flatMap(p => (analysis[p.id]?.risks || []).filter(r => r.level === "high").map(r => ({ project: p, risk: r })))
-    .slice(0, 3), [leaderProjects, analysis]);
+  // Nhóm trưởng: bài chờ duyệt và vấn đề cần quyết định
+  const decisions = leaderProjects.flatMap(p => {
+    const task = t => () => openModal("taskDetail", { projectId: p.id, taskId: t.id });
+    const fc = forecasts[p.id];
+    return [
+      ...(analysis[p.id]?.reviewQueue || []).map(t => ({ id: `r${t.id}`, tag: "Chờ duyệt", title: t.title, meta: `${memberName(p, t.assigneeId)} · ${p.name}`, open: task(t) })),
+      ...(tasksByProject[p.id] || []).filter(t => t.status === "help" && !t.deferred).map(t => ({ id: `h${t.id}`, tag: "Cần hỗ trợ", title: t.title, meta: `${memberName(p, t.assigneeId)} · ${p.name}`, open: task(t) })),
+      ...(fc?.finish && !fc.onTrack ? [{ id: `l${p.id}`, tag: "Dự kiến trễ", title: `${p.name} trễ ${-fc.slack} ngày`, meta: "Mở Cứu tiến độ để chọn cách xử lý", open: () => navigate(`/projects/${p.id}?tab=rescue`) }] : [])
+    ];
+  });
 
   const weekOpen = open.filter(t => t.status !== "submitted" && daysUntil(t.dueDate) <= 6);
   const hours = weekOpen.reduce((s, t) => s + estimateHours(t), 0);
@@ -111,15 +118,10 @@ export default function Dashboard() {
   return (
     <>
       <PageHero {...hero}
-        actions={hero.cta
-          ? <>
-              <button className="btn btn-primary" onClick={hero.cta}>⚡ Mở phòng cứu hộ</button>
-              <button className="btn btn-glass" onClick={() => navigate("/tasks")}>Việc của tôi</button>
-            </>
-          : <>
-              <button className="btn btn-primary" onClick={() => navigate("/tasks")}>Xem việc của tôi</button>
-              <button className="btn btn-glass" onClick={() => navigate("/calendar")}>Mở lịch</button>
-            </>}
+        actions={<>
+          <button className="btn btn-primary" onClick={() => navigate("/tasks?filter=open")}>Xem việc cần làm ngay</button>
+          <button className="btn btn-glass" onClick={hero.cta || (() => navigate("/calendar"))}>{hero.cta ? "Mở Cứu tiến độ" : "Mở lịch"}</button>
+        </>}
         chips={[
           { icon: "✓", tone: "green", value: `${donePct}%`, label: "đã hoàn thành" },
           { icon: "◷", tone: "yellow", value: stats[1].value, label: "việc sắp đến hạn" }
@@ -135,7 +137,16 @@ export default function Dashboard() {
         ))}
       </div>
 
+      {decisions.length > 0 && (
+        <Card style={{ marginBottom: 22 }} title={`Cần bạn quyết định (${decisions.length})`} description="Bài chờ duyệt và những việc đang cần nhóm trưởng.">
+          <div className="dq-list">
+            {decisions.slice(0, 6).map(d => <button key={d.id} className="dq-row" onClick={d.open}><span className="dq-tag">{d.tag}</span><span className="dq-text"><b>{d.title}</b><small>{d.meta}</small></span><em>Mở</em></button>)}
+          </div>
+        </Card>
+      )}
+
       {tracked.length > 0 && (
+        <details className="room-more dash-fc"><summary><b>Dự báo về đích ({tracked.length} nhóm)</b><span>Ngày về đích từng nhóm</span></summary>
         <Card style={{ marginBottom: 22 }} title="Dự báo về đích" description="ONTA tính từ khối lượng còn lại, tốc độ từng người và chuỗi phụ thuộc – cập nhật liên tục.">
           <div className="fc-list">
             {tracked.map(p => (
@@ -146,16 +157,7 @@ export default function Dashboard() {
             ))}
           </div>
         </Card>
-      )}
-
-      {topRisks.length > 0 && (
-        <Card className="alert-card" style={{ marginBottom: 22 }} title="⚑ Cần bạn xử lý ngay"
-          description="Các việc có nguy cơ làm trễ cả nhóm. Mở Cứu tiến độ để nhắc, giao lại hoặc gia hạn."
-          actions={<button className="btn btn-primary btn-small" onClick={() => navigate("/rescue")}>Mở Cứu tiến độ</button>}>
-          <div className="risk-list">
-            {topRisks.map(({ project, risk }) => <RiskCard key={project.id + risk.id} project={project} risk={risk} compact />)}
-          </div>
-        </Card>
+        </details>
       )}
 
       <div className="dash-duo">

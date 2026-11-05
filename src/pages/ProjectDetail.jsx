@@ -112,8 +112,7 @@ function Workspace({ project, tasks, role }) {
     setForm(f => ({ ...f, name: "", url: "" }));
   };
   const remove = m => {
-    if (!window.confirm(`Xoá "${m.name}" khỏi kho tài liệu?`)) return;
-    actions.updateProject(project, { materials: materials.filter(x => x.id !== m.id) }, `đã xoá tài liệu "${m.name}"`, "Đã xoá tài liệu");
+    actions.trashMaterial(project, m);
   };
 
   const groups = MATERIAL_CATEGORIES.map(c => [c, materials.filter(m => (m.category || "Khác") === c)]).filter(([, l]) => l.length);

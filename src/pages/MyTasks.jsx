@@ -6,16 +6,18 @@ import { navigate, useRoute } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
 
 const FILTERS = [
-  ["all", "Tất cả", () => true],
   ["open", "Chưa xong", t => !isDone(t)],
+  ["need", "Cần xử lý", t => !isDone(t) && (["changes", "help"].includes(t.status) || (isOverdue(t) && t.status !== "submitted"))],
+  ["submitted", "Chờ duyệt", t => t.status === "submitted"],
+  ["done", "Hoàn thành", t => isDone(t)],
+  ["all", "Tất cả", () => true],
   ["doing", "Đang làm", t => t.status === "doing"],
   ["help", "Cần hỗ trợ", t => t.status === "help"],
-  ["submitted", "Chờ duyệt", t => t.status === "submitted"],
   ["changes", "Cần sửa", t => t.status === "changes"],
   ["overdue", "Quá hạn", t => isOverdue(t) && t.status !== "submitted"],
-  ["done", "Hoàn thành", t => isDone(t)],
   ["personal", "Cá nhân", t => t.kind === "personal"]
 ];
+const MAIN = 4; // 4 bộ lọc hay dùng hiện sẵn, còn lại nằm trong “Lọc thêm”
 
 export default function MyTasks() {
   const { myTasks, openModal } = useApp();
@@ -41,11 +43,15 @@ export default function MyTasks() {
     <Card title="Việc của tôi" description="Bấm vào việc nhóm để xem chi tiết, bắt đầu làm, báo cần hỗ trợ hoặc bàn giao kết quả."
       actions={<button className="btn btn-primary" onClick={() => openModal("deadline")}>+ Thêm deadline</button>}>
       <div className="filter-row">
-        {FILTERS.map(([id, label, f]) => (
+        {FILTERS.slice(0, MAIN).map(([id, label, f]) => (
           <button key={id} className={`filter-btn ${filter === id ? "active" : ""}`} onClick={() => navigate(`/tasks?filter=${id}`, { replace: true })}>
             {label} <span className="filter-count">{myTasks.filter(f).length}</span>
           </button>
         ))}
+        <select className="filter-more" value={FILTERS.slice(MAIN).some(f => f[0] === filter) ? filter : ""} onChange={e => e.target.value && navigate(`/tasks?filter=${e.target.value}`, { replace: true })} aria-label="Lọc thêm">
+          <option value="">Lọc thêm…</option>
+          {FILTERS.slice(MAIN).map(([id, label, f]) => <option key={id} value={id}>{label} ({myTasks.filter(f).length})</option>)}
+        </select>
       </div>
       <div className="task-list">
         {list.length ? list.map(t => <TaskRow key={t.kind + t.id} task={t} />) : <Empty>Không có công việc phù hợp.</Empty>}

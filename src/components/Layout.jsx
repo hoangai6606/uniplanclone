@@ -47,10 +47,15 @@ function useNotifications() {
   return useMemo(() => {
     if (!user) return [];
     const items = [];
-    nudgesFor(user.id, projects, tasksByProject).forEach(x => items.push({
-      id: `nd:${x.nudge.id}`, level: "high", title: `📣 ${x.nudge.byName || "Nhóm trưởng"} nhắc bạn: ${x.task.title}`,
-      meta: x.project.name, go: `/projects/${x.project.id}?tab=tasks&task=${x.task.id}`
-    }));
+    // Nhiều lời nhắc trong một nhóm gom thành một dòng
+    const byProject = {};
+    nudgesFor(user.id, projects, tasksByProject).forEach(x => { (byProject[x.project.id] ||= []).push(x); });
+    Object.values(byProject).forEach(list => {
+      const x = list[0];
+      items.push(list.length > 1
+        ? { id: `nd:${x.project.id}`, level: "high", title: `${list.length} lời nhắc ở ${x.project.name}`, meta: list.slice(0, 2).map(i => i.task.title).join(", "), go: `/projects/${x.project.id}?tab=tasks` }
+        : { id: `nd:${x.nudge.id}`, level: "high", title: `${x.nudge.byName || "Nhóm trưởng"} nhắc bạn: ${x.task.title}`, meta: x.project.name, go: `/projects/${x.project.id}?tab=tasks&task=${x.task.id}` });
+    });
     projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).forEach(p => items.push({
       id: `fc:${p.id}`, level: "high", title: `${p.name} dự kiến trễ ${-forecasts[p.id].slack} ngày`,
       meta: "Mở phòng cứu hộ để lập kế hoạch cứu", go: roleOf(p, user.id) === "leader" ? "/rescue" : `/projects/${p.id}?tab=rescue`
@@ -172,14 +177,19 @@ function NotificationBell() {
           <div className="account-menu-title">Thông báo ({items.length})</div>
           {items.length === 0 && <div className="empty" style={{ padding: 18 }}>Không có gì cần xử lý. Tuyệt vời!</div>}
           <div className="dropdown-scroll">
-            {items.map(i => (
-              <button key={i.id} className="notif-item" onClick={() => { setOpen(false); navigate(i.go); }}>
-                <span className={`risk-dot ${i.level}`} />
-                <span>
-                  <span className="notif-title">{i.title}</span>
-                  <span className="notif-meta">{i.meta}</span>
-                </span>
-              </button>
+            {[["Cần xử lý", items.filter(i => i.level === "high")], ["Để biết", items.filter(i => i.level !== "high")]].map(([label, list]) => list.length > 0 && (
+              <div key={label}>
+                <div className="notif-group">{label} ({list.length})</div>
+                {list.map(i => (
+                  <button key={i.id} className="notif-item" onClick={() => { setOpen(false); navigate(i.go); }}>
+                    <span className={`risk-dot ${i.level}`} />
+                    <span>
+                      <span className="notif-title">{i.title}</span>
+                      <span className="notif-meta">{i.meta}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </div>

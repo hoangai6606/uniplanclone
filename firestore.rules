@@ -106,7 +106,7 @@ service cloud.firestore {
         // 2. Thành viên thêm / sửa tài liệu chung
         || (request.auth.uid in resource.data.memberIds
             && resource.data.members[request.auth.uid].role == 'member'
-            && onlyChanged(['materials', 'updatedAt']))
+            && onlyChanged(['materials', 'trash', 'updatedAt']))
         // 2b. Giảng viên đăng đề tài / tài liệu / thông báo
         || (request.auth.uid in resource.data.memberIds
             && resource.data.members[request.auth.uid].role == 'teacher'

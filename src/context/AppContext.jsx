@@ -4,6 +4,7 @@ import { isAssignedTo, roleOf, isDone, memberName } from "../lib/task.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
+import { moveToTrash, restoreFromTrash, removeFromTrash } from "../lib/trash.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
 import { isOwnerEmail, OWNER_UIDS } from "../lib/plans.js";
@@ -244,6 +245,21 @@ export function AppProvider({ children }) {
         const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso() }];
         await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
         log(project.id, `đã bàn giao "${task.title}"`);
+      },
+      trashMaterial: async (project, material) => {
+        const patch = moveToTrash(project, material.id, user.id);
+        if (!patch) return;
+        await run(() => backend.updateProject(project.id, patch), "Đã chuyển vào thùng rác, khôi phục được trong 30 ngày");
+        log(project.id, `đã xoá tài liệu "${material.name}"`);
+      },
+      restoreMaterial: async (project, item) => {
+        const patch = restoreFromTrash(project, item.id);
+        if (!patch) return;
+        await run(() => backend.updateProject(project.id, patch), "Đã khôi phục tài liệu");
+        log(project.id, `đã khôi phục tài liệu "${item.name}"`);
+      },
+      deleteTrashItem: async (project, item) => {
+        await run(() => backend.updateProject(project.id, removeFromTrash(project, item.id)), "Đã xoá hẳn tài liệu");
       },
       // Rút bài chưa duyệt: giữ lịch sử nộp, ghi thêm một sự kiện rút
       withdrawHandoff: async (project, task) => {

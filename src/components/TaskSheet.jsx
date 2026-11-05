@@ -39,14 +39,39 @@ function Donut({ parts, size = 120 }) {
 }
 
 export default function TaskSheet({ project, tasks, role, initialView = "sheet" }) {
-  const { openModal, forecasts, user } = useApp();
+  const { openModal, forecasts, user, actions, notify } = useApp();
   const f = forecasts[project.id];
   const [view, setView] = useState(initialView);
   const [q, setQ] = useState("");
   const [member, setMember] = useState("");
   const [hideDone, setHideDone] = useState(false);
   const [closed, setClosed] = useState({});
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState([]);
+  const [busy, setBusy] = useState(false);
   const people = workers(project);
+  const togglePick = id => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+  const chosen = tasks.filter(t => picked.includes(t.id));
+  const nudgeable = chosen.filter(t => !isDone(t) && t.status !== "submitted" && t.assigneeId && t.assigneeId !== "all");
+  // Thao tác hàng loạt luôn cho xem trước; lời nhắc chỉ gửi trong ONTA, không tự báo giảng viên
+  const bulkNudge = async () => {
+    if (!window.confirm(`Gửi yêu cầu cập nhật trong ONTA tới:\n\n${nudgeable.map(t => `• ${t.title} (${memberName(project, t.assigneeId)})`).join("\n")}`)) return;
+    setBusy(true);
+    try {
+      for (const t of nudgeable) await actions.recordNudge(project, t, 1, { msg: `Nhờ bạn cập nhật tiến độ việc "${t.title}".`, channel: "app" });
+      notify(`Đã gửi ${nudgeable.length} yêu cầu cập nhật`, "success");
+      setPicked([]);
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+  const bulkAssign = async uid => {
+    const name = memberName(project, uid);
+    if (!window.confirm(`Chuyển ${chosen.length} việc cho ${name}?\n\n${chosen.map(t => `• ${t.title} (đang là ${memberName(project, t.assigneeId)})`).join("\n")}`)) return;
+    setBusy(true);
+    try {
+      for (const t of chosen) await actions.updateTask(project, t, { assigneeId: uid }, `đã chuyển "${t.title}" cho ${name}`, `Đã chuyển cho ${name}`);
+      setPicked([]);
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
   const open = t => openModal("taskDetail", { projectId: project.id, taskId: t.id });
 
   const term = q.trim().toLowerCase();
@@ -109,8 +134,21 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
         <input className="sheet-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm việc..." aria-label="Tìm việc" />
         {role !== "teacher" && <button className={`filter-btn ${member === "me" ? "active" : ""}`} onClick={() => setMember(m => (m === "me" ? "" : "me"))}>Việc của tôi</button>}
         <label className="sheet-toggle"><input type="checkbox" checked={hideDone} onChange={e => setHideDone(e.target.checked)} /> Ẩn việc đã xong</label>
+        {role === "leader" && view === "board" && !selecting && <button className="btn btn-outline btn-small" onClick={() => setSelecting(true)}>Chọn nhiều</button>}
         {role === "leader" && <button className="btn btn-primary btn-small sheet-add" onClick={() => openModal("taskForm", { project })}>+ Giao việc</button>}
       </div>
+
+      {selecting && (
+        <div className="bulk-bar" role="region" aria-label="Thao tác nhiều việc">
+          <b>Đã chọn {picked.length} việc</b>
+          <button className="btn btn-outline btn-small" disabled={!nudgeable.length || busy} onClick={bulkNudge}>Gửi yêu cầu cập nhật{nudgeable.length ? ` (${nudgeable.length})` : ""}</button>
+          <select value="" disabled={!picked.length || busy} onChange={e => e.target.value && bulkAssign(e.target.value)} aria-label="Đổi người phụ trách">
+            <option value="">Đổi người phụ trách…</option>
+            {people.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <button className="btn btn-soft btn-small" onClick={() => { setSelecting(false); setPicked([]); }}>Xong</button>
+        </div>
+      )}
 
       {!tasks.length ? (
         <Empty action={role === "leader" && <button className="btn btn-primary btn-small" onClick={() => openModal("taskForm", { project })}>+ Giao việc đầu tiên</button>}>
@@ -126,10 +164,12 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
               <div key={g.id} className="board-col" style={{ borderTop: `3px solid ${g.color}` }}>
                 <div className="board-head"><b style={{ color: g.color }}>{g.label}</b><span className="muted">{col.length}</span></div>
                 {col.map(t => (
-                  <div key={t.id} className={`board-card ${isOverdue(t) && g.id !== "submitted" ? "late" : ""}`} onClick={() => open(t)}>
+                  <div key={t.id} className={`board-card ${isOverdue(t) && g.id !== "submitted" ? "late" : ""} ${picked.includes(t.id) ? "picked" : ""}`} onClick={() => (selecting ? togglePick(t.id) : open(t))}>
+                    {selecting && <input type="checkbox" className="board-pick" checked={picked.includes(t.id)} readOnly aria-label={`Chọn ${t.title}`} />}
                     <div className="board-title">{t.title}</div>
-                    <div className="sheet-bar"><i style={{ width: `${progressOf(t) * 100}%`, background: g.color }} /></div>
-                    <div className="board-meta"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={20} />{memberName(project, t.assigneeId)} · {dueLabel(t.dueDate)}</div>
+                    <div className="board-info">{isOverdue(t) && g.id !== "submitted" ? `Quá hạn · ${formatShort(t.dueDate)}` : `Hạn ${formatShort(t.dueDate)}`}</div>
+                    <div className="board-meta"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={20} />{memberName(project, t.assigneeId)}</div>
+                    <div className="board-info">{lastHandoff(t) ? "Đã có bản nộp" : "Chưa có bản nộp"}</div>
                   </div>
                 ))}
               </div>
