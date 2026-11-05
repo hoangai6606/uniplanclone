@@ -98,6 +98,9 @@ export default function Dashboard() {
       ? { art: "reminders", tone: "rose", eyebrow: "Nhắc nhẹ", title: `Có ${urgent} việc cần làm ngay hôm nay`, text: "Làm từng việc nhỏ trước – hoặc báo “Cần hỗ trợ” sớm để nhóm kịp xoay xở." }
       : { art: "planner", tone: "violet", eyebrow: "Mọi thứ đang trong tầm tay", title: "Từng bước nhỏ, tiến bộ lớn.", text: `Bạn còn ${open.length} việc đang mở và không có việc nào gấp hôm nay.` };
 
+  // Nhóm đã hiện ở khối cảnh báo phía trên thì không lặp lại trong danh sách
+  const queue = decisions.filter(d => d.id !== `l${lateProject?.id}`);
+
   if (projectsLoaded && !projects.length && !myTasks.length) {
     return (
       <>
@@ -137,10 +140,10 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {decisions.length > 0 && (
-        <Card style={{ marginBottom: 22 }} title={`Cần bạn quyết định (${decisions.length})`} description="Bài chờ duyệt và những việc đang cần nhóm trưởng.">
+      {queue.length > 0 && (
+        <Card style={{ marginBottom: 22 }} title={`Cần bạn quyết định (${queue.length})`} description="Bài chờ duyệt và những việc đang cần nhóm trưởng.">
           <div className="dq-list">
-            {decisions.slice(0, 6).map(d => <button key={d.id} className="dq-row" onClick={d.open}><span className="dq-tag">{d.tag}</span><span className="dq-text"><b>{d.title}</b><small>{d.meta}</small></span><em>Mở</em></button>)}
+            {queue.slice(0, 6).map(d => <button key={d.id} className="dq-row" onClick={d.open}><span className="dq-tag">{d.tag}</span><span className="dq-text"><b>{d.title}</b><small>{d.meta}</small></span><em>Mở</em></button>)}
           </div>
         </Card>
       )}
