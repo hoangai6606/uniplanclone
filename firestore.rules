@@ -136,8 +136,12 @@ service cloud.firestore {
           isMember(pid)
           && roleIn(pid) == 'member'
           && (resource.data.assigneeId == request.auth.uid || resource.data.assigneeId == 'all')
-          && onlyChanged(['status', 'handoffs', 'helpNote', 'checkins', 'checklist', 'lastUpdateAt', 'updatedAt'])
+          && resource.data.status != 'approved'
+          && onlyChanged(['status', 'handoffs', 'withdrawals', 'helpNote', 'checkins', 'checklist', 'lastUpdateAt', 'updatedAt'])
           && request.resource.data.status in ['todo', 'doing', 'help', 'submitted']
+        ) || (
+          // Mọi thành viên bình luận được trên mọi việc của nhóm
+          isMember(pid) && onlyChanged(['comments', 'updatedAt'])
         );
       }
 

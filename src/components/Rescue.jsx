@@ -1,6 +1,6 @@
 // PHÒNG CỨU HỘ – giao diện của tính năng cứu tiến độ (dự báo, điểm nguy cơ, kế hoạch cứu, nhắc leo thang).
 import { useFocusing } from "../lib/focus.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty, Modal } from "./ui.jsx";
 import { suggestHelper } from "../lib/risk.js";
@@ -670,7 +670,7 @@ export function TodayBoard({ project }) {
     notify(ok ? "Đã sao chép bản tin – dán vào nhóm Zalo." : "Không sao chép được.", ok ? "success" : "error");
   };
 
-  const openTask = t => openModal("taskDetail", { projectId: project.id, taskId: t.id, checkin: isAssignedTo(t, user.id) });
+  const openTask = t => openModal("taskDetail", { projectId: project.id, taskId: t.id, checkin: isAssignedTo(t, user.id) && t.status === "doing" });
   const Row = ({ t, right, tone }) => (
     <button className={`tb-row ${tone || ""}`} onClick={() => openTask(t)}>
       <Avatar name={owner(t)} id={t.assigneeId} size={26} />
@@ -724,6 +724,13 @@ export function RescueRoom({ project }) {
   const tasks = tasksByProject[project.id] || [];
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
+  // Ngày về đích đổi sau khi thao tác trên trang: báo kết quả ngay tại đây
+  const lastFinish = useRef(f?.finish);
+  const [change, setChange] = useState(null);
+  useEffect(() => {
+    if (lastFinish.current && f?.finish && f.finish !== lastFinish.current) setChange({ from: lastFinish.current, to: f.finish });
+    lastFinish.current = f?.finish;
+  }, [f?.finish]);
   if (!f) return null;
   if (!tasks.length) {
     return (
@@ -736,16 +743,20 @@ export function RescueRoom({ project }) {
   return (
     <div className="rescue-room">
       <ForecastStrip project={project} forecast={f} />
-      <TodayBoard project={project} />
-      {isLeader && <FasterRoute project={project} />}
-      {isLeader && <LatePlan project={project} />}
-      {isLeader && <DeferredList project={project} />}
+      {change && <div className="rr-result" role="status">Kết quả sau khi xử lý: về đích dự kiến <b>{formatShort(change.from)} → {formatShort(change.to)}</b>{f.onTrack ? ", nhóm đã kịp hạn." : "."}</div>}
+      {/* Nhóm đang trễ: đưa cách xử lý lên trước, ngay dưới vấn đề */}
+      {isLeader && !f.onTrack && <FasterRoute project={project} />}
+      {isLeader && !f.onTrack && <LatePlan project={project} />}
       {!isLeader && <MyImpact project={project} />}
-      {isLeader && <Bottlenecks project={project} f={f} tasks={tasks} isLeader />}
-      {isLeader && f.members.length > 0 && (
+      <TodayBoard project={project} />
+      {isLeader && f.onTrack && <FasterRoute project={project} />}
+      {isLeader && f.onTrack && <LatePlan project={project} />}
+      {isLeader && <DeferredList project={project} />}
+      {isLeader && (
         <details className="room-more">
-          <summary><b>Ai đang quá tải?</b><span>Số giờ mỗi người cần làm mỗi ngày để kịp hạn</span></summary>
-          <WorkloadHeatmap project={project} forecast={f} />
+          <summary><b>Phân tích thêm</b><span>Chỗ đang kẹt và ai đang quá tải</span></summary>
+          <Bottlenecks project={project} f={f} tasks={tasks} isLeader />
+          {f.members.length > 0 && <WorkloadHeatmap project={project} forecast={f} />}
         </details>
       )}
     </div>

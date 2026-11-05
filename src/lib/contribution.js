@@ -29,7 +29,7 @@ export function memberStats(project, tasks, today = todayStr()) {
     const sharedAll = sharedTasks.reduce((s, t) => s + weight(t) / n, 0);
     const wTotal = mine.reduce((s, t) => s + weight(t), 0) + sharedAll;
     const wDone = done.reduce((s, t) => s + weight(t), 0) + sharedDone;
-    const changes = mine.reduce((s, t) => s + (t.reviews || []).filter(r => r.decision === "changes").length, 0);
+    const changes = mine.reduce((s, t) => s + (t.reviews || []).filter(r => r.decision === "changes").length - (t.reviews || []).filter(r => r.decision === "cancelled").length, 0);
     const nudged = mine.reduce((s, t) => s + (t.nudges || []).length, 0);
     return {
       id: w.id,

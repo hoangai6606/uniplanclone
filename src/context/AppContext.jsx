@@ -242,8 +242,24 @@ export function AppProvider({ children }) {
       },
       submitHandoff: async (project, task, { url, note }) => {
         const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso() }];
-        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), "Đã bàn giao, chờ nhóm trưởng duyệt");
+        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
         log(project.id, `đã bàn giao "${task.title}"`);
+      },
+      // Rút bài chưa duyệt: giữ lịch sử nộp, ghi thêm một sự kiện rút
+      withdrawHandoff: async (project, task) => {
+        const withdrawals = [...(task.withdrawals || []), { id: uid("w"), by: user.id, at: nowIso() }];
+        await run(() => backend.updateTask(project.id, task.id, { withdrawals, status: "doing", lastUpdateAt: nowIso() }), "Đã rút lại bài nộp, bạn có thể nộp lại");
+        log(project.id, `đã rút lại bài nộp "${task.title}"`);
+      },
+      // Huỷ yêu cầu sửa: không xoá dấu vết, ghi một sự kiện huỷ và trả bài về chờ duyệt
+      cancelChanges: async (project, task) => {
+        const reviews = [...(task.reviews || []), { id: uid("r"), decision: "cancelled", comment: "", by: user.id, at: nowIso() }];
+        await run(() => backend.updateTask(project.id, task.id, { reviews, status: "submitted" }), "Đã huỷ yêu cầu sửa");
+        log(project.id, `đã huỷ yêu cầu sửa "${task.title}"`);
+      },
+      addTaskComment: async (project, task, text) => {
+        const comments = [...(task.comments || []), { id: uid("cm"), by: user.id, text, at: nowIso() }];
+        await run(() => backend.updateTask(project.id, task.id, { comments }));
       },
       reviewTask: async (project, task, decision, comment) => {
         const reviews = [...(task.reviews || []), { id: uid("r"), decision, comment: comment || "", by: user.id, at: nowIso() }];
