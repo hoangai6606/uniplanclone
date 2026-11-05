@@ -88,7 +88,7 @@ export function ProjectStudio({ project, tasks, role }) {
 
       <div className={`ps-ready ${r.ready ? "ok" : r.checks.some(c => c.level === "bad") ? "bad" : "warn"}`}>
         <div className="ps-score"><b>{r.checks.length - pending}/{r.checks.length}</b><small>mục đã ổn</small></div>
-        <div><b>{r.ready ? "Sẵn sàng nộp ✓" : `Chưa sẵn sàng – còn ${pending} mục cần xử lý`}</b><span>{r.ready ? "Mọi phần đã duyệt, đủ minh chứng và đáp ứng yêu cầu đề bài." : "Bấm từng mục để xem chi tiết. Xử lý xong, điểm sẵn sàng tự cập nhật."}</span></div>
+        <div><b>{r.ready ? "Sẵn sàng nộp ✓" : `Chưa sẵn sàng – còn ${pending} mục cần xử lý`}</b><span>{r.ready ? "Mọi phần đã duyệt, đủ minh chứng và đáp ứng yêu cầu đề bài." : "Bấm từng mục để xem chi tiết. Xử lý xong, số mục đã ổn tự cập nhật."}</span></div>
       </div>
       <div className="ps-checks">
         {r.checks.map(c => (

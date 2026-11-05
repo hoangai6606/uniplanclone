@@ -452,10 +452,14 @@ const DEMOS = [
     value: "Nhóm trưởng không phải tự tính, tự soạn: biết sớm sẽ trễ, có ngay 2 lối ra và lời nhắc đúng người."
   },
   {
-    tier: "plus", title: "Plus · Exam Mission", group: "DEMO PLUS · Ôn thi Marketing căn bản", go: "/projects/p_demo_plus?tab=study",
-    problem: "Cả nhóm ôn chung nhưng mỗi người yếu một phần; ôn lại toàn bộ thì mất thời gian, vẫn sai chỗ cũ.",
+    tier: "plus", title: "Plus · Bàn làm bài", group: "DEMO PLUS · Ôn thi Marketing căn bản", go: "/projects/p_demo_plus?tab=tasks",
+    problem: "Được giao một phần bài nhưng không biết bắt đầu từ đâu, nguồn nằm rải rác, không biết đã đủ để gửi nhóm trưởng chưa.",
     steps: [
-      ["Mở “Hồ sơ ôn tập của tôi”", "10 câu, 3 chủ đề do nhóm góp. Bạn thấy “Chương 2 · STP” Chưa vững (20%), “Chương 1” đã Vững, 3 câu đang sai và 2 lỗi đã sửa."],
+      ["Bấm việc “Viết mục 3.2 – Hành vi người tiêu dùng” → Mở Bàn làm bài", "Viết bài ngay trong nhiệm vụ, không phải mở ứng dụng khác."],
+      ["Tab “Thư viện nhóm” bên phải → tìm “quyết định mua” → Lưu vào nguồn", "Đoạn tài liệu thành nguồn có số [1]. Bấm “Chèn vào bài” để đưa vào bài kèm trích dẫn."],
+      ["Bấm “Kiểm tra phần của tôi”", "Nhận 1 trong 3 kết quả, chỉ rõ chỗ còn thiếu. Viết “bổ sung sau” vào bài để thấy ONTA bắt được."],
+      ["Bấm “Nộp phần bài”", "Bài đi theo đúng quy trình nộp – duyệt, nhóm trưởng đọc ngay trong ONTA."],
+      ["Công cụ kèm theo: tab “Ôn tập” → “Hồ sơ ôn tập của tôi”", "10 câu, 3 chủ đề do nhóm góp. Bạn thấy “Chương 2 · STP” Chưa vững (20%), “Chương 1” đã Vững, 3 câu đang sai và 2 lỗi đã sửa."],
       ["Bấm “Luyện điểm yếu”", "ONTA chỉ đưa lại đúng các câu bạn từng sai và chủ đề yếu – trả lời đúng thì cuối bài báo “đã sửa được N lỗi sai trước đây”."],
       ["Tab “Ngân hàng câu hỏi” → “Tạo câu hỏi từ ghi chú”, dán đoạn mẫu bên dưới", "Mỗi **từ khoá** thành một câu hỏi điền khuyết, đáp án sai lấy từ các từ khoá khác – có ngay 4 câu mới."],
       ["Quay lại Hồ sơ → “Lên lịch ôn” chủ đề yếu trước ngày thi", "Buổi ôn hiện trong Việc của tôi, Lịch và chọn được trong Pomodoro."],

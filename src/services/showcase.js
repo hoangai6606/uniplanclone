@@ -46,7 +46,8 @@ export function buildShowcase() {
   });
   const plusTasks = Object.fromEntries([
     task(plus.id, "s1", { title: "Mỗi người soạn 5 câu hỏi phần mình phụ trách", assigneeId: "all", hours: 2, status: "doing", dueDate: d(2) }),
-    task(plus.id, "s2", { title: "Tóm tắt chương 1–3", assigneeId: "u_phuong", hours: 3, status: "approved", dueDate: d(-1), handoffs: ho(2, link("tom-tat")), reviews: ok })
+    task(plus.id, "s2", { title: "Tóm tắt chương 1–3", assigneeId: "u_phuong", hours: 3, status: "approved", dueDate: d(-1), handoffs: ho(2, link("tom-tat")), reviews: ok }),
+    task(plus.id, "s3", { title: "Viết mục 3.2 – Hành vi người tiêu dùng", assigneeId: "u_demo", hours: 4, priority: "high", status: "todo", dueDate: d(4), expectedOutput: "Khoảng 1 trang, có ít nhất 1 nguồn" })
   ]);
   const Q = (id, topic, q, options, answer, explain, source, by = "u_phuong") => [id, { id, topic, q, options, answer, explain, source, by, byName: U[by].name, flags: [], createdAt: at(-3) }];
   const questions = Object.fromEntries([

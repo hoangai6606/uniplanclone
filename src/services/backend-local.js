@@ -55,6 +55,11 @@ function withDemoBilling(data) {
 function withShowcase(data) {
   if (data.showcaseSeeded) {
     // Trình duyệt đã có demo cũ: bổ sung dữ liệu mẫu Thư viện / Số liệu một lần
+    if (!data.showcaseDesk && data.tasks?.[SHOWCASE.plus]) {
+      data.tasks[SHOWCASE.plus].s3 = buildShowcase().tasks[SHOWCASE.plus].s3;
+      data.showcaseDesk = true;
+      safeSet(localStorage, DB_KEY, JSON.stringify(data));
+    }
     if (data.showcaseTools) return data;
     const more = buildShowcase();
     for (const k of ["library", "facts"]) data[k] = { ...(data[k] || {}), ...more[k] };
@@ -67,6 +72,7 @@ function withShowcase(data) {
   const sc = buildShowcase();
   data.users[sc.user.id] ||= sc.user;
   data.showcaseTools = true;
+  data.showcaseDesk = true;
   for (const k of ["projects", "tasks", "billing", "questions", "requirements", "library", "facts"]) data[k] = { ...(data[k] || {}), ...sc[k] };
   data.studyStats = { ...(data.studyStats || {}), u_demo: { ...(data.studyStats?.u_demo || {}), ...sc.studyStats.u_demo } };
   data.activity ||= {};
