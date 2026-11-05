@@ -63,7 +63,9 @@ Mỗi gói có: **Dành cho** · danh sách tính năng · **Giá trị**. Mỗi
 
 ## 6. Hiện trạng (05/11/2026)
 
-- **Plus – Bàn làm bài (`projects/{pid}/drafts/{taskId}`) – bản nền, chưa AI, chưa lên bảng giá (`unlisted` trong `FEATURES`):** viết phần bài trong nhiệm vụ, tự lưu; câu hỏi phần bài; nguồn đủ 5 trường, lấy từ Thư viện nhóm; chèn trích dẫn [n]; “Kiểm tra phần của tôi” (`reviewPart` trong `src/lib/workDesk.js`) cho đúng 3 kết quả; nộp theo quy trình nộp – duyệt hiện tại. Chỉ đưa lên bảng giá khi qua bài kiểm thử Plus (tìm nguồn thật, bản nháp có dấu vết nguồn), việc đó cần AI.
+- **Bảng giá theo định hướng mới:** Plus bán Bàn làm bài, Pro bán việc đưa cả nhóm tới bản nộp cuối. Ôn thi, Sửa tài liệu, Thư viện, Số liệu là "Công cụ kèm theo" (`extra` trong `FEATURES`). Nút mua vẫn là "Chưa mở bán": chỉ mở bán khi qua bài kiểm thử Plus và Pro.
+
+- **Plus – Bàn làm bài (`projects/{pid}/drafts/{taskId}`) – bản nền, chưa AI, hiện trên bảng giá ở mức Thử nghiệm:** viết phần bài trong nhiệm vụ, tự lưu; câu hỏi phần bài; nguồn đủ 5 trường, lấy từ Thư viện nhóm; chèn trích dẫn [n]; “Kiểm tra phần của tôi” (`reviewPart` trong `src/lib/workDesk.js`) cho đúng 3 kết quả; nộp theo quy trình nộp – duyệt hiện tại. Chỉ mở bán khi qua bài kiểm thử Plus (tìm nguồn thật, bản nháp có dấu vết nguồn), việc đó cần AI.
 
 - **Plus – Thư viện nhóm (`projects/{pid}/library`) – thử nghiệm, chưa AI:** dán tài liệu hoặc chọn file .txt/.md (tối đa 200.000 ký tự); tìm đoạn bằng BM25, gõ không dấu được (`searchLibrary` trong `src/lib/docTools.js`); chỉ trả đoạn chứa từ một nửa từ khoá trở lên, không đủ thì báo không tìm thấy. Không tự viết câu trả lời.
 - **Plus – Sửa tài liệu – thử nghiệm, chưa AI:** `reviewDocument` rà khoảng trắng, dấu câu, viết tắt, lặp từ, viết hoa (có đề xuất sửa) và câu dài, văn nói, thiếu dấu đóng, câu trùng (chỉ gợi ý). Rà ngay trên trình duyệt; bản sửa lưu vào Thư viện kèm trường `original`.

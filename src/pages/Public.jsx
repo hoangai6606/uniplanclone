@@ -347,6 +347,16 @@ function StatusChip({ status }) {
   return <span className={`pr-chip s-${status}`}>{STATUS_LABEL[status]}</span>;
 }
 
+const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
+function FeatureBox({ f }) {
+  return (
+    <div className={`pr-feat s-${f.status}`}>
+      <div className="pr-feat-h"><b>{f.name}</b><StatusChip status={f.status} /></div>
+      <ul>{f.bullets.map(([x, k]) => <li key={x} className={`k-${k}`}><span>{x}</span><em>{BULLET_TAG[k]}</em></li>)}</ul>
+    </div>
+  );
+}
+
 export function PricingPage() {
   const { user } = useApp();
   const feats = publicFeatures();
@@ -380,12 +390,13 @@ export function PricingPage() {
             <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
             {lead && <small className="pr-lead">{lead}</small>}
             {t.items && <ul>{t.items.map(x => <li key={x}><span>{x}</span></li>)}</ul>}
-            {fs && fs.map(f => (
-              <div key={f.id} className={`pr-feat s-${f.status}`}>
-                <div className="pr-feat-h"><b>{f.name}</b><StatusChip status={f.status} /></div>
-                <ul>{f.bullets.map(([x, k]) => <li key={x} className={`k-${k}`}><span>{x}</span><em>{k === "now" ? "Có ngay" : "Khi có AI"}</em></li>)}</ul>
-              </div>
-            ))}
+            {fs && fs.filter(f => !f.extra).map(f => <FeatureBox key={f.id} f={f} />)}
+            {fs && fs.some(f => f.extra) && (
+              <details className="pr-extra">
+                <summary>Công cụ kèm theo ({fs.filter(f => f.extra).length})</summary>
+                {fs.filter(f => f.extra).map(f => <FeatureBox key={f.id} f={f} />)}
+              </details>
+            )}
             <p className="pr-value"><b>Giá trị:</b> {t.value}</p>
             {ok
               ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
@@ -407,7 +418,7 @@ export function PricingPage() {
             ))}
           </tbody>
         </table>
-        <p className="pr-note">“Có ngay” = dùng được ở bản thử nghiệm hiện tại. “Khi có AI” = phần tự động sẽ có khi ONTA tích hợp AI. “Sắp phát triển” và “Phát triển sau” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
+        <p className="pr-note">“Có ngay” = dùng được ở bản thử nghiệm hiện tại. “Đang làm” = đang xây, chưa dùng được. “Khi có AI” = phần tự động sẽ có khi ONTA tích hợp AI. “Sắp phát triển” và “Phát triển sau” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
       </section>
 
       <section className="pg-wrap pr-faq">

@@ -1138,6 +1138,8 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .pr-price { font-size: 38px; font-weight: 900; letter-spacing: -.03em; } .pr-price small { margin-left: 6px; color: var(--sub); font-size: 14px; font-weight: 600; letter-spacing: 0; }
 .pr-tagline { min-height: 44px; color: var(--sub); line-height: 1.55; }
 .pr-lead { color: #0f172a; font-weight: 800; }
+.pr-extra { font-size: 13.5px; } .pr-extra summary { color: #55607a; font-weight: 800; cursor: pointer; } .pr-extra .pr-feat { margin-top: 8px; }
+.pr-feat li.k-soon em { color: #92400e; background: #fef3c7; } .pr-feat li.k-soon::before { content: "○"; color: #d97706; }
 .pr-card > ul { flex: 0; } .pr-card > ul li { flex-wrap: nowrap; align-items: flex-start; line-height: 1.5; } .pr-card li span { min-width: 0; } .pr-card ul { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 18px; padding: 0; list-style: none; font-size: 14.5px; }
 .pr-card li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .pr-card li::before { content: "✓"; color: #16a34a; font-weight: 900; }
 .pr-card .pg-btn:disabled { opacity: .7; cursor: not-allowed; transform: none; }

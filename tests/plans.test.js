@@ -33,7 +33,9 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
 });
 
 test("thứ tự công bố đúng như đã chốt; Change Control dành cho Pro", () => {
-  assert.deepEqual(publicFeatures().map(f => f.id), ["study_engine", "requirement_checker", "document_repair", "library", "project_studio", "change_control"]);
+  assert.deepEqual(publicFeatures().map(f => f.id), ["work_desk", "group_delivery", "requirement_checker", "project_studio", "study_engine", "document_repair", "library", "change_control"]);
+  assert.deepEqual(publicFeatures().filter(f => f.extra).map(f => f.id), ["study_engine", "document_repair", "library", "change_control"]);
+  assert.equal(canUse("group_delivery", { tier: "pro" }), false, "đang làm thì chưa dùng được");
   assert.equal(canUse("change_control", { tier: "pro" }), true);
   assert.equal(canUse("change_control", { tier: "plus" }), false);
 });
@@ -41,7 +43,8 @@ test("thứ tự công bố đúng như đã chốt; Change Control dành cho Pr
 test("mỗi tính năng công bố đều ghi rõ phần nào có ngay, phần nào cần AI", () => {
   for (const f of publicFeatures()) {
     assert.ok(f.bullets.length > 0, f.id);
-    assert.ok(f.bullets.every(([, k]) => k === "now" || k === "ai"), f.id);
+    assert.ok(f.bullets.every(([, k]) => ["now", "soon", "ai"].includes(k)), f.id);
+    if (f.status === "dev") assert.ok(f.bullets.every(([, k]) => k !== "now"), `${f.id} chưa dùng được thì không ghi Có ngay`);
     if (f.status === "soon" || f.status === "later") assert.ok(f.bullets.every(([, k]) => k === "ai"), `${f.id} chưa có phần dùng ngay`);
   }
 });

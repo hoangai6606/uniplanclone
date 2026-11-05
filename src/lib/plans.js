@@ -10,7 +10,7 @@ export const isOwnerEmail = email => OWNER_EMAILS.includes(String(email || "").t
 
 export const TIERS = {
   free: {
-    id: "free", name: "Free", rank: 0, price: 0, tagline: "Tôi tự làm, ONTA giúp quản lý.",
+    id: "free", name: "Free", rank: 0, price: 0, tagline: "Quản lý nhóm minh bạch, không bỏ sót việc.",
     audience: "Sinh viên học cá nhân và làm bài tập nhóm.",
     value: "Tổ chức việc học, quản lý nhóm minh bạch, biết trước nhóm có kịp hạn không và xử lý khi sắp trễ.",
     items: [
@@ -23,46 +23,49 @@ export const TIERS = {
     ]
   },
   plus: {
-    id: "plus", name: "Plus", rank: 1, price: 29000, tagline: "Giảm thời gian học, sửa và làm bài.",
-    audience: "Nhóm cùng ôn thi, cùng học một môn.",
-    value: "Cả nhóm ôn trên một bộ kiến thức chung nhưng mỗi người sửa đúng chỗ mình còn yếu – không ôn lại thứ đã biết."
+    id: "plus", name: "Plus", rank: 1, price: 29000, tagline: "Nhận việc khó, có công cụ để bắt đầu và làm ra bài.",
+    audience: "Thành viên nhận phần bài khó, chưa biết bắt đầu từ đâu hoặc chưa có nguồn.",
+    value: "Mở đúng phần bài bạn được giao. ONTA giúp bạn tìm nguồn, chuẩn bị nội dung và hoàn thiện để nộp."
   },
   pro: {
-    id: "pro", name: "Pro", rank: 2, price: 79000, tagline: "Giảm thời gian tổng hợp, kiểm tra, sửa và bàn giao.",
-    audience: "Nhóm làm đồ án, báo cáo, thuyết trình có rubric.",
-    value: "Bài nộp đáp ứng đủ đề bài: thiếu ở đâu được giao cho đúng người sửa và kiểm tra lại trước khi nộp."
+    id: "pro", name: "Pro", rank: 2, price: 79000, tagline: "Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung.",
+    audience: "Trưởng nhóm cần đưa cả nhóm tới bản nộp cuối, kể cả khi có người bỏ dở.",
+    value: "Khi nhóm thiếu người, thiếu nội dung hoặc bài bị yêu cầu sửa, ONTA giúp tiếp nhận công việc, phát hiện thiếu sót và đưa cả nhóm đến bản nộp cuối."
   }
 };
 export const tierOf = id => TIERS[id] || TIERS.free;
 
 // Trạng thái công bố: live = đang hoạt động, beta = thử nghiệm (dùng được, chưa có AI), soon = sắp phát triển, later = phát triển sau, hidden = không công bố.
 export const STATUS_LABEL = { live: "Đang hoạt động", beta: "Thử nghiệm", dev: "Đang phát triển", soon: "Sắp phát triển", later: "Phát triển sau" };
-// Mỗi dòng mô tả: [nội dung, "now" = dùng được ngay | "ai" = khi có AI]
+// Mỗi dòng mô tả: [nội dung, "now" = dùng được ngay | "soon" = đang làm | "ai" = khi có AI]
+// extra: công cụ kèm theo, không phải giá trị chính của gói (docs/GOI_DICH_VU.md)
 export const FEATURES = [
-  // unlisted: dùng được nhưng chưa lên bảng giá, cho tới khi qua bài kiểm thử có AI (docs/GOI_DICH_VU.md)
-  { id: "work_desk", tier: "plus", order: 0, status: "beta", unlisted: true, name: "Assignment Workspace – Bàn làm bài",
+  { id: "work_desk", tier: "plus", order: 1, status: "beta", name: "Bàn làm bài",
     what: "Viết phần bài ngay trong nhiệm vụ, lưu nguồn, chèn trích dẫn, tự kiểm tra rồi nộp theo quy trình nộp – duyệt.",
-    bullets: [["Viết bài và lưu nguồn ngay trong nhiệm vụ", "now"], ["Kiểm tra phần của tôi: 3 kết quả, chỉ rõ chỗ thiếu", "now"], ["Hiểu phần bài, tìm nguồn thật, tạo bản nháp có dấu vết nguồn", "ai"]] },
-  { id: "study_engine", tier: "plus", order: 1, status: "beta", name: "Exam Mission – Ôn thi thông minh",
+    bullets: [["Viết bài và lưu nguồn ngay trong nhiệm vụ", "now"], ["Chèn trích dẫn, biết thông tin nào đến từ nguồn nào", "now"], ["Kiểm tra phần của tôi: Sẵn sàng gửi duyệt, Cần bổ sung hoặc Cần người kiểm tra", "now"], ["Hiểu phần bài trong bối cảnh đề tài", "ai"], ["Tìm nguồn thật, trích thông tin kèm vị trí trong tài liệu", "ai"], ["Tạo bản nháp có dấu vết nguồn", "ai"]] },
+  { id: "study_engine", tier: "plus", order: 5, status: "beta", extra: true, name: "Exam Mission – Ôn thi thông minh",
     what: "Cả nhóm góp chung ngân hàng câu hỏi có nguồn; mỗi người làm bài chẩn đoán, có sổ lỗi sai riêng, luyện lại đúng điểm yếu và tự lên lịch ôn chủ đề yếu.",
     bullets: [["Ngân hàng câu hỏi chung của nhóm, mỗi câu kèm nguồn tài liệu", "now"], ["Bài chẩn đoán – tìm chủ đề chưa vững của từng người", "now"], ["Dán ghi chú / tài liệu, đánh dấu từ khoá → tự tạo câu hỏi điền khuyết", "now"], ["Giải thích lỗi sai theo nguồn, luyện lại đúng câu đã sai", "now"], ["Chủ đề yếu → nhiệm vụ ôn trước ngày thi, Lịch, Pomodoro", "now"], ["Tải tài liệu, ONTA tự tạo câu hỏi kèm đoạn trích căn cứ", "ai"]] },
-  { id: "requirement_checker", tier: "pro", order: 2, status: "beta", name: "Requirement Checker – Kiểm tra yêu cầu bài tập",
+  { id: "group_delivery", tier: "pro", order: 2, status: "dev", name: "Hoàn thiện bài nhóm",
+    what: "Tiếp nhận phần bị bỏ dở, biến góp ý của giảng viên thành việc sửa, ghép bài và lập bảng lỗi cuối.",
+    bullets: [["Bàn giao cứu bài: đóng gói bản nháp, nguồn, phần còn thiếu cho người tiếp nhận", "soon"], ["Góp ý của giảng viên thành việc sửa cho đúng người", "soon"], ["Ghép các phần đã duyệt ra Word, kèm bảng lỗi cuối", "soon"], ["Nhận xét có bằng chứng trước khi nhóm trưởng duyệt", "soon"]] },
+  { id: "requirement_checker", tier: "pro", order: 3, status: "beta", name: "Requirement Checker – Kiểm tra yêu cầu bài tập",
     what: "Tách đề bài/rubric thành checklist, gắn yêu cầu với việc và bài nộp; yêu cầu còn thiếu thành việc bổ sung cho đúng người → nộp → nhóm trưởng duyệt → kiểm tra lại.",
     bullets: [["Dán đề bài, rubric – hoặc mở thẳng từ đề tài của giảng viên – tách thành checklist", "now"], ["Gắn từng yêu cầu với việc và bài nộp làm bằng chứng", "now"], ["Yêu cầu còn thiếu → việc bổ sung cho đúng thành viên → duyệt → kiểm tra lại", "now"], ["Bảng đối chiếu sao chép được để đưa vào báo cáo", "now"], ["Đọc bài làm, tự đối chiếu và phát hiện số liệu mâu thuẫn", "ai"]] },
-  { id: "document_repair", tier: "plus", order: 3, status: "beta", name: "Document Repair – Sửa và cải thiện tài liệu",
+  { id: "document_repair", tier: "plus", order: 6, status: "beta", extra: true, name: "Document Repair – Sửa và cải thiện tài liệu",
     what: "Rà bài trước khi nộp: đánh dấu đoạn cần sửa, giải thích lý do, chấp nhận hoặc bỏ qua từng đề xuất, giữ bản gốc.",
     bullets: [["Rà khoảng trắng, dấu câu, viết tắt, lặp từ, chữ đầu câu", "now"], ["Chỉ ra câu quá dài, văn nói, thiếu dấu đóng, câu trùng khi ghép bài", "now"], ["Chấp nhận/bỏ qua từng đề xuất, giữ bản gốc", "now"], ["Viết lại diễn đạt, phát hiện nội dung thiếu rõ ràng", "ai"]] },
-  { id: "library", tier: "plus", order: 4, status: "beta", name: "Learning Library – Thư viện học tập",
+  { id: "library", tier: "plus", order: 7, status: "beta", extra: true, name: "Learning Library – Thư viện học tập",
     what: "Cả nhóm góp tài liệu vào một nơi; đặt câu hỏi, ONTA chỉ ra đúng đoạn và nguồn; nói rõ khi không tìm thấy bằng chứng.",
     bullets: [["Tài liệu chung của nhóm, sắp theo chủ đề, kèm nguồn", "now"], ["Hỏi bằng câu thường, gõ không dấu cũng được – chỉ ra đúng đoạn trong tài liệu", "now"], ["Nói rõ khi không tìm thấy, không đoán", "now"], ["Tóm tắt câu trả lời từ các đoạn tìm được; đọc file PDF, Word", "ai"]] },
-  { id: "project_studio", tier: "pro", order: 5, status: "beta", name: "Project Studio – Phòng hoàn thiện đồ án",
+  { id: "project_studio", tier: "pro", order: 4, status: "beta", name: "Project Studio – Phòng hoàn thiện đồ án",
     what: "Kiểm tra sẵn sàng nộp (việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp), dàn ý báo cáo từ các phần đã duyệt và xuất hồ sơ đồ án ra Word.",
     bullets: [["Kiểm tra sẵn sàng nộp – mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "now"], ["Sắp dàn ý báo cáo từ các phần đã duyệt", "now"], ["Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp", "now"], ["Tự ghép nội dung, phát hiện trùng lặp, chưa nhất quán", "ai"], ["Tạo slide PowerPoint chỉnh sửa được", "ai"]] },
-  { id: "change_control", tier: "pro", order: 6, status: "beta", name: "Change Control – Kiểm soát thay đổi",
+  { id: "change_control", tier: "pro", order: 8, status: "beta", extra: true, name: "Change Control – Kiểm soát thay đổi",
     what: "Sổ số liệu chung của nhóm: khi một số đổi, ONTA tìm các phần còn dùng số cũ, giao việc cập nhật đúng người và lưu lịch sử phiên bản.",
     bullets: [["Sổ số liệu chung: giá trị, nguồn, phần nào đang dùng", "now"], ["Số đổi → tìm việc, bài nộp, tài liệu trong ONTA còn số cũ", "now"], ["Giao việc cập nhật đúng người, theo dõi tới khi xong", "now"], ["Lịch sử phiên bản: ai đổi, khi nào, vì sao", "now"], ["Đọc file báo cáo, slide để tìm chỗ bị ảnh hưởng", "ai"]] }
 ];
-export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden" && !f.unlisted).sort((a, b) => a.order - b.order);
+export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden").sort((a, b) => a.order - b.order);
 
 /** Định danh chung cho đối tượng được nâng cấp: nhóm học tập (Education) hoặc workspace (Work / Family). */
 export const billingWorkspaceId = (kind, id) => `${kind === "project" ? "project" : "workspace"}_${id}`;
