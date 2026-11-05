@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { StatusBadge, PriorityBadge, Avatar, ExternalLink } from "./ui.jsx";
-import { formatDate, formatDateTime, dueLabel, daysUntil } from "../lib/date.js";
+import { formatDate, formatDateTime, dueLabel } from "../lib/date.js";
 import { memberName, canWorkOn, roleOf, isDone } from "../lib/task.js";
 import { STATUS } from "../lib/constants.js";
 import { normalizeUrl, isValidUrl, linkKind } from "../lib/utils.js";
@@ -92,7 +92,6 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
   const leaderName = memberName(project, project.leaderId);
   const ownerName = memberName(project, task.assigneeId);
-  const due = daysUntil(task.dueDate);
   const canStart = canWork && ["todo", "changes", "help"].includes(task.status);
   const canHandoff = canWork && ["todo", "doing", "help", "changes"].includes(task.status);
   const materials = project.materials || [];
@@ -120,7 +119,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
     <div className="task-detail">
       <div className="td-head">
         <span><StatusBadge task={task} /><PriorityBadge priority={task.priority} /></span>
-        <small>Phụ trách: <b>{ownerName}</b> · Hạn {formatDate(task.dueDate)}{!isDone(task) ? ` (${dueLabel(task.dueDate)})` : ""}{due < 0 && !isDone(task) ? "" : ""}</small>
+        <small>Phụ trách: <b>{ownerName}</b> · Hạn {formatDate(task.dueDate)}{!isDone(task) ? ` (${dueLabel(task.dueDate)})` : ""}</small>
       </div>
 
       <ol className="td-flow" aria-label="Quy trình làm bài">
