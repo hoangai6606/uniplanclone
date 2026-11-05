@@ -18,7 +18,7 @@ const NAV = [
   { path: "/projects", icon: "▣", label: "Nhóm học tập" },
   { path: "/calendar", icon: "▦", label: "Lịch" },
   { path: "/study", icon: "◔", label: "Góc học tập" },
-  { path: "/teacher", icon: "◉", label: "Teacher View", key: "teacher" }
+  { path: "/teacher", icon: "◉", label: "Giảng viên", key: "teacher" }
 ];
 
 // Điện thoại: 4 mục chính ở thanh dưới đáy, các mục còn lại trong “Thêm”
@@ -110,6 +110,8 @@ function Sidebar() {
   const menuRef = useRef(null);
 
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
+  const teacherOnly = isTeacher && projects.every(p => roleOf(p, user.id) === "teacher");
+  const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && n.path === "/tasks"));
 
   useEffect(() => {
     const close = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
@@ -124,13 +126,13 @@ function Sidebar() {
       <div className="e-top-in">
         <SpaceSwitcher current="education" />
         <nav className="e-nav">
-          {NAV.filter(n => n.key !== "teacher" || isTeacher).map(n => (
+          {nav.map(n => (
             <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => navigate(n.path === "/" ? "/app/education" : n.path)}>
               <span>{n.icon}</span>{n.label}
             </button>
           ))}
         </nav>
-        <BottomNav items={NAV.filter(n => n.key !== "teacher" || isTeacher)} active={active} />
+        <BottomNav items={nav} active={active} />
         <div className="e-me" ref={menuRef}>
           {mode === "demo" && <span className="e-demo">Demo</span>}
           <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>

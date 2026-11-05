@@ -8,6 +8,7 @@ import { PRIORITY, WEEKLY_HOUR_LIMIT } from "../lib/constants.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
 import { ForecastStrip } from "../components/Rescue.jsx";
+import TeacherPage from "./TeacherPage.jsx";
 
 const estimateHours = t => Number(t.hours) || PRIORITY[t.priority]?.weight * 2 || 4;
 
@@ -97,6 +98,9 @@ export default function Dashboard() {
     : urgent > 0
       ? { art: "reminders", tone: "rose", eyebrow: "Nhắc nhẹ", title: `Có ${urgent} việc cần làm ngay hôm nay`, text: "Làm từng việc nhỏ trước – hoặc báo “Cần hỗ trợ” sớm để nhóm kịp xoay xở." }
       : { art: "planner", tone: "violet", eyebrow: "Mọi thứ đang trong tầm tay", title: "Từng bước nhỏ, tiến bộ lớn.", text: `Bạn còn ${open.length} việc đang mở và không có việc nào gấp hôm nay.` };
+
+  // Tài khoản chỉ làm giảng viên: tổng quan là trang theo dõi các nhóm
+  if (projects.length && projects.every(p => roleOf(p, user.id) === "teacher")) return <TeacherPage />;
 
   // Nhóm đã hiện ở khối cảnh báo phía trên thì không lặp lại trong danh sách
   const queue = decisions.filter(d => d.id !== `l${lateProject?.id}`);

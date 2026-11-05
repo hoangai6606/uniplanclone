@@ -6,6 +6,7 @@ import { memberName, canWorkOn, roleOf, isDone } from "../lib/task.js";
 import { STATUS } from "../lib/constants.js";
 import { normalizeUrl, isValidUrl, linkKind } from "../lib/utils.js";
 import { ScoreRing, NudgeButton, NudgeHistory, CheckInPanel, Checklist } from "./Rescue.jsx";
+import { useDraft } from "../lib/draft.js";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
 
 /** Lịch sử bàn giao + duyệt của một công việc. */
@@ -47,11 +48,11 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
   const canWork = canWorkOn(project, task, user.id);
   const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null); // 'handoff' | 'help' | 'review' | 'checkin'
   const [tab, setTab] = useState("docs");
-  const [comment, setComment] = useState("");
+  const [comment, setComment] = useDraft(`draft:${task.id}:comment`);
   const fx = forecasts[project.id]?.tasks[task.id];
   const lastCk = (task.checkins || []).slice(-1)[0];
-  const [url, setUrl] = useState("");
-  const [note, setNote] = useState("");
+  const [url, setUrl] = useDraft(`draft:${task.id}:url`);
+  const [note, setNote] = useDraft(`draft:${task.id}:note`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

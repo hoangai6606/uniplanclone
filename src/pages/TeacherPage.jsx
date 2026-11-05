@@ -8,7 +8,9 @@ import { navigate } from "../lib/router.js";
 
 export default function TeacherPage() {
   const { user, projects, tasksByProject, analysis, notify } = useApp();
-  const list = projects.filter(p => roleOf(p, user.id) === "teacher");
+  // Nhóm cần chú ý lên trước
+  const RANK = { danger: 0, warning: 1, ok: 2 };
+  const list = projects.filter(p => roleOf(p, user.id) === "teacher").sort((a, b) => (RANK[analysis[a.id]?.status] ?? 2) - (RANK[analysis[b.id]?.status] ?? 2));
 
   return (
     <>
@@ -28,11 +30,12 @@ export default function TeacherPage() {
           <Card key={p.id} style={{ marginBottom: 20 }} title={p.name} description={`${p.course} · ${p.description}`}
             actions={<>
               <button className="btn btn-outline btn-small" onClick={() => { if (!printContribution(p, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }}>In bảng đóng góp</button>
-              <button className="btn btn-soft btn-small" onClick={() => navigate(`/projects/${p.id}`)}>Xem chi tiết</button>
+              <button className="btn btn-primary btn-small" onClick={() => navigate(`/projects/${p.id}`)}>Xem chi tiết</button>
             </>}>
             <div className="mini-stats">
               <div className="mini-stat"><div className="mini-stat-label">Tiến độ</div><div className="mini-stat-value">{progress}%</div></div>
               <div className="mini-stat"><div className="mini-stat-label">Việc đã duyệt</div><div className="mini-stat-value">{tasks.filter(isDone).length}/{tasks.length}</div></div>
+              <div className="mini-stat"><div className="mini-stat-label">Có minh chứng</div><div className="mini-stat-value">{tasks.filter(t => (t.handoffs || []).length).length}/{tasks.length}</div></div>
               <div className="mini-stat"><div className="mini-stat-label">Tình trạng</div><div className="mini-stat-value"><span className={`badge ${health.badge}`}>{health.text}</span></div></div>
               <div className="mini-stat"><div className="mini-stat-label">Deadline</div><div className="mini-stat-value" style={{ fontSize: 16 }}>{formatDate(p.deadline)}</div></div>
             </div>

@@ -3,7 +3,7 @@ import { useRoute, match } from "./lib/router.js";
 import Layout from "./components/Layout.jsx";
 import ModalHost from "./components/Modals.jsx";
 import { Mark } from "./components/Brand.jsx";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import WorkApp from "./spaces/WorkApp.jsx";
 import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
@@ -21,10 +21,32 @@ import StudyPage from "./pages/StudyPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 
+function useOnline() {
+  const [online, setOnline] = useState(navigator.onLine !== false);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
+  return online;
+}
+
 function Toast() {
-  const { toast } = useApp();
-  if (!toast) return null;
-  return <div key={toast.key} className={`toast show toast-${toast.type}`} role="status">{toast.message}</div>;
+  const { toast, saveState } = useApp();
+  const online = useOnline();
+  const status = !online ? "Mất kết nối. Thay đổi mới chưa được lưu, nội dung đang nhập vẫn được giữ." : saveState === "slow" ? "Mạng chậm, đang chờ lưu…" : saveState === "saving" ? "Đang lưu…" : "";
+  return (
+    <>
+      {status && <div className={`save-status ${!online ? "off" : saveState}`} role="status">{status}</div>}
+      {toast && (
+        <div key={toast.key} className={`toast show toast-${toast.type}`} role="status">
+          {toast.message}
+          {toast.retry && <button className="toast-retry" onClick={toast.retry}>Thử lại</button>}
+        </div>
+      )}
+    </>
+  );
 }
 
 function Splash({ text = "Đang tải ONTA..." }) {

@@ -974,6 +974,13 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .file-trash { margin-top: 14px; } .file-trash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #eef2f7; } .file-trash-row span { flex: 1 1 200px; min-width: 0; } .file-trash-row b, .file-trash-row small { display: block; } .file-trash-row small { color: #64708f; font-size: 12.5px; }
 .notif-group { padding: 8px 14px 2px; color: #64708f; font-size: 12px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* Trạng thái lưu: nháy nhanh thì không hiện, chỉ hiện khi lưu lâu hơn một chút */
+.save-status { position: fixed; left: 50%; top: 10px; z-index: 400; max-width: calc(100% - 32px); padding: 7px 14px; color: #334155; background: white; border: 1px solid #e3e8f2; border-radius: 999px; box-shadow: 0 6px 20px rgba(15,23,42,.12); font-size: 13px; font-weight: 700; text-align: center; transform: translateX(-50%); } .save-status.saving { opacity: 0; animation: save-in .2s .4s forwards; } .save-status.off { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+@keyframes save-in { to { opacity: 1; } }
+.toast { pointer-events: auto; } .toast-retry { margin-left: 10px; padding: 3px 10px; color: inherit; background: rgba(255,255,255,.2); border-radius: 8px; font-weight: 800; }
+/* Chuyển động nhẹ khi trạng thái đổi; không nhấp nháy */
+@keyframes soft-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.td-next, .rr-result { animation: soft-in .25s ease both; } .td-flow li { transition: background .3s, color .3s; } .fx-mode { animation: none; }
 /* Thư viện, Sửa tài liệu, Sổ số liệu */
 .lb-ask, .lb-docs, .lb-repair, .lb-facts, .lb-impact { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lb-q { display: flex; flex-wrap: wrap; gap: 8px; } .lb-q input { flex: 1 1 260px; min-width: 0; padding: 11px 14px; border: 1px solid #d9e0ee; border-radius: 12px; font-size: 15px; background: white; } .lb-q select { padding: 10px; border: 1px solid #d9e0ee; border-radius: 12px; background: white; }

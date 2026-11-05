@@ -20,6 +20,8 @@ export function AppProvider({ children }) {
   const [tasksByProject, setTasksByProject] = useState({});
   const [personal, setPersonal] = useState([]);
   const [toast, setToast] = useState(null);
+  const [pending, setPending] = useState(0);
+  const [slowSave, setSlowSave] = useState(false);
   const [modal, setModal] = useState(null);
   const taskSubs = useRef({});
   const toastTimer = useRef(null);
@@ -34,10 +36,10 @@ export function AppProvider({ children }) {
     return backend.onAuth(setUser);
   }, [backend]);
 
-  const notify = useCallback((message, type = "info") => {
-    setToast({ message, type, key: Date.now() });
+  const notify = useCallback((message, type = "info", retry = null) => {
+    setToast({ message, type, retry, key: Date.now() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), retry ? 9000 : 3200);
   }, []);
 
   // Theo dõi danh sách nhóm và việc cá nhân của người dùng
@@ -143,14 +145,28 @@ export function AppProvider({ children }) {
   const role = useCallback(project => (user ? roleOf(project, user.id) : null), [user]);
 
   // ---------- Thao tác ----------
+  // Mọi thao tác ghi đều qua đây: báo đang lưu, mạng chậm, lỗi kèm nút Thử lại.
+  // Firestore không báo lỗi khi mất mạng mà treo chờ, nên kiểm tra mạng trước khi ghi.
   const run = useCallback(async (fn, success) => {
+    const attempt = () => run(fn, success).catch(() => {});
+    if (navigator.onLine === false) {
+      const err = new Error("Bạn đang mất mạng nên chưa lưu được. Nội dung đang nhập vẫn được giữ.");
+      notify(err.message, "error", attempt);
+      throw err;
+    }
+    setPending(n => n + 1);
+    const slow = setTimeout(() => setSlowSave(true), 6000);
     try {
       const result = await fn();
       if (success) notify(success, "success");
       return result;
     } catch (err) {
-      notify(err?.message || "Đã có lỗi xảy ra.", "error");
+      notify(err?.message || "Đã có lỗi xảy ra.", "error", attempt);
       throw err;
+    } finally {
+      clearTimeout(slow);
+      setSlowSave(false);
+      setPending(n => n - 1);
     }
   }, [notify]);
 
@@ -331,6 +347,7 @@ export function AppProvider({ children }) {
     actions,
     notify,
     toast,
+    saveState: slowSave ? "slow" : pending ? "saving" : "idle",
     modal,
     openModal: (type, props = {}) => setModal({ type, props }),
     closeModal: () => setModal(null),

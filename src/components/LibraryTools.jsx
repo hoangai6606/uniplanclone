@@ -5,6 +5,8 @@ import { useApp } from "../context/AppContext.jsx";
 import { memberName, isDone, workers } from "../lib/task.js";
 import { addDays, todayStr, formatShort } from "../lib/date.js";
 import { copyText } from "../lib/utils.js";
+import { useDraft } from "../lib/draft.js";
+import { purgeTrash, trashDaysLeft, TRASH_DAYS } from "../lib/trash.js";
 import { MAX_DOC_CHARS, searchLibrary, highlightParts, reviewDocument, applyFixes, ISSUE_KIND, findImpacted, factStatus } from "../lib/docTools.js";
 
 const dateOf = iso => formatShort(String(iso || "").slice(0, 10));
@@ -45,9 +47,11 @@ function Ask({ docs }) {
   );
 }
 
+const EMPTY_DOC = { title: "", topic: "", source: "", text: "" };
+
 function AddDoc({ project, onDone }) {
   const { backend, user, notify } = useApp();
-  const [f, setF] = useState({ title: "", topic: "", source: "", text: "" });
+  const [f, setF, clearDraft] = useDraft(`draft:${project.id}:library`, EMPTY_DOC);
   const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const tooLong = f.text.length > MAX_DOC_CHARS;
@@ -65,6 +69,7 @@ function AddDoc({ project, onDone }) {
     try {
       await backend.addLibraryDoc(project.id, { title: f.title.trim(), topic: f.topic.trim(), source: f.source.trim(), text: f.text.trim(), by: user.id, byName: user.name });
       notify("Đã thêm vào Thư viện nhóm", "success");
+      clearDraft();
       onDone();
     } catch (err) { notify(err.message, "error"); } finally { setBusy(false); }
   };
@@ -77,20 +82,26 @@ function AddDoc({ project, onDone }) {
       <div className="wide lb-form-f">
         <label className="lb-file">Hoặc chọn file .txt, .md<input type="file" accept=".txt,.md,.csv" onChange={pick} /></label>
         <small className={tooLong ? "ac-err" : ""}>{f.text.length.toLocaleString("vi-VN")} / {MAX_DOC_CHARS.toLocaleString("vi-VN")} ký tự</small>
-        <button type="button" className="btn btn-outline btn-small" onClick={onDone}>Huỷ</button>
+        <button type="button" className="btn btn-outline btn-small" onClick={() => { clearDraft(); onDone(); }}>Huỷ</button>
         <button className="btn btn-primary btn-small" disabled={busy || tooLong || !f.title.trim() || !f.text.trim()}>{busy ? "Đang lưu…" : "Lưu vào Thư viện"}</button>
       </div>
     </form>
   );
 }
 
-function Docs({ project, docs, role, onRepair }) {
+function Docs({ project, docs, trash, role, onRepair }) {
   const { backend, user, notify } = useApp();
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(null);
   const remove = async d => {
-    if (!window.confirm(`Xoá “${d.title}” khỏi Thư viện nhóm?`)) return;
-    try { await backend.deleteLibraryDoc(project.id, d.id); notify("Đã xoá tài liệu", "success"); } catch (e) { notify(e.message, "error"); }
+    try { await backend.updateLibraryDoc(project.id, d.id, { deletedAt: new Date().toISOString(), deletedBy: user.id }); notify("Đã chuyển vào thùng rác, khôi phục được trong 30 ngày", "success"); } catch (e) { notify(e.message, "error"); }
+  };
+  const restore = async d => {
+    try { await backend.updateLibraryDoc(project.id, d.id, { deletedAt: null, deletedBy: null }); notify("Đã khôi phục tài liệu", "success"); } catch (e) { notify(e.message, "error"); }
+  };
+  const purge = async d => {
+    if (!window.confirm(`Xoá hẳn “${d.title}”? Không khôi phục được nữa.`)) return;
+    try { await backend.deleteLibraryDoc(project.id, d.id); } catch (e) { notify(e.message, "error"); }
   };
   return (
     <div className="lb-docs">
@@ -106,6 +117,18 @@ function Docs({ project, docs, role, onRepair }) {
           {open === d.id && <pre>{d.text}</pre>}
         </article>
       ))}
+      {trash.length > 0 && (
+        <details className="room-more file-trash">
+          <summary><b>Thùng rác ({trash.length})</b><span>Tự xoá sau {TRASH_DAYS} ngày</span></summary>
+          {trash.map(d => (
+            <div key={d.id} className="file-trash-row">
+              <span><b>{d.title}</b><small>còn {trashDaysLeft(d)} ngày</small></span>
+              {canManage(d, user, role) && <button className="btn btn-outline btn-small" onClick={() => restore(d)}>Khôi phục</button>}
+              {canManage(d, user, role) && <button className="btn btn-outline btn-small td-del" onClick={() => purge(d)}>Xoá hẳn</button>}
+            </div>
+          ))}
+        </details>
+      )}
     </div>
   );
 }
@@ -113,7 +136,7 @@ function Docs({ project, docs, role, onRepair }) {
 // ---------- Sửa tài liệu ----------
 function Repair({ project, target }) {
   const { backend, user, notify } = useApp();
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`draft:${project.id}:repair`);
   const [issues, setIssues] = useState(null);
   const [state, setState] = useState({}); // id → "ok" | "skip"
   const [title, setTitle] = useState("");
@@ -203,10 +226,17 @@ function Repair({ project, target }) {
 }
 
 export function LibraryRoom({ project, role }) {
-  const { backend, notify } = useApp();
-  const [docs, setDocs] = useState(null);
+  const { backend, notify, user } = useApp();
+  const [all, setDocs] = useState(null);
   const [view, setView] = useState("ask");
   const [target, setTarget] = useState(null);
+  const docs = all && all.filter(d => !d.deletedAt);
+  const trash = useMemo(() => purgeTrash((all || []).filter(d => d.deletedAt)), [all]);
+  // Hết hạn giữ thì dọn thật, chỉ người có quyền xoá mới dọn được
+  useEffect(() => {
+    const kept = new Set(trash.map(d => d.id));
+    (all || []).filter(d => d.deletedAt && !kept.has(d.id) && canManage(d, user, role)).forEach(d => backend.deleteLibraryDoc(project.id, d.id).catch(() => {}));
+  }, [all, trash, user, role, backend, project.id]);
   useEffect(() => backend.watchLibrary(project.id, setDocs, () => { setDocs([]); notify("Không tải được Thư viện nhóm", "error"); }), [backend, project.id, notify]);
   const openRepair = d => { setTarget(d); setView("repair"); };
   return (
@@ -219,7 +249,7 @@ export function LibraryRoom({ project, role }) {
       </div>
       {!docs ? <span className="ad-skel wide" /> : <>
         {view === "ask" && (docs.length ? <Ask docs={docs} /> : <div className="lb-none"><b>Chưa có tài liệu để tìm</b><span>Thêm tài liệu trước, rồi đặt câu hỏi.</span><button className="btn btn-primary btn-small" onClick={() => setView("docs")}>Thêm tài liệu</button></div>)}
-        {view === "docs" && <Docs project={project} docs={docs} role={role} onRepair={openRepair} />}
+        {view === "docs" && <Docs project={project} docs={docs} trash={trash} role={role} onRepair={openRepair} />}
         {view === "repair" && <Repair project={project} target={target} />}
       </>}
     </section>
@@ -365,7 +395,7 @@ export function ChangeControl({ project, tasks, role }) {
   const [docs, setDocs] = useState([]);
   const [adding, setAdding] = useState(false);
   useEffect(() => backend.watchFacts(project.id, setFacts, () => { setFacts([]); notify("Không tải được sổ số liệu", "error"); }), [backend, project.id, notify]);
-  useEffect(() => backend.watchLibrary(project.id, setDocs, () => setDocs([])), [backend, project.id]);
+  useEffect(() => backend.watchLibrary(project.id, list => setDocs(list.filter(d => !d.deletedAt)), () => setDocs([])), [backend, project.id]);
   const dirty = (facts || []).filter(f => !factStatus(f, tasks, isDone).clean).length;
   return (
     <section className="pt-card">
