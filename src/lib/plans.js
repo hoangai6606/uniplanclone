@@ -39,6 +39,10 @@ export const tierOf = id => TIERS[id] || TIERS.free;
 export const STATUS_LABEL = { live: "Đang hoạt động", beta: "Thử nghiệm", dev: "Đang phát triển", soon: "Sắp phát triển", later: "Phát triển sau" };
 // Mỗi dòng mô tả: [nội dung, "now" = dùng được ngay | "ai" = khi có AI]
 export const FEATURES = [
+  // unlisted: dùng được nhưng chưa lên bảng giá, cho tới khi qua bài kiểm thử có AI (docs/GOI_DICH_VU.md)
+  { id: "work_desk", tier: "plus", order: 0, status: "beta", unlisted: true, name: "Assignment Workspace – Bàn làm bài",
+    what: "Viết phần bài ngay trong nhiệm vụ, lưu nguồn, chèn trích dẫn, tự kiểm tra rồi nộp theo quy trình nộp – duyệt.",
+    bullets: [["Viết bài và lưu nguồn ngay trong nhiệm vụ", "now"], ["Kiểm tra phần của tôi: 3 kết quả, chỉ rõ chỗ thiếu", "now"], ["Hiểu phần bài, tìm nguồn thật, tạo bản nháp có dấu vết nguồn", "ai"]] },
   { id: "study_engine", tier: "plus", order: 1, status: "beta", name: "Exam Mission – Ôn thi thông minh",
     what: "Cả nhóm góp chung ngân hàng câu hỏi có nguồn; mỗi người làm bài chẩn đoán, có sổ lỗi sai riêng, luyện lại đúng điểm yếu và tự lên lịch ôn chủ đề yếu.",
     bullets: [["Ngân hàng câu hỏi chung của nhóm, mỗi câu kèm nguồn tài liệu", "now"], ["Bài chẩn đoán – tìm chủ đề chưa vững của từng người", "now"], ["Dán ghi chú / tài liệu, đánh dấu từ khoá → tự tạo câu hỏi điền khuyết", "now"], ["Giải thích lỗi sai theo nguồn, luyện lại đúng câu đã sai", "now"], ["Chủ đề yếu → nhiệm vụ ôn trước ngày thi, Lịch, Pomodoro", "now"], ["Tải tài liệu, ONTA tự tạo câu hỏi kèm đoạn trích căn cứ", "ai"]] },
@@ -58,7 +62,7 @@ export const FEATURES = [
     what: "Sổ số liệu chung của nhóm: khi một số đổi, ONTA tìm các phần còn dùng số cũ, giao việc cập nhật đúng người và lưu lịch sử phiên bản.",
     bullets: [["Sổ số liệu chung: giá trị, nguồn, phần nào đang dùng", "now"], ["Số đổi → tìm việc, bài nộp, tài liệu trong ONTA còn số cũ", "now"], ["Giao việc cập nhật đúng người, theo dõi tới khi xong", "now"], ["Lịch sử phiên bản: ai đổi, khi nào, vì sao", "now"], ["Đọc file báo cáo, slide để tìm chỗ bị ảnh hưởng", "ai"]] }
 ];
-export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden").sort((a, b) => a.order - b.order);
+export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden" && !f.unlisted).sort((a, b) => a.order - b.order);
 
 /** Định danh chung cho đối tượng được nâng cấp: nhóm học tập (Education) hoặc workspace (Work / Family). */
 export const billingWorkspaceId = (kind, id) => `${kind === "project" ? "project" : "workspace"}_${id}`;

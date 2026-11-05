@@ -7,6 +7,9 @@ import { STATUS } from "../lib/constants.js";
 import { normalizeUrl, isValidUrl, linkKind } from "../lib/utils.js";
 import { ScoreRing, NudgeButton, NudgeHistory, CheckInPanel, Checklist } from "./Rescue.jsx";
 import { useDraft } from "../lib/draft.js";
+import { canUse } from "../lib/plans.js";
+import { useGroupPlan } from "../spaces/shared.jsx";
+import { WorkDesk } from "./WorkDesk.jsx";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
 
 /** Lịch sử bàn giao + duyệt của một công việc. */
@@ -30,6 +33,7 @@ export function HandoffTimeline({ project, task }) {
               {{ handoff: "đã bàn giao", withdrawal: "đã rút lại bài nộp" }[e.kind] || { approved: "đã duyệt ✓", cancelled: "đã huỷ yêu cầu sửa" }[e.decision] || "yêu cầu chỉnh sửa"}
               <span className="timeline-time"> · {formatDateTime(e.at)}</span>
             </div>
+            {e.kind === "handoff" && e.draft && <span className="timeline-time">Bài viết trong Bàn làm bài</span>}
             {e.kind === "handoff" && e.url && (
               <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-link">↗ {linkKind(e.url)}: {e.url.replace(/^https?:\/\//, "").slice(0, 60)}</a>
             )}
@@ -43,6 +47,8 @@ export function HandoffTimeline({ project, task }) {
 
 export default function TaskDetail({ project, task, onClose, checkin = false }) {
   const { user, actions, tasksByProject, openModal, forecasts } = useApp();
+  const plan = useGroupPlan("project", project.id);
+  const [desk, setDesk] = useState(false);
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
@@ -91,6 +97,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
     act(() => actions.reviewTask(project, task, decision, note.trim()));
   };
 
+  const latestDraft = (task.handoffs || []).slice(-1)[0]?.draft;
   const leaderName = memberName(project, project.leaderId);
   const ownerName = memberName(project, task.assigneeId);
   const canStart = canWork && ["todo", "changes", "help"].includes(task.status);
@@ -136,6 +143,11 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
         </div>
       </section>
 
+      {desk && <WorkDesk project={project} task={task} onClose={() => setDesk(false)} />}
+      {role !== "teacher" && (canWork || isLeader || latestDraft) && canUse("work_desk", plan) && (
+        <button className="td-desk" onClick={() => setDesk(true)}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở Bàn làm bài" : "Xem bài trong Bàn làm bài"}</b><span>Viết phần bài, lưu nguồn, tự kiểm tra rồi nộp ngay tại đây</span></button>
+      )}
+
       {role !== "teacher" && !isDone(task) && (canWork || isLeader) && (
         <div className="td-secondary">
           {canWork && task.status !== "submitted" && <button className="btn btn-soft btn-small" onClick={() => { setPanel(panel === "checkin" ? null : "checkin"); setError(""); }}>Cập nhật tiến độ</button>}
@@ -176,7 +188,9 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
         <div className="panel">
           {task.handoffs?.length > 0 && (
             <p style={{ marginBottom: 10 }}>
-              <ExternalLink href={task.handoffs[task.handoffs.length - 1].url} className="btn btn-soft">↗ Mở bản bàn giao mới nhất</ExternalLink>
+              {latestDraft
+                ? <button type="button" className="btn btn-soft" onClick={() => setDesk(true)}>Đọc bài trong Bàn làm bài</button>
+                : <ExternalLink href={task.handoffs[task.handoffs.length - 1].url} className="btn btn-soft">↗ Mở bản bàn giao mới nhất</ExternalLink>}
             </p>
           )}
           <label htmlFor="rv-note">Nhận xét</label>

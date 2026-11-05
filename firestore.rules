@@ -152,6 +152,13 @@ service cloud.firestore {
         allow create, update: if isLeader(pid) && planActive(pid, ["pro"]);
         allow delete: if isLeader(pid); // hết gói vẫn xoá được khi giải tán nhóm
       }
+      // Plus – Bàn làm bài: một bản nháp cho mỗi việc; người được giao hoặc nhóm trưởng ghi, cả nhóm đọc
+      match /drafts/{taskId} {
+        allow read: if isMember(pid);
+        allow write: if isMember(pid) && planActive(pid, ["plus", "pro"]) && (isLeader(pid)
+          || get(/databases/$(database)/documents/projects/$(pid)/tasks/$(taskId)).data.assigneeId in [request.auth.uid, 'all']);
+        allow delete: if isLeader(pid);
+      }
       // Plus – Thư viện: cả nhóm góp tài liệu; người đăng hoặc nhóm trưởng sửa/xoá (hết gói vẫn xoá được)
       match /library/{docId} {
         allow read: if isMember(pid);

@@ -304,7 +304,7 @@ export const backend = {
     delete db.projects[projectId];
     delete db.tasks[projectId];
     delete db.activity[projectId];
-    for (const k of ["library", "facts", "requirements", "questions"]) if (db[k]) delete db[k][projectId];
+    for (const k of ["library", "facts", "requirements", "questions", "drafts"]) if (db[k]) delete db[k][projectId];
     persist();
   },
 
@@ -461,6 +461,8 @@ export const backend = {
   async addQuestions(pid, list) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.questions[pid] ||= {}); list.forEach(q => { const id = uid("q"); m[id] = { flags: [], ...clone(q), id, createdAt: nowIso() }; }); persist(); },
   async updateQuestion(pid, qid, patch) { ensurePaid(); paidGuard(pid, "plus"); const q = db.questions[pid]?.[qid]; if (q) Object.assign(q, clone(patch)); persist(); },
   async deleteQuestion(pid, qid) { ensurePaid(); paidGuard(pid, "plus"); if (db.questions[pid]) delete db.questions[pid][qid]; persist(); },
+  watchDraft(pid, taskId, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid]?.[taskId] || null), cb); },
+  async saveDraft(pid, taskId, patch) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.drafts[pid] ||= {}); m[taskId] = { ...(m[taskId] || {}), ...clone(patch), updatedAt: nowIso() }; persist(); },
   watchLibrary(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.library[pid] || {}).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), cb); },
   async addLibraryDoc(pid, item) { ensurePaid(); paidGuard(pid, "plus"); const id = uid("doc"); (db.library[pid] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
   async updateLibraryDoc(pid, id, patch) { ensurePaid(); paidGuard(pid, "plus"); const d = db.library[pid]?.[id]; if (d) Object.assign(d, clone(patch), { updatedAt: nowIso() }); persist(); },
@@ -479,7 +481,7 @@ function paidGuard(pid, need) {
   const ok = b && (need === "plus" ? ["plus", "pro"] : ["pro"]).includes(b.tier) && (b.untilMs || untilMsOf(b.until)) > Date.now();
   if (!ok) throw new Error(`Tính năng này cần nhóm dùng gói ${need === "plus" ? "Plus" : "Pro"} còn hạn.`);
 }
-function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; }
+function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
 
 function ensureAdmin() {
   db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= [];

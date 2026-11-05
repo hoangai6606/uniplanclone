@@ -231,7 +231,7 @@ export const backend = {
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const p = snap.data();
-    const subs = await Promise.all(["tasks", "activity", "library", "facts", "requirements", "questions"].map(c => getDocs(collection(fs, "projects", projectId, c))));
+    const subs = await Promise.all(["tasks", "activity", "library", "facts", "requirements", "questions", "drafts"].map(c => getDocs(collection(fs, "projects", projectId, c))));
     const refs = subs.flatMap(s => s.docs.map(d => d.ref));
     if (p.inviteCode) refs.push(doc(fs, "invites", p.inviteCode));
     if (p.teacherCode) refs.push(doc(fs, "invites", p.teacherCode));
@@ -410,6 +410,11 @@ export const backend = {
   },
   async updateQuestion(pid, qid, patch) { await guard(updateDoc(doc(fs, "projects", pid, "questions", qid), patch)); },
   async deleteQuestion(pid, qid) { await guard(deleteDoc(doc(fs, "projects", pid, "questions", qid))); },
+  // Plus – Bàn làm bài: projects/{pid}/drafts/{taskId}
+  watchDraft(pid, taskId, cb, onError) {
+    return onSnapshot(doc(fs, "projects", pid, "drafts", taskId), snap => cb(snap.exists() ? snap.data() : null), onError || (() => cb(null)));
+  },
+  async saveDraft(pid, taskId, patch) { await guard(setDoc(doc(fs, "projects", pid, "drafts", taskId), { ...patch, updatedAt: nowIso() }, { merge: true })); },
   // Plus – Thư viện học tập: projects/{pid}/library/{docId}
   watchLibrary(pid, cb, onError) {
     return onSnapshot(collection(fs, "projects", pid, "library"), snap => cb(snap.docs.map(withId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), onError || (() => cb([])));

@@ -159,7 +159,7 @@ function Workspace({ project, tasks, role }) {
         <div className="link-list">
           {outputs.length ? outputs.map(({ task, h }) => (
             <div key={task.id} className="resource-link">
-              <a href={h.url} target="_blank" rel="noopener noreferrer"><span>↗ {task.title}</span></a>
+              {h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer"><span>↗ {task.title}</span></a> : <span>{task.title} (trong Bàn làm bài)</span>}
               <span className="resource-meta">{memberName(project, h.by)} · {formatShort(h.at.slice(0, 10))}</span>
               <StatusBadge task={task} />
             </div>
@@ -194,7 +194,7 @@ function Handoffs({ project, tasks, role }) {
                     {h?.note && <span>“{h.note}”</span>}
                   </div>
                 </div>
-                <ExternalLink href={h?.url}>↗ Xem</ExternalLink>
+                {h?.url ? <ExternalLink href={h.url}>↗ Xem</ExternalLink> : <span className="muted">Trong Bàn làm bài</span>}
                 {role === "leader" && <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: t.id })}>Duyệt</button>}
               </div>
             );
