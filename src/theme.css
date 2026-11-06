@@ -293,3 +293,11 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 [data-theme="dark"] .e-app .dh-tip-f img { opacity: .75; }
 [data-theme="dark"] .e-bar .icon-btn { color: var(--text); }
 [data-theme="dark"] .e-bell-n { border-color: #0f1526; }
+[data-theme="dark"] .e-app :is(.dh-alert, .dq-row, details.room-more, .dq-list > *) { color: var(--text); background: #182038; border-color: #2c3554; }
+[data-theme="dark"] .e-app .dh-alert { background: #3a2c18; border-color: #5a4422; }
+[data-theme="dark"] .e-app :is(.dh-alert small, .dq-text small, details.room-more summary span) { color: var(--muted); }
+[data-theme="dark"] .e-app :is(.dh-tools button, .wk-donut small, .dh-trend small, .gp-intro p, .gp-intro li, .gp-people > *, .sg-kpis b, .gw-state, .gw-who label) { color: var(--text); }
+[data-theme="dark"] .e-app .dh-tools button:hover { background: #222b49; }
+[data-theme="dark"] .e-app :is(.dh-tools i, .gw-tools i) { background: #22305a; }
+[data-theme="dark"] .e-app .dh-pair .dh-tip-f img { display: none; }
+@media (max-width: 620px) { .gw-main > .gw-h { flex-wrap: wrap; } .gw-tabs { width: 100%; } .gw-tabs button { flex: 1; padding: 5px 6px; } .gw-who label { flex-basis: 100%; } }
