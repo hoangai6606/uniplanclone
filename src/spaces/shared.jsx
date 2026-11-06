@@ -22,7 +22,7 @@ export function Face({ id, name, size = 28, ring }) {
 }
 
 // ---------- S01 Chuyển không gian, không cần đăng nhập lại ----------
-export function SpaceSwitcher({ current, dark = false }) {
+export function SpaceSwitcher({ current, dark = false, brand = false }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -33,11 +33,18 @@ export function SpaceSwitcher({ current, dark = false }) {
   const s = SPACES[current];
   return (
     <div className={`sp-switch ${dark ? "dark" : ""}`} ref={ref}>
-      <button className="sp-switch-btn" onClick={() => setOpen(o => !o)}>
-        <span className="sp-switch-ic" style={{ background: s.color }}>{s.icon}</span>
-        <span className="sp-switch-t"><small>ONTA</small><b>{s.name}</b></span>
-        <span className="sp-caret">▾</span>
-      </button>
+      {brand ? (
+        <button className="sp-brand" onClick={() => setOpen(o => !o)} title="ONTA, bấm để chuyển không gian">
+          <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path d="M20 6L2 15l18 9 18-9z" fill="#1e3a8a" /><path d="M9 21v8c3.2 3.4 7 5 11 5s7.800-1.600 11-5v-8l-11 5.500z" fill="#2563eb" /><path d="M36 16v9" stroke="#1e3a8a" strokeWidth="2.400" strokeLinecap="round" /></svg>
+          <span><b>ONTA</b><small>Your Study Partner</small></span>
+        </button>
+      ) : (
+        <button className="sp-switch-btn" onClick={() => setOpen(o => !o)}>
+          <span className="sp-switch-ic" style={{ background: s.color }}>{s.icon}</span>
+          <span className="sp-switch-t"><small>ONTA</small><b>{s.name}</b></span>
+          <span className="sp-caret">▾</span>
+        </button>
+      )}
       {open && (
         <div className="sp-switch-menu">
           <small>Chuyển không gian</small>

@@ -11,6 +11,7 @@ import { useSeen } from "../lib/seen.js";
 import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
+import { Glyph } from "./Glyph.jsx";
 
 // Biểu tượng nét mảnh dùng chung cho menu dọc và thanh dưới điện thoại
 const ICONS = {
@@ -19,16 +20,19 @@ const ICONS = {
   group: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.8M16 3.2a3.5 3.5 0 010 6.6",
   calendar: "M7 3v4M17 3v4M4 9h16M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z",
   study: "M2 9l10-5 10 5-10 5-10-5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5",
+  work: "M5 4h10l4 4v12H5zM14 4v5h5M8.500 13h7M8.500 17h4",
   teacher: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1"
 };
 const Icon = ({ name }) => <svg className="e-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
+// Lịch không nằm ở menu dọc theo thiết kế: mở từ “Xem tất cả” của thẻ lịch, vẫn có ở thanh dưới điện thoại
 const NAV = [
   { path: "/", icon: "home", label: "Tổng quan" },
   { path: "/tasks", icon: "task", label: "Công việc" },
-  { path: "/projects", icon: "group", label: "Bài nhóm" },
-  { path: "/calendar", icon: "calendar", label: "Lịch" },
+  { path: "/bai-nhom", icon: "work", label: "Bài nhóm" },
   { path: "/study", icon: "study", label: "Góc học tập" },
+  { path: "/projects", icon: "group", label: "Nhóm của tôi" },
+  { path: "/calendar", icon: "calendar", label: "Lịch", phoneOnly: true },
   { path: "/teacher", icon: "teacher", label: "Giảng viên", key: "teacher" }
 ];
 
@@ -38,7 +42,7 @@ function BottomNav({ items, active }) {
   const [more, setMore] = useState(false);
   const main = items.filter(n => BOTTOM_MAIN.includes(n.path)).slice(0, 4);
   const rest = items.filter(n => !main.includes(n));
-  const go = n => { setMore(false); navigate(n.path === "/" ? "/app/education" : n.path); };
+  const go = n => { setMore(false); n.go(); };
   const SHORT = { "/": "Tổng quan", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/teacher": "Giảng viên" };
   return createPortal(
     <>
@@ -116,18 +120,22 @@ function GroupNav({ path }) {
 // Menu dọc bên trái: chọn không gian, 5 mục chính, thẻ gói Pro
 function Sidebar() {
   const { user, projects, myTasks } = useApp();
-  const { path } = useRoute();
+  const { path, query } = useRoute();
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
   const teacherOnly = isTeacher && projects.every(p => roleOf(p, user.id) === "teacher");
-  const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && n.path === "/tasks"));
+  // Bài nhóm mở phần làm bài của nhóm có deadline gần nhất; chưa có nhóm thì về danh sách nhóm
+  const nearest = projects.filter(p => roleOf(p, user.id) !== "teacher").sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))[0];
+  const target = p => (p === "/" ? "/app/education" : p === "/bai-nhom" ? (nearest ? `/projects/${nearest.id}?tab=studio` : "/projects") : p);
+  const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && ["/tasks", "/bai-nhom"].includes(n.path))).map(n => ({ ...n, go: () => navigate(target(n.path)) }));
   const need = myTasks.filter(t => !isDone(t) && (["changes", "help"].includes(t.status) || (t.dueDate && t.dueDate < todayStr() && t.status !== "submitted"))).length;
-  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
+  const inWork = path.startsWith("/projects/") && ["studio", "requirements", "feedback"].includes(query.tab);
+  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/bai-nhom" ? inWork : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) && !inWork : path.startsWith(p));
   return (
     <aside className="e-side">
-      <SpaceSwitcher current="education" />
+      <SpaceSwitcher current="education" brand />
       <nav className="e-nav" aria-label="Điều hướng chính">
-        {nav.map(n => (
-          <button key={n.path} className={active(n.path) ? "on" : ""} aria-current={active(n.path) ? "page" : undefined} title={n.label} onClick={() => navigate(n.path === "/" ? "/app/education" : n.path)}>
+        {nav.filter(n => !n.phoneOnly).map(n => (
+          <button key={n.path} className={active(n.path) ? "on" : ""} aria-current={active(n.path) ? "page" : undefined} title={n.label} onClick={n.go}>
             <Icon name={n.icon} /><span>{n.label}</span>
             {n.path === "/tasks" && need > 0 && <em>{need}</em>}
           </button>
@@ -135,9 +143,10 @@ function Sidebar() {
       </nav>
       {!teacherOnly && (
         <div className="e-pro">
+          <i aria-hidden="true">👑</i>
           <b>Nâng cấp Pro</b>
-          <span>Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung.</span>
-          <button onClick={() => navigate("/bang-gia")}>Xem các gói</button>
+          <span>Trải nghiệm đầy đủ công cụ hỗ trợ học tập và quản lý công việc.</span>
+          <button onClick={() => navigate("/bang-gia")}>Nâng cấp ngay →</button>
         </div>
       )}
       <BottomNav items={nav} active={active} />
@@ -193,8 +202,8 @@ function NotificationBell() {
   return (
     <div className="dropdown-wrap" ref={ref}>
       <button className="icon-btn" title="Thông báo" aria-label="Thông báo" onClick={() => setOpen(o => !o)}>
-        🔔
-        {items.length > 0 && <span className="notification-dot" />}
+        <Glyph name="bell" size={22} stroke={1.8} />
+        {items.length > 0 && <span className="e-bell-n">{items.length > 9 ? "9+" : items.length}</span>}
       </button>
       {open && (
         <div className="dropdown">
@@ -269,7 +278,7 @@ function SearchPalette({ onClose }) {
   );
 }
 
-export default function Layout({ title, subtitle, children }) {
+export default function Layout({ title, subtitle, bare, children }) {
   const { openModal, myTasks, notify } = useApp();
   const { path } = useRoute();
   const [searching, setSearching] = useState(false);
@@ -294,22 +303,24 @@ export default function Layout({ title, subtitle, children }) {
       <Sidebar />
       <main className="e-main">
         <div className="e-bar">
-          <span className="e-bar-space"><SpaceSwitcher current="education" /></span>
-          <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg><span>Tìm công việc, nhóm, tài liệu…</span><kbd>Ctrl K</kbd></button>
+          <span className="e-bar-space"><SpaceSwitcher current="education" brand /></span>
+          <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg><span>Tìm kiếm công việc, môn học, nhóm... (Ctrl + K)</span></button>
           <NotificationBell />
           <AccountMenu />
         </div>
-        <section className="e-head">
-          <div className="e-head-t">
-            <h1>{title}</h1>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
-          <div className="e-head-a">
-            {(path === "/" || path === "/app/education" || path === "/projects") && <button className="e-btn ghost hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>}
-            {(path === "/calendar" || path === "/tasks") && <button className="e-btn ghost hide-mobile" onClick={exportICS}>Xuất lịch</button>}
-            <button className="e-btn ghost" onClick={() => openModal("deadline")}>＋ Deadline</button>
-          </div>
-        </section>
+        {!bare && (
+          <section className="e-head">
+            <div className="e-head-t">
+              <h1>{title}</h1>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+            <div className="e-head-a">
+              {path === "/projects" && <button className="e-btn ghost hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>}
+              {path === "/calendar" && <button className="e-btn ghost hide-mobile" onClick={exportICS}>Xuất lịch</button>}
+              <button className="e-btn ghost" onClick={() => openModal("deadline")}>＋ Deadline</button>
+            </div>
+          </section>
+        )}
         {GROUP_PATHS.includes(path) && <GroupNav path={path} />}
         <NudgeInbox />
         <div className="e-content">{children}</div>

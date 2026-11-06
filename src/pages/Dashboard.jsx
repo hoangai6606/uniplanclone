@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { Card, Progress } from "../components/ui.jsx";
+import { Avatar, Card, Progress } from "../components/ui.jsx";
+import { Donut, Glyph, Head, PageTop, RowMenu, SeeAll, StatTile, TaskIcon, Trend } from "../components/Glyph.jsx";
 import { EmptyProjects } from "../components/Shared.jsx";
-import { daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
-import { isDone, roleOf, memberName } from "../lib/task.js";
+import { addDays, daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
+import { isDone, roleOf, memberName, workers } from "../lib/task.js";
 import { PRIORITY, WEEKLY_HOUR_LIMIT } from "../lib/constants.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
@@ -12,67 +13,43 @@ import TeacherPage from "./TeacherPage.jsx";
 
 const estimateHours = t => Number(t.hours) || PRIORITY[t.priority]?.weight * 2 || 4;
 
-// Góc học tập hôm nay: kỳ thi gần nhất + số phút tập trung (dữ liệu của trang Góc học tập)
-function StudyToday({ userId }) {
-  const data = useMemo(() => { try { return JSON.parse(localStorage.getItem(`onta_study_${userId}`) || "{}"); } catch { return {}; } }, [userId]);
-  const today = todayStr();
-  const exam = (data.exams || []).filter(e => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const mins = (data.sessions || []).filter(x => x.date === today).reduce((a, x) => a + x.min, 0);
-  const n = exam ? daysUntil(exam.date) : null;
-  return (
-    <Card title="Góc học tập hôm nay" description="Kỳ thi gần nhất và thời gian tập trung của bạn."
-      actions={<button className="btn btn-soft btn-small" onClick={() => navigate("/study")}>Mở</button>}>
-      <div className="dash-study">
-        <div className={`dash-exam ${n !== null && n <= 3 ? "hot" : ""}`}>
-          {exam ? <><b>{n === 0 ? "Hôm nay" : n}</b><small>{n === 0 ? "thi" : "ngày nữa thi"}</small><span>{exam.subject}</span>{!exam.planned && <button className="ac-link" onClick={() => navigate("/study")}>Lên lịch ôn →</button>}</>
-            : <><b>—</b><span>Chưa có lịch thi</span><button className="ac-link" onClick={() => navigate("/study")}>+ Thêm kỳ thi</button></>}
-        </div>
-        <div className="dash-focus">
-          <b>{mins}<small> phút</small></b><span>đã tập trung hôm nay</span>
-          <button className="btn btn-primary btn-small" onClick={() => navigate("/study")}>▶ Bắt đầu 25 phút</button>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-const TOOLS = [
-  ["📁", "Tủ tài liệu", "/docs", "blue"],
-  ["🛟", "Cứu tiến độ", "/rescue", "rose"],
-  ["⏱", "Pomodoro", "/study", "amber"],
-  ["🎓", "Tính GPA", "/study", "violet"],
-  ["🗓", "Lịch", "/calendar", "green"],
-  ["💎", "Bảng giá", "/bang-gia", "violet"]
-];
 const dueRank = t => (t.status === "changes" ? 0 : 1);
 
 // Công việc của bạn: mỗi lần chỉ một nút chính, ở việc gấp nhất
 function WorkQueue({ tasks, forecasts, onOpen }) {
+  const { actions } = useApp();
   const [tab, setTab] = useState("todo");
   const groups = {
     todo: tasks.filter(t => !isDone(t) && t.status !== "submitted").sort((a, b) => dueRank(a) - dueRank(b) || String(a.dueDate).localeCompare(String(b.dueDate))),
     wait: tasks.filter(t => t.status === "submitted"),
     done: tasks.filter(isDone)
   };
-  const list = groups[tab].slice(0, 4);
+  const list = groups[tab].slice(0, 3);
   return (
-    <Card title="Công việc của bạn" actions={<button className="ac-link" onClick={() => navigate("/tasks")}>Xem tất cả</button>}>
+    <Card className="dh-queue" title={<Head icon="list">Công việc của bạn</Head>} actions={<SeeAll onClick={() => navigate("/tasks")} />}>
       <div className="dh-tabs" role="tablist">
         {[["todo", "Cần làm"], ["wait", "Chờ duyệt"], ["done", "Đã hoàn thành"]].map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label} ({groups[id].length})</button>)}
       </div>
       {list.length ? list.map((t, i) => {
         const n = daysUntil(t.dueDate);
         const f = t.kind === "group" ? forecasts[t.projectId]?.tasks[t.id] : null;
+        const pct = isDone(t) ? 100 : Math.round((f?.progress || 0) * 100);
         const first = tab === "todo" && i === 0;
         return (
           <div key={t.kind + t.id} className="dh-work">
+            <TaskIcon task={t} />
             <div className="dh-work-t">
               <b>{t.title}</b>
-              <small>{t.projectName || "Việc cá nhân"} · Hạn {formatDate(t.dueDate)}</small>
-              {f && <span className="dh-bar"><i style={{ width: `${Math.round(f.progress * 100)}%` }} /></span>}
+              <small>{t.projectName || "Việc cá nhân"} • Hạn: {formatDate(t.dueDate)}</small>
+              <span className="wk-prog"><span className="dh-bar"><i style={{ width: `${pct}%` }} /></span><small>{pct}%</small></span>
             </div>
-            {!isDone(t) && n <= 2 && <em className={`dh-due ${n < 0 ? "late" : ""}`}>{t.status === "changes" ? "Cần sửa" : dueLabel(t.dueDate)}</em>}
-            <button className={`btn btn-small ${first ? "btn-primary" : "btn-outline"}`} onClick={() => onOpen(t)}>{tab !== "todo" ? "Xem" : t.status === "todo" ? "Bắt đầu" : "Tiếp tục làm bài"}</button>
+            <div className="dh-work-a">
+              <span>
+                {!isDone(t) && n <= 2 && <em className={`dh-due ${n < 0 ? "late" : ""}`}><Glyph name="clock" size={12} />{t.status === "changes" ? "Cần sửa" : "Sắp hạn"}</em>}
+                <RowMenu items={t.kind === "group" ? [["Mở chi tiết", () => onOpen(t)], ["Mở nhóm", () => navigate(`/projects/${t.projectId}`)]] : [[isDone(t) ? "Mở lại" : "Đánh dấu xong", () => actions.togglePersonal(t)]]} />
+              </span>
+              <button className={`btn btn-small ${first ? "btn-primary" : "btn-outline"}`} onClick={() => onOpen(t)}>{tab !== "todo" ? "Xem" : t.status === "todo" ? "Bắt đầu" : "Mở bài làm"} →</button>
+            </div>
           </div>
         );
       }) : <p className="td-muted">{tab === "todo" ? "Bạn chưa có việc cần làm." : tab === "wait" ? "Không có bài nào đang chờ duyệt." : "Chưa có việc nào hoàn thành."}</p>}
@@ -87,8 +64,8 @@ const agoText = iso => {
   return `${Math.round(min / 1440)} ngày trước`;
 };
 
-// Hoạt động gần đây của các nhóm đang tham gia
-function RecentActivity({ projects }) {
+// Hoạt động thật của các nhóm đang tham gia, mới nhất trước
+function useActivity(projects) {
   const { backend } = useApp();
   const [byGroup, setByGroup] = useState({});
   const ids = projects.slice(0, 4).map(p => p.id).join(",");
@@ -97,13 +74,14 @@ function RecentActivity({ projects }) {
     const stop = ids.split(",").map(id => backend.watchActivity(id, list => setByGroup(s => ({ ...s, [id]: list })), () => {}));
     return () => stop.forEach(fn => fn());
   }, [backend, ids]);
-  const items = Object.entries(byGroup).flatMap(([id, list]) => list.map(x => ({ ...x, group: id }))).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 4);
-  if (!items.length) return null;
-  return (
-    <Card title="Hoạt động gần đây">
-      <div className="dh-acts">{items.map(x => <p key={x.group + x.at + x.text}><b>{x.byName}</b> {x.text}<small>{agoText(x.at)}</small></p>)}</div>
-    </Card>
-  );
+  return Object.entries(byGroup).flatMap(([id, list]) => list.map(x => ({ ...x, group: id }))).sort((a, b) => (a.at < b.at ? 1 : -1));
+}
+
+const WEEK = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+function weekCounts(items, today) {
+  const offset = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;
+  const days = WEEK.map((_, i) => addDays(today, i - offset));
+  return days.map(d => (d > today ? null : items.filter(x => String(x.at).slice(0, 10) === d).length));
 }
 
 export default function Dashboard() {
@@ -113,16 +91,22 @@ export default function Dashboard() {
   const open = myTasks.filter(t => !isDone(t));
   const leaderProjects = projects.filter(p => roleOf(p, user.id) === "leader");
   const memberProjects = projects.filter(p => roleOf(p, user.id) === "member");
-  const reviewCount = leaderProjects.reduce((s, p) => s + (analysis[p.id]?.reviewQueue.length || 0), 0);
-  const changesCount = open.filter(t => t.status === "changes").length;
 
-  const stats = [
-    { label: "Việc hôm nay", value: open.filter(t => t.dueDate === today || daysUntil(t.dueDate) < 0).length, desc: "Đến hạn hoặc đã quá hạn", icon: "✓", cls: "icon-blue", go: "/tasks?filter=open" },
-    { label: "Sắp đến hạn", value: open.filter(t => { const d = daysUntil(t.dueDate); return d > 0 && d <= 3; }).length, desc: "Trong 3 ngày tới", icon: "◷", cls: "icon-yellow", go: "/tasks?filter=open" },
-    leaderProjects.length
-      ? { label: "Chờ bạn duyệt", value: reviewCount, desc: "Bài bàn giao của thành viên", icon: "⇪", cls: "icon-blue", go: "/rescue" }
-      : { label: "Cần chỉnh sửa", value: changesCount, desc: "Bị yêu cầu sửa", icon: "↺", cls: "icon-blue", go: "/tasks?filter=changes" },
-    { label: "Nhóm đang tham gia", value: projects.length, desc: `${leaderProjects.length} nhóm bạn làm nhóm trưởng`, icon: "♙", cls: "icon-green", go: "/projects" }
+  const activity = useActivity(projects);
+  const mine = projects.filter(p => roleOf(p, user.id) !== "teacher");
+  const groupTasks = mine.flatMap(p => tasksByProject[p.id] || []);
+  const groupDone = groupTasks.filter(isDone).length;
+  const groupPct = groupTasks.length ? Math.round((groupDone / groupTasks.length) * 100) : 0;
+  const people = new Set(mine.flatMap(p => workers(p).map(m => m.id))).size;
+  const main = [...mine].sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))[0];
+  const tab = name => () => navigate(main ? `/projects/${main.id}?tab=${name}` : "/projects");
+  const TOOLS = [
+    ["search", "Tìm nguồn", tab("library"), "blue"],
+    ["shield", "Kiểm tra trước nộp", tab("studio"), "green"],
+    ["quote", "Số liệu & trích dẫn", tab("facts"), "blue"],
+    ["check", "Đối chiếu đề bài", tab("requirements"), "blue"],
+    ["life", "Cứu tiến độ", () => navigate("/rescue"), "rose"],
+    ["chart", "Báo cáo đóng góp", tab("contribution"), "violet"]
   ];
 
   // Nhóm trưởng: bài chờ duyệt và vấn đề cần quyết định
@@ -181,45 +165,52 @@ export default function Dashboard() {
     );
   }
 
+  const firstName = user.name.replace(/\(.*?\)/g, "").trim().split(/\s+/).pop();
   return (
     <div className="dh">
       <div className="dh-main">
+        <PageTop art="hero-home" title={`Xin chào, ${firstName}! 👋`} text="Cùng ONTA hoàn thành bài nhóm thật hiệu quả nhé!" />
+        <div className="dh-stats">
+          <StatTile icon="check" tone="blue" value={open.filter(t => t.status !== "submitted").length} label="Việc đang làm" onClick={() => navigate("/tasks?filter=open")} />
+          <StatTile icon="clock" tone="orange" value={open.filter(t => { const d = daysUntil(t.dueDate); return d >= 0 && d <= 3; }).length} label="Sắp đến hạn" onClick={() => navigate("/tasks?filter=open")} />
+          <StatTile icon="users" tone="green" value={people} label="Thành viên nhóm" onClick={() => navigate("/projects")} />
+          <StatTile icon="star" tone="violet" value={`${groupPct}%`} label="Hoàn thành nhóm" title={`${groupDone}/${groupTasks.length} việc nhóm đã xong`} onClick={() => navigate("/projects")} />
+        </div>
         {lateProject && (
           <button className="dh-alert" onClick={openLate}>
             <span><b>{lateProject.name} dự kiến trễ {-forecasts[lateProject.id].slack} ngày</b><small>Về đích {formatDate(forecasts[lateProject.id].finish)}, deadline {formatDate(lateProject.deadline)}</small></span>
             <em>Mở Cứu tiến độ</em>
           </button>
         )}
-        <div className="dh-stats">
-          {stats.map(s => (
-            <button key={s.label} className="dh-stat" disabled={!s.go} onClick={() => s.go && navigate(s.go)}>
-              <i className={`stat-icon ${s.cls}`}>{s.icon}</i>
-              <span><b>{s.value}</b><small>{s.label}</small></span>
-            </button>
-          ))}
-        </div>
-        {queue.length > 0 && (
-          <Card title={`Cần bạn quyết định (${queue.length})`} description="Bài chờ duyệt và những việc đang cần nhóm trưởng.">
-            <div className="dq-list">
-              {queue.slice(0, 6).map(d => <button key={d.id} className="dq-row" onClick={d.open}><span className="dq-tag">{d.tag}</span><span className="dq-text"><b>{d.title}</b><small>{d.meta}</small></span><em>Mở</em></button>)}
+        <div className="dh-row">
+          <WorkQueue tasks={myTasks} forecasts={forecasts} onOpen={openTask} />
+          <Card title={<Head icon="target" tone="violet">Bộ công cụ nhanh</Head>}>
+            <div className="dh-tools">
+              {TOOLS.map(([icon, label, go, tone]) => <button key={label} onClick={go}><i className={tone}><Glyph name={icon} size={22} /></i>{label}</button>)}
             </div>
           </Card>
-        )}
-        <WorkQueue tasks={myTasks} forecasts={forecasts} onOpen={openTask} />
-        <Card title="Tiến độ các nhóm" actions={<button className="ac-link" onClick={() => navigate("/projects")}>Xem tất cả</button>}>
-          <div className="dh-groups">
-            {projects.length ? projects.slice(0, 4).map(p => {
-              const list = tasksByProject[p.id] || [];
-              const done = list.filter(isDone).length;
-              return (
-                <button key={p.id} className="dh-group" onClick={() => navigate(`/projects/${p.id}`)}>
-                  <span><b>{p.name}</b><small>{done}/{list.length} việc đã xong{p.deadline ? ` · Deadline ${formatDate(p.deadline)}` : ""}</small></span>
-                  <Progress value={list.length ? (done / list.length) * 100 : 0} />
-                </button>
-              );
-            }) : <EmptyProjects />}
+        </div>
+        <div className="dh-row">
+          <Card title={<Head icon="chart">Tiến độ học tập & làm việc nhóm</Head>} actions={<SeeAll onClick={() => navigate("/projects")}>Chi tiết</SeeAll>}>
+            <div className="dh-prog">
+              <div className="wk-donut"><Donut value={groupPct} label={`Đã xong ${groupDone} trên ${groupTasks.length} việc nhóm`} /><small>Tổng tiến độ bài nhóm</small></div>
+              <div className="dh-trend"><Trend values={weekCounts(activity, today)} labels={WEEK} /><small>Số hoạt động của nhóm mỗi ngày trong tuần</small></div>
+            </div>
+          </Card>
+          <div className="dh-pair">
+            <section className="dh-tip">
+              <b>Gợi ý hôm nay 💡</b>
+              <p>{next ? `Hoàn thành “${next.title}” trước ${formatDate(next.dueDate)} để tránh sát hạn nộp nhé!` : "Hôm nay bạn không có việc gấp. Hãy xem lại kế hoạch của nhóm."}</p>
+              <div className="dh-tip-f"><button className="btn btn-outline btn-small" onClick={() => (next ? openTask(next) : navigate("/projects"))}>Đi đến bài làm →</button><img src="/art/tip.png" alt="" /></div>
+            </section>
+            <section className="dh-pro">
+              <b>👑 ONTA Pro</b>
+              <p>Giải pháp toàn diện cho nhóm của bạn</p>
+              <button onClick={() => navigate("/bang-gia")}>Khám phá ngay →</button>
+              <img src="/art/rocket.png" alt="" />
+            </section>
           </div>
-        </Card>
+        </div>
         {tracked.length > 0 && (
           <details className="room-more dash-fc"><summary><b>Dự báo về đích ({tracked.length} nhóm)</b><span>Ngày về đích từng nhóm</span></summary>
             <div className="fc-list">
@@ -245,7 +236,7 @@ export default function Dashboard() {
       </div>
 
       <aside className="dh-side">
-        <Card title="Lịch sắp tới" actions={<button className="ac-link" onClick={() => openModal("deadline")}>+ Thêm</button>}>
+        <Card title={<Head icon="calendar">Lịch sắp tới</Head>} actions={<SeeAll onClick={() => navigate("/calendar")} />}>
           <div className="dh-dates">
             {upcomingDeadlines.length ? upcomingDeadlines.slice(0, 3).map(d => {
               const n = daysUntil(d.date);
@@ -253,26 +244,29 @@ export default function Dashboard() {
                 <div key={d.id} className="dh-date">
                   <i><b>{d.date.slice(8, 10)}</b><small>Th{Number(d.date.slice(5, 7))}</small></i>
                   <span><b>{d.name}</b><small>{d.kind}</small></span>
-                  {n <= 3 && <em className={n < 0 ? "late" : ""}>{dueLabel(d.date)}</em>}
+                  {n <= 3 && <em className={n < 0 ? "late" : ""}>{n < 0 ? dueLabel(d.date) : "Sắp hạn"}</em>}
                 </div>
               );
-            }) : <p className="td-muted">Chưa có deadline nào.</p>}
+            }) : <p className="td-muted">Chưa có deadline nào. <button className="ac-link" onClick={() => openModal("deadline")}>+ Thêm deadline</button></p>}
           </div>
         </Card>
-        <Card title="Công cụ nhanh">
-          <div className="dh-tools">
-            {TOOLS.map(([icon, label, to, tone]) => <button key={label} onClick={() => navigate(to)}><i className={tone}>{icon}</i>{label}</button>)}
-          </div>
-        </Card>
-        <RecentActivity projects={projects} />
-        <StudyToday userId={user.id} />
-        {next && (
-          <section className="dh-tip">
-            <b>Gợi ý hôm nay</b>
-            <p>Hoàn thành “{next.title}” trước {formatDate(next.dueDate)} để không sát hạn.</p>
-            <button className="btn btn-outline btn-small" onClick={() => openTask(next)}>Đi đến bài làm</button>
-          </section>
+        {queue.length > 0 && (
+          <Card title={`Cần bạn quyết định (${queue.length})`} >
+            <div className="dq-list">
+              {queue.slice(0, 6).map(d => <button key={d.id} className="dq-row" onClick={d.open}><span className="dq-tag">{d.tag}</span><span className="dq-text"><b>{d.title}</b><small>{d.meta}</small></span><em>Mở</em></button>)}
+            </div>
+          </Card>
         )}
+        <Card title={<Head icon="clock">Hoạt động gần đây</Head>}>
+          {activity.length ? (
+            <div className="dh-acts">{activity.slice(0, 5).map(x => (
+              <div key={x.group + x.at + x.text}>
+                <Avatar name={x.byName || "?"} id={x.by || x.byName} size={32} />
+                <p><b>{x.byName}</b> {x.text}<small>{agoText(x.at)}</small></p>
+              </div>
+            ))}</div>
+          ) : <p className="td-muted">Chưa có hoạt động nào. Khi nhóm bắt đầu làm việc, mọi thay đổi sẽ hiện ở đây.</p>}
+        </Card>
       </aside>
     </div>
   );

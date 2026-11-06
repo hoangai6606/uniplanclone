@@ -65,8 +65,8 @@ function Redirect({ to, onGo }) {
 }
 
 function resolve(path, user) {
-  if (path === "/" || path === "/app/education") return { title: `Chào ${user.name.trim()}, hôm nay bạn cần làm gì?`, subtitle: "Theo dõi việc cá nhân, việc nhóm và những gì cần xử lý ở một nơi.", el: <Dashboard /> };
-  if (path === "/tasks") return { title: "Công việc của tôi", subtitle: "Việc được giao từ các nhóm và deadline cá nhân.", el: <MyTasks /> };
+  if (path === "/" || path === "/app/education") return { bare: true, el: <Dashboard /> };
+  if (path === "/tasks") return { bare: true, el: <MyTasks /> };
   if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: <Projects /> };
   if (path === "/docs") return { title: "Tủ tài liệu", subtitle: "Đề bài từ giảng viên, tài liệu nhóm và mọi tệp – tìm trong 1 giây.", el: <DocsPage /> };
   if (path === "/study") return { title: "Góc học tập", subtitle: "Hẹn giờ tập trung, đếm ngược kỳ thi và tính GPA – tiện ích riêng cho sinh viên.", el: <StudyPage /> };
@@ -127,7 +127,7 @@ export default function App() {
   const page = resolve(path, user);
   return (
     <>
-      <Layout title={page.title} subtitle={page.subtitle}>{page.el}</Layout>
+      <Layout title={page.title} subtitle={page.subtitle} bare={page.bare}>{page.el}</Layout>
       <ModalHost />
       <Toast />
     </>

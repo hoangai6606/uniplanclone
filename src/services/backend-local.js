@@ -53,6 +53,8 @@ function withDemoBilling(data) {
 
 // Bổ sung một lần 3 nhóm trình diễn Free / Plus / Pro (cả với dữ liệu demo cũ).
 function withShowcase(data) {
+  // Bản demo đã mở từ trước: thêm hoạt động mẫu cho nhóm đang trống
+  if (data.showcaseSeeded) { const a = buildShowcase().activity; data.activity ||= {}; for (const pid of Object.keys(a)) if (!data.activity[pid]?.length) data.activity[pid] = a[pid]; }
   if (data.showcaseSeeded) {
     // Trình duyệt đã có demo cũ: bổ sung dữ liệu mẫu Thư viện / Số liệu một lần
     if (!data.showcaseDesk && data.tasks?.[SHOWCASE.plus]) {
@@ -82,7 +84,7 @@ function withShowcase(data) {
   for (const k of ["projects", "tasks", "billing", "questions", "requirements", "library", "facts", "drafts"]) data[k] = { ...(data[k] || {}), ...sc[k] };
   data.studyStats = { ...(data.studyStats || {}), u_demo: { ...(data.studyStats?.u_demo || {}), ...sc.studyStats.u_demo } };
   data.activity ||= {};
-  for (const pid of Object.keys(sc.projects)) data.activity[pid] ||= [];
+  for (const pid of Object.keys(sc.projects)) data.activity[pid] = sc.activity[pid] || data.activity[pid] || [];
   data.showcaseSeeded = true;
   safeSet(localStorage, DB_KEY, JSON.stringify(data));
   return data;

@@ -100,6 +100,19 @@ export function buildShowcase() {
   return {
     user: { id: SHOWCASE_USER.id, name: SHOWCASE_USER.name, email: SHOWCASE_USER.email, createdAt: at(-8) },
     projects: { [free.id]: free, [plus.id]: plus, [pro.id]: pro },
+    activity: {
+      [pro.id]: [
+        { id: "ac1", at: at(0, 8), by: "u_lan", byName: "Lan", text: "đã bổ sung nguồn cho mục 3.2" },
+        { id: "ac2", at: at(-1, 20), by: "u_phuong", byName: "Phương", text: "đã bàn giao “Mô hình kinh doanh Canvas”" },
+        { id: "ac3", at: at(-1, 10), by: "u_dat", byName: "Đạt", text: "đã nhận việc mới" },
+        { id: "ac4", at: at(-2, 15), by: "u_lan", byName: "Lan", text: "đã cập nhật tiến độ" },
+        { id: "ac5", at: at(-3, 9), by: "u_phuong", byName: "Phương", text: "đã thêm tài liệu vào nhóm" }
+      ],
+      [plus.id]: [
+        { id: "ac6", at: at(-1, 14), by: "u_lan", byName: "Lan", text: "đã bình luận trong việc nhóm" },
+        { id: "ac7", at: at(-2, 19), by: "u_phuong", byName: "Phương", text: "đã nộp phần câu hỏi của mình" }
+      ]
+    },
     tasks: { [free.id]: freeTasks, [plus.id]: plusTasks, [pro.id]: proTasks },
     billing: { [`project_${plus.id}`]: plan("plus", 30, plus.id), [`project_${pro.id}`]: plan("pro", 30, pro.id) },
     questions: { [plus.id]: questions },

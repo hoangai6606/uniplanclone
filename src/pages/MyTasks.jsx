@@ -1,17 +1,20 @@
-// Công việc của tôi: bảng việc có lọc và phân trang, cột phải là hạn nộp, thống kê, ưu tiên, gợi ý.
+// Công việc của tôi theo thiết kế: đầu trang có minh hoạ, 4 thẻ số, bảng việc, cột phải hạn nộp, thống kê, ưu tiên, gợi ý.
 import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { Card, Avatar, StatusBadge } from "../components/ui.jsx";
-import { isDone, isOverdue } from "../lib/task.js";
-import { daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
+import { Card, Avatar, AvatarStack, StatusBadge } from "../components/ui.jsx";
+import { Glyph, Head, PageTop, RowMenu, SeeAll, StatTile, Donut, TaskIcon } from "../components/Glyph.jsx";
+import { isDone, isOverdue, lastHandoff, workers } from "../lib/task.js";
+import { addDays, daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
+import { buildICS } from "../lib/ics.js";
+import { downloadFile } from "../lib/utils.js";
 import { PRIORITY } from "../lib/constants.js";
 import { navigate, useRoute } from "../lib/router.js";
 
 const FILTERS = [
   ["open", "Cần làm", t => !isDone(t) && t.status !== "submitted"],
-  ["need", "Cần xử lý", t => !isDone(t) && (["changes", "help"].includes(t.status) || (isOverdue(t) && t.status !== "submitted"))],
   ["submitted", "Chờ duyệt", t => t.status === "submitted"],
   ["done", "Đã hoàn thành", t => isDone(t)],
+  ["need", "Cần xử lý", t => !isDone(t) && (["changes", "help"].includes(t.status) || (isOverdue(t) && t.status !== "submitted"))],
   ["all", "Tất cả", () => true],
   ["doing", "Đang làm", t => t.status === "doing"],
   ["help", "Cần hỗ trợ", t => t.status === "help"],
@@ -19,39 +22,59 @@ const FILTERS = [
   ["overdue", "Quá hạn", t => isOverdue(t) && t.status !== "submitted"],
   ["personal", "Cá nhân", t => t.kind === "personal"]
 ];
-const MAIN = 4; // 4 bộ lọc hay dùng hiện sẵn, còn lại nằm trong “Lọc thêm”
-const PAGE = 6;
+const MAIN = 3; // 3 tab như thiết kế, còn lại nằm trong “Lọc thêm”
+const PR_LABEL = { high: "Cao", medium: "Trung bình", low: "Thấp" };
+const PR_ICON = { high: "up", medium: "equal", low: "star" };
 const WEEKDAY = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
 const weekday = d => WEEKDAY[new Date(`${d}T00:00:00`).getDay()];
+const key = t => t.kind + t.id;
+const priorityOf = t => (PRIORITY[t.priority] ? t.priority : "medium");
 
-function TaskTable({ list, forecasts, courseOf }) {
-  const { actions, openModal, user } = useApp();
+// Việc đã bàn giao đúng hạn trên tổng số việc có ngày bàn giao. Việc cá nhân không lưu ngày hoàn thành nên không tính.
+function onTimeRate(tasks) {
+  const known = tasks.filter(t => isDone(t) && t.kind === "group" && lastHandoff(t)?.at);
+  if (!known.length) return null;
+  return Math.round((known.filter(t => lastHandoff(t).at.slice(0, 10) <= t.dueDate).length / known.length) * 100);
+}
+
+function weekRange(today) {
+  const day = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;
+  const start = addDays(today, -day);
+  return [start, addDays(start, 6)];
+}
+
+function TaskTable({ list, forecasts, courseOf, selected, toggle, toggleAll }) {
+  const { actions, openModal, projects, user } = useApp();
   const open = t => t.kind === "group" && openModal("taskDetail", { projectId: t.projectId, taskId: t.id });
+  const all = list.every(t => selected.has(key(t)));
   return (
     <div className="wk-wrap">
       <table className="wk">
-        <thead><tr><th>Tên công việc</th><th>Môn / nhóm</th><th>Hạn nộp</th><th>Người làm</th><th>Tiến độ</th><th>Ưu tiên</th><th>Trạng thái</th></tr></thead>
+        <thead><tr><th className="wk-c"><input type="checkbox" aria-label="Chọn tất cả dòng đang hiện" checked={all} onChange={() => toggleAll(list, all)} /></th><th>Tên công việc</th><th>Môn học</th><th>Hạn nộp</th><th>Người thực hiện</th><th>Tiến độ</th><th>Ưu tiên</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>
           {list.map(t => {
             const done = isDone(t);
             const n = daysUntil(t.dueDate);
             const pct = done ? 100 : t.kind === "group" ? Math.round((forecasts[t.projectId]?.tasks[t.id]?.progress || 0) * 100) : 0;
-            const pr = PRIORITY[t.priority] || PRIORITY.medium;
+            const pr = priorityOf(t);
+            const team = workers(projects.find(p => p.id === t.projectId));
             return (
-              <tr key={t.kind + t.id} className={t.kind === "group" ? "go" : ""} onClick={() => open(t)}>
+              <tr key={key(t)} className={t.kind === "group" ? "go" : ""} onClick={() => open(t)}>
+                <td className="wk-c" data-label="Chọn" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${t.title}`} checked={selected.has(key(t))} onChange={() => toggle(t)} /></td>
                 <td className="wk-name" data-label="Công việc">
-                  {t.kind === "personal" && <button className={`task-check ${done ? "done" : ""}`} title="Đánh dấu hoàn thành" onClick={e => { e.stopPropagation(); actions.togglePersonal(t); }}>{done ? "✓" : ""}</button>}
+                  <TaskIcon task={t} />
                   <span><b className={done ? "wk-done" : ""}>{t.title}</b>{t.expectedOutput && <small>{t.expectedOutput}</small>}</span>
                 </td>
-                <td data-label="Môn / nhóm"><span className="wk-tag">{courseOf(t)}</span></td>
-                <td data-label="Hạn nộp"><span className={`wk-date ${!done && n < 0 ? "late" : !done && n <= 2 ? "soon" : ""}`}>{formatDate(t.dueDate)}</span><small>{done ? weekday(t.dueDate) : dueLabel(t.dueDate)}</small></td>
-                <td data-label="Người làm">{t.assigneeId === "all" ? <small>Cả nhóm</small> : t.kind === "personal" ? <small>Cá nhân</small> : <Avatar name={user.name} id={user.id} size={28} />}</td>
+                <td data-label="Môn học"><span className="wk-tag" title={courseOf(t)}>{courseOf(t)}</span></td>
+                <td data-label="Hạn nộp"><span className={`wk-date ${!done && n < 0 ? "late" : !done && n <= 2 ? "soon" : ""}`}><Glyph name="calendar" size={13} />{formatDate(t.dueDate)}</span><small>({weekday(t.dueDate)})</small></td>
+                <td data-label="Người thực hiện">{t.kind === "personal" ? <small>Cá nhân</small> : t.assigneeId === "all" ? <AvatarStack members={team} max={2} /> : <Avatar name={user.name} id={user.id} size={26} />}</td>
                 <td data-label="Tiến độ"><span className="wk-prog"><span className="dh-bar"><i style={{ width: `${pct}%` }} /></span><small>{pct}%</small></span></td>
-                <td data-label="Ưu tiên"><span className={`wk-pr ${t.priority || "medium"}`}>{pr.label}</span></td>
-                <td data-label="Trạng thái">
-                  {t.kind === "personal"
-                    ? <span className="wk-own"><span className={`badge ${done ? "badge-green" : "badge-gray"}`}>{done ? "Xong" : "Cá nhân"}</span><button className="icon-mini" title="Xoá" aria-label={`Xoá ${t.title}`} onClick={e => { e.stopPropagation(); if (window.confirm("Xoá deadline này?")) actions.deletePersonal(t.id); }}>×</button></span>
-                    : <StatusBadge task={t} />}
+                <td data-label="Ưu tiên"><span className={`wk-pr ${pr}`}><Glyph name={PR_ICON[pr]} size={11} stroke={3} />{PR_LABEL[pr]}</span></td>
+                <td data-label="Trạng thái">{t.kind === "personal" ? <span className={`badge ${done ? "badge-green" : "badge-gray"}`}>{done ? "Xong" : "Chưa làm"}</span> : <StatusBadge task={t} />}</td>
+                <td className="wk-m" data-label="">
+                  <RowMenu items={t.kind === "personal"
+                    ? [[done ? "Mở lại" : "Đánh dấu xong", () => actions.togglePersonal(t)], ["Xoá", () => { if (window.confirm("Xoá deadline này?")) actions.deletePersonal(t.id); }, true]]
+                    : [["Mở chi tiết", () => open(t)], ["Mở nhóm", () => navigate(`/projects/${t.projectId}`)]]} />
                 </td>
               </tr>
             );
@@ -63,119 +86,147 @@ function TaskTable({ list, forecasts, courseOf }) {
 }
 
 export default function MyTasks() {
-  const { myTasks, projects, forecasts } = useApp();
+  const { myTasks, projects, forecasts, openModal, actions, notify } = useApp();
   const { query } = useRoute();
   const filter = FILTERS.some(f => f[0] === query.filter) ? query.filter : "open";
   const fn = FILTERS.find(f => f[0] === filter)[2];
   const [group, setGroup] = useState("");
   const [priority, setPriority] = useState("");
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(6);
+  const [range, setRange] = useState("week");
+  const [selected, setSelected] = useState(() => new Set());
   const courseOf = t => projects.find(p => p.id === t.projectId)?.course || t.projectName;
   const groups = useMemo(() => [...new Set(myTasks.map(courseOf))], [myTasks, projects]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = myTasks.filter(t => fn(t) && (!group || courseOf(t) === group) && (!priority || (t.priority || "medium") === priority));
-  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const list = myTasks.filter(t => fn(t) && (!group || courseOf(t) === group) && (!priority || priorityOf(t) === priority));
+  const pages = Math.max(1, Math.ceil(list.length / size));
   const current = Math.min(page, pages - 1);
-  const shown = list.slice(current * PAGE, (current + 1) * PAGE);
+  const shown = list.slice(current * size, (current + 1) * size);
   const go = id => { setPage(0); navigate(`/tasks?filter=${id}`, { replace: true }); };
 
   const count = id => myTasks.filter(FILTERS.find(f => f[0] === id)[2]).length;
-  const done = count("done");
   const open = myTasks.filter(t => !isDone(t));
   const today = todayStr();
   const upcoming = open.filter(t => t.dueDate >= today).slice(0, 3);
   const high = open.filter(t => t.priority === "high");
-  const r = 42, c = 2 * Math.PI * r;
-  const share = myTasks.length ? done / myTasks.length : 0;
+  const rate = onTimeRate(myTasks);
 
-  const stats = [
-    ["✓", "icon-blue", count("open"), "Cần làm", "open"],
-    ["◷", "icon-yellow", count("submitted"), "Chờ duyệt", "submitted"],
-    ["★", "icon-green", done, "Đã hoàn thành", "done"],
-    ["!", "icon-yellow", count("overdue"), "Quá hạn", "overdue"]
-  ];
+  const [from, to] = weekRange(today);
+  const scope = range === "week" ? myTasks.filter(t => t.dueDate >= from && t.dueDate <= to) : myTasks;
+  const scopeDone = scope.filter(isDone).length;
+  const share = scope.length ? Math.round((scopeDone / scope.length) * 100) : 0;
+
+  const picked = myTasks.filter(t => selected.has(key(t)));
+  const toggle = t => setSelected(s => { const n = new Set(s); if (!n.delete(key(t))) n.add(key(t)); return n; });
+  const toggleAll = (rows, off) => setSelected(s => { const n = new Set(s); rows.forEach(t => (off ? n.delete(key(t)) : n.add(key(t)))); return n; });
+  const finishPicked = async () => {
+    const own = picked.filter(t => t.kind === "personal" && !isDone(t));
+    for (const t of own) await actions.togglePersonal(t);
+    setSelected(new Set());
+  };
+  const exportPicked = () => {
+    downloadFile("onta-deadline.ics", buildICS(picked.map(t => ({ id: t.id, title: `${t.title} (${t.projectName})`, date: t.dueDate, description: t.expectedOutput ? `Đầu ra: ${t.expectedOutput}` : "" }))), "text/calendar;charset=utf-8");
+    notify("Đã tải file lịch. Mở file để thêm vào Google Calendar hoặc Apple Calendar.", "success");
+  };
+  const ownOpen = picked.filter(t => t.kind === "personal" && !isDone(t)).length;
+
+  const tips = [
+    high.length > 0 && `Hoàn thành ${high.length} công việc ưu tiên cao, việc gần nhất hạn ${formatDate(high[0].dueDate)}.`,
+    upcoming[0]?.status === "todo" && `Bắt đầu “${upcoming[0].title}”, ${dueLabel(upcoming[0].dueDate).toLowerCase()}.`,
+    count("overdue") > 0 && `Xử lý ${count("overdue")} việc đã quá hạn hoặc báo nhóm trưởng.`,
+    "Đặt nhắc nhở để không bỏ lỡ hạn nộp."
+  ].filter(Boolean).slice(0, 3);
 
   return (
     <div className="dh wk-page">
       <div className="dh-main">
+        <PageTop art="hero-tasks" title="Công việc của tôi 👋" text="Quản lý tất cả bài tập, dự án và nhiệm vụ học tập tại đây!" />
         <div className="dh-stats">
-          {stats.map(([icon, cls, value, label, id]) => (
-            <button key={label} className="dh-stat" onClick={() => go(id)}>
-              <i className={`stat-icon ${cls}`}>{icon}</i>
-              <span><b>{value}</b><small>{label}</small></span>
-            </button>
-          ))}
+          <StatTile icon="check" tone="blue" value={count("open")} label="Công việc đang làm" onClick={() => go("open")} />
+          <StatTile icon="clock" tone="orange" value={count("submitted")} label="Chờ duyệt" onClick={() => go("submitted")} />
+          <StatTile icon="users" tone="green" value={count("done")} label="Đã hoàn thành" onClick={() => go("done")} />
+          <StatTile icon="star" tone="violet" value={rate === null ? "—" : `${rate}%`} label="Tỷ lệ đúng hạn" title={rate === null ? "Chưa có việc nhóm nào được bàn giao và duyệt" : "Tính trên việc nhóm đã duyệt, so ngày bàn giao với hạn nộp"} />
         </div>
-        <Card title="Danh sách công việc">
+        <Card title={<Head icon="list">Danh sách công việc</Head>} actions={<button className="btn btn-primary btn-small" onClick={() => openModal("deadline")}>＋ Tạo công việc</button>}>
           <div className="wk-tools">
             <div className="dh-tabs" role="tablist">
               {FILTERS.slice(0, MAIN).map(([id, label, f]) => <button key={id} role="tab" aria-selected={filter === id} className={filter === id ? "on" : ""} onClick={() => go(id)}>{label} ({myTasks.filter(f).length})</button>)}
             </div>
-            <select className="filter-more" value={FILTERS.slice(MAIN).some(f => f[0] === filter) ? filter : ""} onChange={e => e.target.value && go(e.target.value)} aria-label="Lọc thêm">
-              <option value="">Lọc thêm…</option>
-              {FILTERS.slice(MAIN).map(([id, label, f]) => <option key={id} value={id}>{label} ({myTasks.filter(f).length})</option>)}
-            </select>
-            <select className="filter-more" value={group} onChange={e => { setGroup(e.target.value); setPage(0); }} aria-label="Lọc theo môn">
-              <option value="">Tất cả môn học</option>
-              {groups.map(g => <option key={g}>{g}</option>)}
-            </select>
-            <select className="filter-more" value={priority} onChange={e => { setPriority(e.target.value); setPage(0); }} aria-label="Lọc theo ưu tiên">
-              <option value="">Mọi ưu tiên</option>
-              {Object.entries(PRIORITY).map(([id, p]) => <option key={id} value={id}>{p.label}</option>)}
-            </select>
+            <div className="wk-sel">
+              <select className="filter-more" value={FILTERS.slice(MAIN).some(f => f[0] === filter) ? filter : ""} onChange={e => go(e.target.value || "open")} aria-label="Lọc thêm">
+                <option value="">Lọc thêm</option>
+                {FILTERS.slice(MAIN).map(([id, label, f]) => <option key={id} value={id}>{label} ({myTasks.filter(f).length})</option>)}
+              </select>
+              <select className="filter-more" value={group} onChange={e => { setGroup(e.target.value); setPage(0); }} aria-label="Lọc theo môn">
+                <option value="">Tất cả môn học</option>
+                {groups.map(g => <option key={g}>{g}</option>)}
+              </select>
+              <select className="filter-more" value={priority} onChange={e => { setPriority(e.target.value); setPage(0); }} aria-label="Lọc theo ưu tiên">
+                <option value="">Ưu tiên</option>
+                {Object.keys(PRIORITY).map(id => <option key={id} value={id}>{PR_LABEL[id]}</option>)}
+              </select>
+            </div>
           </div>
-          {shown.length ? <TaskTable list={shown} forecasts={forecasts} courseOf={courseOf} /> : <p className="td-muted">Không có công việc phù hợp.</p>}
-          {list.length > PAGE && (
+          {picked.length > 0 && (
+            <div className="wk-bulk">
+              <b>Đã chọn {picked.length}</b>
+              {ownOpen > 0 && <button className="btn btn-soft btn-small" onClick={finishPicked}>Đánh dấu xong ({ownOpen} việc cá nhân)</button>}
+              <button className="btn btn-soft btn-small" onClick={exportPicked}>Xuất lịch</button>
+              <button className="see" onClick={() => setSelected(new Set())}>Bỏ chọn</button>
+            </div>
+          )}
+          {shown.length ? <TaskTable list={shown} forecasts={forecasts} courseOf={courseOf} selected={selected} toggle={toggle} toggleAll={toggleAll} /> : <p className="td-muted">{myTasks.length ? "Không có công việc phù hợp." : "Bạn chưa có công việc nào. Bấm “Tạo công việc” hoặc vào nhóm để nhận việc."}</p>}
+          {list.length > 0 && (
             <div className="wk-pager">
-              <span>Hiển thị {current * PAGE + 1}–{Math.min((current + 1) * PAGE, list.length)} trong {list.length} công việc</span>
+              <span>Hiển thị {current * size + 1} – {Math.min((current + 1) * size, list.length)} trong {list.length} công việc</span>
               <div>
                 <button disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Trang trước">‹</button>
                 {Array.from({ length: pages }, (_, i) => <button key={i} className={i === current ? "on" : ""} onClick={() => setPage(i)}>{i + 1}</button>)}
                 <button disabled={current === pages - 1} onClick={() => setPage(current + 1)} aria-label="Trang sau">›</button>
               </div>
+              <label>Số dòng: <select value={size} onChange={e => { setSize(Number(e.target.value)); setPage(0); }} aria-label="Số dòng mỗi trang">{[6, 10, 20].map(n => <option key={n}>{n}</option>)}</select></label>
             </div>
           )}
         </Card>
       </div>
 
       <aside className="dh-side">
-        <Card title="Hạn nộp sắp tới">
+        <Card title={<Head icon="calendar">Hạn nộp sắp tới</Head>} actions={<SeeAll onClick={() => navigate("/calendar")} />}>
           <div className="dh-dates">
-            {upcoming.length ? upcoming.map(t => (
-              <div key={t.kind + t.id} className="dh-date">
-                <i><b>{t.dueDate.slice(8, 10)}</b><small>Th{Number(t.dueDate.slice(5, 7))}</small></i>
-                <span><b>{t.title}</b><small>{courseOf(t)}</small></span>
-                {daysUntil(t.dueDate) <= 3 && <em>{dueLabel(t.dueDate)}</em>}
-              </div>
-            )) : <p className="td-muted">Không có hạn nộp nào sắp tới.</p>}
+            {upcoming.length ? upcoming.map(t => {
+              const n = daysUntil(t.dueDate);
+              return (
+                <div key={key(t)} className="dh-date">
+                  <i><b>{t.dueDate.slice(8, 10)}</b><small>Th{Number(t.dueDate.slice(5, 7))}</small></i>
+                  <span><b>{t.title}</b><small>{courseOf(t)}</small></span>
+                  {n <= 7 && <em className={n <= 2 ? "late" : ""}>{dueLabel(t.dueDate)}</em>}
+                </div>
+              );
+            }) : <p className="td-muted">Không có hạn nộp nào sắp tới.</p>}
           </div>
         </Card>
-        <Card title="Thống kê công việc">
+        <Card title={<Head icon="chart">Thống kê công việc</Head>} actions={<select className="mini-sel" value={range} onChange={e => setRange(e.target.value)} aria-label="Khoảng thời gian"><option value="week">Tuần này</option><option value="all">Tất cả</option></select>}>
           <div className="wk-stat">
-            <svg viewBox="0 0 100 100" width="104" height="104" role="img" aria-label={`Đã xong ${done} trên ${myTasks.length} việc`}>
-              <circle cx="50" cy="50" r={r} fill="none" stroke="#e9edf8" strokeWidth="10" />
-              <circle cx="50" cy="50" r={r} fill="none" stroke="#2563eb" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${share * c} ${c}`} transform="rotate(-90 50 50)" />
-              <text x="50" y="56" textAnchor="middle" fontSize="18" fontWeight="800" fill="currentColor">{done}/{myTasks.length}</text>
-            </svg>
+            <div className="wk-donut"><Donut value={share} label={`Đã xong ${scopeDone} trên ${scope.length} việc`} size={104} /><small>Tỷ lệ hoàn thành</small></div>
             <ul>
-              <li><i className="a" />Đã hoàn thành<b>{done}</b></li>
-              <li><i className="b" />Đang làm<b>{count("doing")}</b></li>
-              <li><i className="c" />Chờ duyệt<b>{count("submitted")}</b></li>
-              <li><i className="d" />Chưa bắt đầu<b>{myTasks.filter(t => t.status === "todo").length}</b></li>
+              <li><i className="a" />Đã hoàn thành<b>{scopeDone}</b></li>
+              <li><i className="b" />Đang làm<b>{scope.filter(t => t.status === "doing").length}</b></li>
+              <li><i className="c" />Chờ duyệt<b>{scope.filter(t => t.status === "submitted").length}</b></li>
+              <li><i className="d" />Chưa bắt đầu<b>{scope.filter(t => !isDone(t) && (t.status === "todo" || t.kind === "personal")).length}</b></li>
             </ul>
           </div>
         </Card>
-        <Card title="Phân bổ theo ưu tiên">
+        <Card title={<Head icon="chart" tone="violet">Phân bổ theo mức ưu tiên</Head>}>
           <div className="wk-prs">
-            {Object.entries(PRIORITY).map(([id, p]) => <button key={id} className={id} onClick={() => { setPriority(priority === id ? "" : id); setPage(0); }}><b>{open.filter(t => (t.priority || "medium") === id).length}</b>{p.label}</button>)}
+            {Object.keys(PRIORITY).map(id => <button key={id} className={`${id} ${priority === id ? "on" : ""}`} aria-pressed={priority === id} onClick={() => { setPriority(priority === id ? "" : id); setPage(0); }}><b>{open.filter(t => priorityOf(t) === id).length}</b>{PR_LABEL[id]}</button>)}
           </div>
         </Card>
-        {high.length > 0 && (
-          <section className="dh-tip">
-            <b>Gợi ý cho bạn</b>
-            <p>Bạn có {high.length} việc ưu tiên cao, việc gần nhất hạn {formatDate(high[0].dueDate)}. Nên làm trước các việc khác.</p>
-          </section>
-        )}
+        <section className="dh-tip">
+          <b>Gợi ý cho bạn 💡</b>
+          <ul>{tips.map(x => <li key={x}><Glyph name="check" size={13} stroke={3} />{x}</li>)}</ul>
+          <div className="dh-tip-f"><button className="btn btn-outline btn-small" onClick={() => openModal("deadline")}>Tạo nhắc nhở ngay →</button><img src="/art/tip.png" alt="" /></div>
+        </section>
       </aside>
     </div>
   );
