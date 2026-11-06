@@ -353,6 +353,12 @@ function DissolveGroup({ project }) {
   );
 }
 
+// Hai tab gộp để thanh tab không quá dài: [id mục con, nhãn, gói]
+const SUBTABS = {
+  studio: [["studio", "Sẵn sàng nộp", "Pro"], ["requirements", "Yêu cầu đề bài", "Pro"]],
+  tools: [["study", "Ôn tập", "Plus"], ["library", "Thư viện", "Plus"], ["facts", "Số liệu", "Pro"]]
+};
+
 export default function ProjectDetail({ id }) {
   const { projects, tasksByProject, analysis, forecasts, user, openModal, projectsLoaded, notify } = useApp();
   const { query } = useRoute();
@@ -383,17 +389,17 @@ export default function ProjectDetail({ id }) {
     role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
-    role !== "teacher" && { id: "study", label: "Ôn tập", tag: "Plus" },
-    role !== "teacher" && { id: "library", label: "Thư viện", tag: "Plus" },
-    role !== "teacher" && { id: "requirements", label: "Yêu cầu đề bài", tag: "Pro" },
-    role !== "teacher" && { id: "facts", label: "Số liệu", tag: "Pro" },
-    role !== "teacher" && { id: "studio", label: "Hoàn thiện đồ án", tag: "Pro" },
+    role !== "teacher" && { id: "studio", label: "Hoàn thiện bài", tag: "Pro" },
+    role !== "teacher" && { id: "tools", label: "Công cụ" },
     { id: "contribution", label: "Đóng góp" },
     { id: "members", label: "Thành viên" }
   ].filter(Boolean);
   const ALIAS = { gantt: "tasks", activity: "members", settings: "members" };
   const wanted = ALIAS[query.tab] || query.tab;
-  const tab = tabs.some(t => t.id === wanted) ? wanted : "overview";
+  // Tab gộp: link cũ như ?tab=library vẫn mở đúng mục con
+  const parent = Object.keys(SUBTABS).find(k => k === wanted || SUBTABS[k].some(([sub]) => sub === wanted)) || wanted;
+  const tab = tabs.some(t => t.id === parent) ? parent : "overview";
+  const view = tab === "tools" && wanted === "tools" ? "study" : wanted;
 
   return (
     <>
@@ -418,11 +424,16 @@ export default function ProjectDetail({ id }) {
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
         {tab === "rescue" && <Rescue project={project} role={role} />}
-        {tab === "study" && (canUse("study_engine", plan) ? <StudyEngine project={project} role={role} /> : <LockedFeature featureId="study_engine" role={role} />)}
-        {tab === "library" && (canUse("library", plan) ? <LibraryRoom project={project} role={role} /> : <LockedFeature featureId="library" role={role} />)}
-        {tab === "facts" && (canUse("change_control", plan) ? <ChangeControl project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="change_control" role={role} />)}
-        {tab === "studio" && (canUse("project_studio", plan) ? <ProjectStudio project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="project_studio" role={role} />)}
-        {tab === "requirements" && (canUse("requirement_checker", plan) ? <RequirementChecker project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="requirement_checker" role={role} />)}
+        {SUBTABS[tab] && (
+          <nav className="e-subnav" aria-label="Mục con">
+            {SUBTABS[tab].map(([sub, label, tier]) => <button key={sub} className={view === sub ? "on" : ""} onClick={() => navigate(`/projects/${id}?tab=${sub}`, { replace: true })}>{label}<span className={`tab-tag ${tier.toLowerCase()}`}>{tier}</span></button>)}
+          </nav>
+        )}
+        {view === "study" && (canUse("study_engine", plan) ? <StudyEngine project={project} role={role} /> : <LockedFeature featureId="study_engine" role={role} />)}
+        {view === "library" && (canUse("library", plan) ? <LibraryRoom project={project} role={role} /> : <LockedFeature featureId="library" role={role} />)}
+        {view === "facts" && (canUse("change_control", plan) ? <ChangeControl project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="change_control" role={role} />)}
+        {view === "studio" && (canUse("project_studio", plan) ? <ProjectStudio project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="project_studio" role={role} />)}
+        {view === "requirements" && (canUse("requirement_checker", plan) ? <RequirementChecker project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="requirement_checker" role={role} />)}
         {tab === "contribution" && (
           <Card title="Ai đóng góp bao nhiêu?" description="Tính trên việc đã được nhóm trưởng duyệt – minh bạch để đánh giá công bằng."
             actions={<button className="btn btn-outline btn-small" onClick={() => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }}>🖨 In / lưu PDF</button>}>
