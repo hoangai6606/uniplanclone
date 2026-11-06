@@ -414,6 +414,9 @@ export const backend = {
   watchDraft(pid, taskId, cb, onError) {
     return onSnapshot(doc(fs, "projects", pid, "drafts", taskId), snap => cb(snap.exists() ? snap.data() : null), onError || (() => cb(null)));
   },
+  watchDrafts(pid, cb, onError) {
+    return onSnapshot(collection(fs, "projects", pid, "drafts"), snap => cb(Object.fromEntries(snap.docs.map(d => [d.id, d.data()]))), onError || (() => cb({})));
+  },
   async saveDraft(pid, taskId, patch) { await guard(setDoc(doc(fs, "projects", pid, "drafts", taskId), { ...patch, updatedAt: nowIso() }, { merge: true })); },
   // Plus – Thư viện học tập: projects/{pid}/library/{docId}
   watchLibrary(pid, cb, onError) {

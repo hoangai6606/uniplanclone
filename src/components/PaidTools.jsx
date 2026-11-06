@@ -30,6 +30,10 @@ const PITCH = {
     icon: "🔁", problem: "Sửa một con số ở khảo sát nhưng báo cáo, tài chính, slide vẫn dùng số cũ – tới lúc thuyết trình mới bị hỏi vì sao lệch.",
     steps: ["Ghi các số quan trọng vào sổ số liệu chung, kèm nguồn và phần đang dùng", "Khi số đổi, ONTA tìm việc, bài nộp, tài liệu còn số cũ", "Giao việc cập nhật cho đúng người phụ trách từng phần", "Lưu lịch sử: ai đổi, khi nào, vì sao; báo khi bài chưa cập nhật xong"]
   },
+  group_delivery: {
+    icon: "🤝", problem: "Có người bỏ dở, giảng viên góp ý chung chung, nhóm trưởng phải tự chia lại việc và tự ghép bài cuối.",
+    steps: ["Bàn giao phần bỏ dở, người mới viết tiếp trên bản nháp cũ", "Dán góp ý của giảng viên, ONTA tách từng ý và gợi ý người sửa", "Nhóm trưởng xác nhận, ONTA tạo việc sửa và theo dõi tới khi xong", "Ghép các phần đã duyệt ra Word kèm bảng lỗi cuối"]
+  },
   requirement_checker: {
     icon: "✅", problem: "Làm xong hết việc nhưng bài cuối vẫn thiếu ý so với đề bài và rubric.",
     steps: ["Dán đề bài / rubric – ONTA tách thành checklist yêu cầu", "Gắn mỗi yêu cầu với việc và bài nộp làm bằng chứng", "Yêu cầu còn thiếu → tạo việc bổ sung cho đúng người", "Người đó nộp, nhóm trưởng duyệt, ONTA nhắc kiểm tra lại"]

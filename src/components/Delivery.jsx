@@ -66,7 +66,7 @@ export function HandoverPanel({ project, task, onDone }) {
 
 /** Feedback-to-Fix: dán góp ý → tách → gợi ý phần liên quan → giao sửa → đối chiếu lại. */
 export function FeedbackFix({ project, tasks, role }) {
-  const { backend, actions, notify } = useApp();
+  const { backend, actions, openModal } = useApp();
   const isLeader = role === "leader";
   const [drafts, setDrafts] = useState({});
   const [raw, setRaw, clearRaw] = useDraft(`draft:${project.id}:feedback`);
@@ -148,7 +148,7 @@ export function FeedbackFix({ project, tasks, role }) {
             return (
               <div key={f.id} className={`dl-row ${tone}`}>
                 <span><b>{f.text}</b><small>{formatShort(f.at.slice(0, 10))} · {label}{cmp ? (cmp.changed ? ` · bài đã đổi: thêm ${cmp.added}, bớt ${cmp.removed} đoạn` : " · bài chưa thay đổi") : ""}</small></span>
-                {tasks.some(t => t.id === f.fixTaskId) && <button className="ac-link" onClick={() => notify && actions.openTask?.(f.fixTaskId)}>Mở việc</button>}
+                {tasks.some(t => t.id === f.fixTaskId) && <button className="ac-link" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: f.fixTaskId })}>Mở việc</button>}
               </div>
             );
           })}

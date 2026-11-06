@@ -480,6 +480,7 @@ const DEMOS = [
       ["Sắp lại dàn ý bằng ↑ ↓ → “Xuất hồ sơ đồ án (Word)”", "File Word có bìa, mục lục, từng phần kèm link bài gốc, bảng đối chiếu yêu cầu, bảng đóng góp."],
       ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện bài", "Số mục đã ổn tăng lên ngay."],
       ["Bảng việc → mở “Kế hoạch tài chính” của Phương → “Chuẩn bị bàn giao cứu bài”", "ONTA gom yêu cầu, bản nháp, 2 nguồn và phần còn thiếu thành hồ sơ. Chọn người tiếp nhận: bản nháp và nguồn đi theo, người đó không phải làm lại từ đầu."],
+      ["Tab “Hoàn thiện bài” → Góp ý giảng viên, dán: “kế hoạch tài chính chưa rõ, nguồn yếu, khảo sát chưa đủ phiếu”", "ONTA tách 3 ý, gợi ý phần liên quan và người sửa. Bạn xác nhận, ONTA tạo việc sửa rồi theo dõi tới khi xong."],
       ["Tab “Công cụ” → Số liệu → “Tỷ lệ chuyển đổi từ khảo sát” → “Đổi giá trị” thành 3,2%", "ONTA tìm ra 2 việc đã gắn và bản nháp trong Thư viện còn số 2,5%. Bấm giao việc: Đạt và Phương nhận việc cập nhật, thẻ số liệu báo còn phần chưa cập nhật, lịch sử ghi lại lần đổi."]
     ],
     value: "Bài nộp đáp ứng đủ đề: thiếu ở đâu được giao đúng người sửa, và hồ sơ cuối gom sẵn trong một lần bấm."

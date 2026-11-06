@@ -474,6 +474,7 @@ export const backend = {
   async updateQuestion(pid, qid, patch) { ensurePaid(); paidGuard(pid, "plus"); const q = db.questions[pid]?.[qid]; if (q) Object.assign(q, clone(patch)); persist(); },
   async deleteQuestion(pid, qid) { ensurePaid(); paidGuard(pid, "plus"); if (db.questions[pid]) delete db.questions[pid][qid]; persist(); },
   watchDraft(pid, taskId, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid]?.[taskId] || null), cb); },
+  watchDrafts(pid, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid] || {}), cb); },
   async saveDraft(pid, taskId, patch) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.drafts[pid] ||= {}); m[taskId] = { ...(m[taskId] || {}), ...clone(patch), updatedAt: nowIso() }; persist(); },
   watchLibrary(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.library[pid] || {}).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), cb); },
   async addLibraryDoc(pid, item) { ensurePaid(); paidGuard(pid, "plus"); const id = uid("doc"); (db.library[pid] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },

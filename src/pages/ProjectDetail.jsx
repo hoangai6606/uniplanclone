@@ -17,6 +17,7 @@ import { ProjectStudio } from "../components/ProjectStudio.jsx";
 import { EmailNudgePanel } from "../components/EmailNudge.jsx";
 import { LibraryRoom, ChangeControl } from "../components/LibraryTools.jsx";
 import { dissolveImpact, DISSOLVE_DAYS } from "../lib/dissolve.js";
+import { FeedbackFix } from "../components/Delivery.jsx";
 import { canUse } from "../lib/plans.js";
 
 // ================= Tổng quan =================
@@ -355,7 +356,7 @@ function DissolveGroup({ project }) {
 
 // Hai tab gộp để thanh tab không quá dài: [id mục con, nhãn, gói]
 const SUBTABS = {
-  studio: [["studio", "Sẵn sàng nộp", "Pro"], ["requirements", "Yêu cầu đề bài", "Pro"]],
+  studio: [["studio", "Sẵn sàng nộp", "Pro"], ["requirements", "Yêu cầu đề bài", "Pro"], ["feedback", "Góp ý giảng viên", "Pro"]],
   tools: [["study", "Ôn tập", "Plus"], ["library", "Thư viện", "Plus"], ["facts", "Số liệu", "Pro"]]
 };
 
@@ -433,6 +434,7 @@ export default function ProjectDetail({ id }) {
         {view === "library" && (canUse("library", plan) ? <LibraryRoom project={project} role={role} /> : <LockedFeature featureId="library" role={role} />)}
         {view === "facts" && (canUse("change_control", plan) ? <ChangeControl project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="change_control" role={role} />)}
         {view === "studio" && (canUse("project_studio", plan) ? <ProjectStudio project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="project_studio" role={role} />)}
+        {view === "feedback" && (canUse("group_delivery", plan) ? <FeedbackFix project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="group_delivery" role={role} />)}
         {view === "requirements" && (canUse("requirement_checker", plan) ? <RequirementChecker project={project} tasks={tasks} role={role} /> : <LockedFeature featureId="requirement_checker" role={role} />)}
         {tab === "contribution" && (
           <Card title="Ai đóng góp bao nhiêu?" description="Tính trên việc đã được nhóm trưởng duyệt – minh bạch để đánh giá công bằng."
