@@ -477,7 +477,7 @@ const DEMOS = [
       ["Tab “Hoàn thiện bài” → Yêu cầu đề bài", "6 yêu cầu tách từ đề của Cô Thu Hạnh: 2 Đạt, 1 Còn thiếu (khảo sát mới 30/50 người – đã giao Đạt bổ sung), 1 Cần xem lại, 2 Chưa kiểm."],
       ["Yêu cầu “Slide thuyết trình 12–15 trang” → bấm “Còn thiếu” → “Giao việc bổ sung” cho Lan", "Việc mới xuất hiện trong Bảng việc của nhóm và Việc của Lan; khi Lan nộp và bạn duyệt, ONTA nhắc kiểm tra lại yêu cầu."],
       ["Tab “Hoàn thiện bài” → Sẵn sàng nộp", "Số mục đã ổn và từng mục chưa ổn kèm tên người – ví dụ “Kế hoạch tài chính – Phương (chưa xong)”."],
-      ["Sắp lại dàn ý bằng ↑ ↓ → “Xuất hồ sơ đồ án (Word)”", "File Word có bìa, mục lục, từng phần kèm link bài gốc, bảng đối chiếu yêu cầu, bảng đóng góp."],
+      ["Sắp lại dàn ý bằng ↑ ↓ → “Ghép bài ra Word”", "File Word có bìa, mục lục, từng phần kèm link bài gốc, bảng đối chiếu yêu cầu, bảng đóng góp."],
       ["Tab “Bàn giao” → duyệt “Mô hình kinh doanh Canvas” → quay lại Hoàn thiện bài", "Số mục đã ổn tăng lên ngay."],
       ["Bảng việc → mở “Kế hoạch tài chính” của Phương → “Chuẩn bị bàn giao cứu bài”", "ONTA gom yêu cầu, bản nháp, 2 nguồn và phần còn thiếu thành hồ sơ. Chọn người tiếp nhận: bản nháp và nguồn đi theo, người đó không phải làm lại từ đầu."],
       ["Tab “Hoàn thiện bài” → Góp ý giảng viên, dán: “kế hoạch tài chính chưa rõ, nguồn yếu, khảo sát chưa đủ phiếu”", "ONTA tách 3 ý, gợi ý phần liên quan và người sửa. Bạn xác nhận, ONTA tạo việc sửa rồi theo dõi tới khi xong."],

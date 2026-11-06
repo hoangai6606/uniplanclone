@@ -10,19 +10,21 @@ import { copyText, downloadFile } from "../lib/utils.js";
 import { readinessChecks } from "../lib/paid.js";
 import { memberStats } from "../lib/contribution.js";
 import { REQ_STATUS } from "./PaidTools.jsx";
+import { isFixTask, mergeParts, finalIssues } from "../lib/delivery.js";
 
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const LV_ICON = { ok: "✓", warn: "!", bad: "✕" };
 
 /** Hồ sơ đồ án dạng HTML mà Word mở được (.doc): bìa, mục lục, từng phần, bảng yêu cầu, đóng góp, tài liệu tham khảo. */
-function buildDossier({ project, sections, reqs, shares, name, link }) {
+function buildDossier({ project, sections, reqs, shares, name, link, parts, sources }) {
   const members = Object.values(project.members || {}).filter(m => m.role !== "teacher");
   const refs = [...(project.materials || []).map(m => [m.name, m.url]), ...(project.announcements || []).flatMap(a => (a.links || []).map(l => [l.name, l.url]))];
   const part = (t, i) => [
     `<h2>${i + 1}. ${esc(t.title)}</h2>`,
     `<p class="meta">Người thực hiện: ${esc(name(t.assigneeId))}${t.expectedOutput ? ` · Đầu ra: ${esc(t.expectedOutput)}` : ""}</p>`,
-    link(t) ? `<p class="meta">Bài làm gốc: <a href="${esc(link(t))}">${esc(link(t))}</a></p>` : `<p class="hint">Chưa có bài nộp cho phần này.</p>`,
-    `<p class="hint">[Dán nội dung phần ${i + 1} từ bài làm gốc vào đây]</p>`
+    parts[i].text
+      ? parts[i].text.split(/\n+/).filter(p => p.trim()).map(p => `<p>${esc(p)}</p>`).join("")
+      : (link(t) ? `<p class="meta">Bài làm gốc: <a href="${esc(link(t))}">${esc(link(t))}</a></p><p class="hint">[Bài nằm ở link ngoài, dán nội dung phần ${i + 1} vào đây]</p>` : `<p class="hint">Chưa có nội dung cho phần này.</p>`)
   ].join("");
   return `<html><head><meta charset="utf-8"><title>${esc(project.name)}</title><style>
 body{font-family:'Times New Roman',serif;font-size:13pt;line-height:1.5} h1{text-align:center;font-size:20pt} h2{font-size:15pt;margin-top:22pt}
@@ -35,6 +37,7 @@ th{background:#eef2f7} .hint{color:#777;font-style:italic} .meta{color:#444}
 ${sections.map(part).join("")}
 ${reqs.length ? `<h2>BẢNG ĐỐI CHIẾU YÊU CẦU ĐỀ BÀI</h2><table><tr><th>#</th><th>Yêu cầu</th><th>Trạng thái</th><th>Ghi chú</th></tr>${reqs.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q.text)}</td><td>${esc(REQ_STATUS[q.status]?.label)}</td><td>${esc(q.note || "")}</td></tr>`).join("")}</table>` : ""}
 <h2>BẢNG PHÂN CÔNG VÀ ĐÓNG GÓP</h2><table><tr><th>Thành viên</th><th>Phần đã duyệt</th><th>Tỷ lệ đóng góp</th></tr>${shares.map(m => `<tr><td>${esc(m.name)}</td><td>${m.done}/${m.total}</td><td>${m.share}%</td></tr>`).join("")}</table>
+${sources.length ? `<h2>NGUỒN TRÍCH DẪN</h2><ol>${sources.map(s => `<li>${esc(s.title)}${s.origin ? `, ${esc(s.origin)}` : ""}${s.url ? ` – ${esc(s.url)}` : ""}</li>`).join("")}</ol>` : ""}
 ${refs.length ? `<h2>TÀI LIỆU THAM KHẢO</h2><ol>${refs.map(([n, u]) => `<li>${esc(n)}${u ? ` – ${esc(u)}` : ""}</li>`).join("")}</ol>` : ""}
 </body></html>`;
 }
@@ -43,9 +46,12 @@ export function ProjectStudio({ project, tasks, role }) {
   const { backend, forecasts, notify } = useApp();
   const [reqs, setReqs] = useState([]);
   const [open, setOpen] = useState(null);
+  const [drafts, setDrafts] = useState({});
+  const [skip, setSkip] = useState([]); // các phần nhóm trưởng bỏ khỏi bản ghép
   const key = `onta_studio_${project.id}`;
   const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; } });
   useEffect(() => backend.watchRequirements(project.id, setReqs), [backend, project.id]);
+  useEffect(() => backend.watchDrafts(project.id, setDrafts, () => setDrafts({})), [backend, project.id]);
   const isLeader = role === "leader";
   const name = id => memberName(project, id);
   const shares = useMemo(() => memberStats(project, tasks), [project, tasks]);
@@ -53,7 +59,7 @@ export function ProjectStudio({ project, tasks, role }) {
   const r = readinessChecks({ tasks, reqs, forecast: forecasts[project.id], shares, memberName: name, daysLeft });
 
   // Dàn ý: mỗi phần việc chính là một mục; nhóm trưởng sắp thứ tự (lưu trên trình duyệt)
-  const core = tasks.filter(t => !t.deferred && !String(t.title).startsWith("Bổ sung:"));
+  const core = tasks.filter(t => !t.deferred && !isFixTask(t));
   const sections = [...core].sort((a, b) => {
     const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || (a.dueDate || "").localeCompare(b.dueDate || "");
@@ -68,9 +74,16 @@ export function ProjectStudio({ project, tasks, role }) {
   };
   const link = t => (t.handoffs || []).filter(h => h.url).slice(-1)[0]?.url || "";
 
+  const chosen = sections.filter(t => !skip.includes(t.id));
+  const merged = mergeParts(chosen, drafts);
+  const issues = finalIssues({ sections: chosen, drafts, reqs });
   const exportDoc = () => {
-    downloadFile(`${project.name.replace(/[\\/:*?"<>|]/g, "")} - ho so do an.doc`, buildDossier({ project, sections, reqs, shares, name, link }), "application/msword;charset=utf-8");
-    notify("Đã tải hồ sơ đồ án – mở bằng Word để dán nội dung từng phần và chỉnh sửa.", "success");
+    downloadFile(`${project.name.replace(/[\\/:*?"<>|]/g, "")} - bao cao chung.doc`, buildDossier({ project, sections: chosen, reqs, shares, name, link, parts: merged.parts, sources: merged.sources }), "application/msword;charset=utf-8");
+    notify(`Đã ghép ${merged.parts.filter(p => p.text).length}/${chosen.length} phần có nội dung trong ONTA. Mở bằng Word để chỉnh sửa, bài gốc không đổi.`, "success");
+  };
+  const copyIssues = async () => {
+    const ok = await copyText([`BẢNG LỖI CUỐI – ${project.name}`, issues.evidence, issues.approved, ...issues.rows.map(x => `- ${x.kind}: ${x.where} – ${x.note}`)].join("\n"));
+    notify(ok ? "Đã sao chép bảng lỗi." : "Không sao chép được.", ok ? "success" : "error");
   };
   const copyOutline = async () => {
     const ok = await copyText([`DÀN Ý – ${project.name}`, ...sections.map((t, i) => `${i + 1}. ${t.title} – ${name(t.assigneeId)}${link(t) ? ` (${link(t)})` : ""}`)].join("\n"));
@@ -82,8 +95,8 @@ export function ProjectStudio({ project, tasks, role }) {
   return (
     <div className="pt-card">
       <div className="pt-head">
-        <div><span className="tier-b pro">Pro</span><h3>Phòng hoàn thiện đồ án</h3><p>Trước khi nộp: kiểm tra đã đủ chưa, sắp dàn ý báo cáo từ các phần đã duyệt và xuất hồ sơ đồ án ra Word.</p></div>
-        <div className="ps-actions"><button className="btn btn-outline btn-small" onClick={copyOutline}>📋 Sao chép dàn ý</button><button className="btn btn-primary btn-small" onClick={exportDoc}>⬇ Xuất hồ sơ đồ án (Word)</button></div>
+        <div><span className="tier-b pro">Pro</span><h3>Sẵn sàng nộp</h3><p>Kiểm tra đã đủ chưa, xem bảng lỗi cuối, sắp thứ tự các phần rồi ghép thành bản báo cáo chung.</p></div>
+        <div className="ps-actions"><button className="btn btn-outline btn-small" onClick={copyOutline}>📋 Sao chép dàn ý</button><button className="btn btn-primary btn-small" onClick={exportDoc}>Ghép bài ra Word</button></div>
       </div>
 
       <div className={`ps-ready ${r.ready ? "ok" : r.checks.some(c => c.level === "bad") ? "bad" : "warn"}`}>
@@ -104,12 +117,21 @@ export function ProjectStudio({ project, tasks, role }) {
         ))}
       </div>
 
+      <section className="ps-issues">
+        <div><b>Bảng lỗi cuối</b><span>{issues.evidence} · {issues.approved}</span>{issues.rows.length > 0 && <button className="ac-link" onClick={copyIssues}>Sao chép</button>}</div>
+        {issues.rows.length
+          ? <div className="ps-issue-t"><table><thead><tr><th>Loại</th><th>Ở đâu</th><th>Ghi chú</th></tr></thead><tbody>{issues.rows.map((x, i) => <tr key={i}><td>{x.kind}</td><td>{x.where}</td><td>{x.note}</td></tr>)}</tbody></table></div>
+          : <p>Không thấy lỗi nào ONTA kiểm tra được. Bài vẫn cần người đọc lại toàn bộ.</p>}
+        <small>Chỉ liệt kê điều ONTA kiểm tra được, không phải điểm số của bài.</small>
+      </section>
+
       <div className="ps-outline">
-        <div className="ps-outline-h"><b>Dàn ý báo cáo</b><span>{isLeader ? "Sắp xếp thứ tự các phần – hồ sơ xuất ra theo đúng thứ tự này." : "Thứ tự do nhóm trưởng sắp xếp."}</span></div>
+        <div className="ps-outline-h"><b>Dàn ý báo cáo</b><span>{isLeader ? "Chọn phần đưa vào bản ghép và sắp thứ tự. Phần viết trong Bàn làm bài được ghép nguyên văn." : "Thứ tự do nhóm trưởng sắp xếp."}</span></div>
         {sections.map((t, i) => (
           <div key={t.id} className="ps-sec">
+            {isLeader && <input type="checkbox" className="ps-pick" checked={!skip.includes(t.id)} onChange={() => setSkip(s => (s.includes(t.id) ? s.filter(x => x !== t.id) : [...s, t.id]))} aria-label={`Đưa ${t.title} vào bản ghép`} />}
             <span className="rq-n">{i + 1}</span>
-            <span className="ps-sec-t"><b>{t.title}</b><small>{name(t.assigneeId)}{link(t) ? "" : " · chưa có bài nộp"}</small></span>
+            <span className="ps-sec-t"><b>{t.title}</b><small>{name(t.assigneeId)} · {drafts[t.id]?.text ? "có nội dung trong ONTA" : link(t) ? "bài ở link ngoài" : "chưa có bài"}</small></span>
             <StatusBadge task={t} />
             {link(t) && <a className="ps-link" href={link(t)} target="_blank" rel="noreferrer">Bài nộp ↗</a>}
             {isLeader && <span className="ps-move"><button disabled={i === 0} onClick={() => move(t.id, -1)} aria-label="Đưa lên">↑</button><button disabled={i === sections.length - 1} onClick={() => move(t.id, 1)} aria-label="Đưa xuống">↓</button></span>}
@@ -117,7 +139,7 @@ export function ProjectStudio({ project, tasks, role }) {
         ))}
         {!sections.length && <div className="pt-empty">Nhóm chưa có phần việc nào.</div>}
       </div>
-      <p className="pt-foot">Bản thử nghiệm: hồ sơ Word gồm bìa, mục lục, từng phần (người làm, link bài gốc), bảng đối chiếu yêu cầu, bảng đóng góp và tài liệu tham khảo – nhóm dán nội dung từng phần vào. Bản có AI sẽ tự ghép nội dung, phát hiện trùng lặp và tạo slide.</p>
+      <p className="pt-foot">Bản thử nghiệm, chưa dùng AI: ghép nguyên văn phần viết trong Bàn làm bài, đánh số lại trích dẫn. Bài ở link ngoài cần dán tay vào Word. Bài gốc không bị đổi.</p>
     </div>
   );
 }
