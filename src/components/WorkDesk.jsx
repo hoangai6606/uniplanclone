@@ -11,6 +11,7 @@ import { searchLibrary } from "../lib/docTools.js";
 import { reviewPart, insertAt, VERDICT } from "../lib/workDesk.js";
 
 const EMPTY = { title: "", origin: "", url: "", excerpt: "", useFor: "", caution: "" };
+const SHARED_TOPIC = "Kho nguồn nhóm";
 
 function SourceForm({ initial, onSave, onCancel }) {
   const [f, setF] = useState({ ...EMPTY, ...initial });
@@ -52,7 +53,7 @@ function LibraryPick({ project, task, onPick }) {
       {result.hits.map(h => (
         <div key={`${h.docId}-${h.index}`} className="wd-hit">
           <b>{h.title}</b><p>{h.text}</p>
-          <button className="ac-link" onClick={() => onPick({ title: h.title, origin: h.source, excerpt: h.text, libraryDocId: h.docId })}>Lưu vào nguồn của phần bài</button>
+          <button className="ac-link" onClick={() => { const d = docs.find(x => x.id === h.docId); onPick({ title: h.title, origin: h.source, excerpt: h.text, url: d?.url || "", caution: d?.caution || "", libraryDocId: h.docId }); }}>Lưu vào nguồn của phần bài</button>
         </div>
       ))}
     </div>
@@ -108,6 +109,7 @@ export function WorkDesk({ project, task, onClose }) {
   const area = useRef(null);
   const askBox = useRef(null);
   const timer = useRef(null);
+  const unsaved = useRef(null);
   const loaded = useRef(false);
 
   useEffect(() => backend.watchDraft(project.id, task.id, d => {
@@ -124,14 +126,21 @@ export function WorkDesk({ project, task, onClose }) {
   const save = patch => {
     if (!canEdit) return;
     clearTimeout(timer.current);
+    unsaved.current = { ...patch, by: user.id };
     setSaved("saving");
     timer.current = setTimeout(async () => {
       if (navigator.onLine === false) { setSaved("error"); return; }
-      try { await backend.saveDraft(project.id, task.id, { ...patch, by: user.id }); setSaved("saved"); }
-      catch { setSaved("error"); }
+      const data = unsaved.current;
+      unsaved.current = null;
+      try { await backend.saveDraft(project.id, task.id, data); setSaved("saved"); }
+      catch { unsaved.current = data; setSaved("error"); }
     }, 1200);
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Đóng bàn làm bài khi còn thay đổi chưa kịp lưu: lưu ngay, không để mất câu hỏi và nguồn
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    if (unsaved.current) backend.saveDraft(project.id, task.id, unsaved.current).catch(() => {});
+  }, [backend, project.id, task.id]);
   const state = { text, questions, sources };
   const change = patch => {
     setResult(null);
@@ -154,6 +163,14 @@ export function WorkDesk({ project, task, onClose }) {
     change({ text: next.text });
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.cursor, next.cursor); });
   };
+  // Kho nguồn dùng chung nằm trong Thư viện nhóm: người khác tìm được ngay trong Bàn làm bài của họ
+  const share = async s => {
+    try {
+      await backend.addLibraryDoc(project.id, { title: s.title, topic: SHARED_TOPIC, source: s.origin || "", url: s.url || "", caution: s.caution || "", text: s.excerpt || s.title, by: user.id, byName: user.name });
+      change({ sources: sources.map(x => (x.id === s.id ? { ...x, shared: true } : x)) });
+      notify("Đã lưu vào kho nguồn nhóm, cả nhóm tìm được trong Thư viện", "success");
+    } catch (e) { notify(e.message, "error"); }
+  };
   const check = () => { setResult(reviewPart({ text, questions, sources, checklist: task.checklist || [] })); setPanel("check"); };
   const submit = async () => {
     const r = reviewPart({ text, questions, sources, checklist: task.checklist || [] });
@@ -161,6 +178,7 @@ export function WorkDesk({ project, task, onClose }) {
     setBusy(true);
     try {
       clearTimeout(timer.current);
+      unsaved.current = null;
       const versions = [...(doc?.versions || []), { text, at: new Date().toISOString() }].slice(-5);
       await backend.saveDraft(project.id, task.id, { text, questions, sources, by: user.id, versions });
       await actions.submitHandoff(project, task, { url: "", note: `Nộp từ Bàn làm bài · ${r.words} từ · ${sources.length} nguồn`, draft: true });
@@ -222,6 +240,8 @@ export function WorkDesk({ project, task, onClose }) {
                     <div>
                       {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer">Mở nguồn</a>}
                       {canEdit && <button className="ac-link" onClick={() => insert(i)}>Chèn vào bài</button>}
+                      {canEdit && !s.libraryDocId && !s.shared && <button className="ac-link" onClick={() => share(s)}>Lưu vào kho nguồn nhóm</button>}
+                      {(s.libraryDocId || s.shared) && <span className="wd-shared">Có trong kho nguồn nhóm</span>}
                       {canEdit && <button className="ac-link" onClick={() => setForm(s)}>Sửa</button>}
                       {canEdit && <button className="ac-link lb-del" onClick={() => { if (window.confirm(`Bỏ nguồn “${s.title}”?`)) change({ sources: sources.filter(x => x.id !== s.id) }); }}>Bỏ</button>}
                     </div>

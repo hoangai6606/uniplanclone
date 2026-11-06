@@ -458,6 +458,7 @@ const DEMOS = [
       ["Bấm việc “Viết mục 3.2 – Hành vi người tiêu dùng” → Mở Bàn làm bài", "Viết bài ngay trong nhiệm vụ, không phải mở ứng dụng khác."],
       ["Bấm “Tôi chưa có tài liệu” → tìm “quyết định mua” → Lưu vào nguồn", "Đoạn tài liệu thành nguồn có số [1]. Bấm “Chèn vào bài” để đưa vào bài kèm trích dẫn."],
       ["Bấm “Kiểm tra phần của tôi”", "Nhận 1 trong 3 kết quả, chỉ rõ chỗ còn thiếu. Viết “bổ sung sau” vào bài để thấy ONTA bắt được."],
+      ["Trên một nguồn bạn tự thêm, bấm “Lưu vào kho nguồn nhóm”", "Cả nhóm tìm được nguồn đó trong Bàn làm bài của họ, không phải tìm lại từ đầu."],
       ["Bấm “Nộp phần bài”", "Bài đi theo đúng quy trình nộp – duyệt, nhóm trưởng đọc ngay trong ONTA."],
       ["Tab “Công cụ” → Ôn tập → “Hồ sơ ôn tập của tôi”", "10 câu, 3 chủ đề do nhóm góp. Bạn thấy “Chương 2 · STP” Chưa vững (20%), “Chương 1” đã Vững, 3 câu đang sai và 2 lỗi đã sửa."],
       ["Bấm “Luyện điểm yếu”", "ONTA chỉ đưa lại đúng các câu bạn từng sai và chủ đề yếu – trả lời đúng thì cuối bài báo “đã sửa được N lỗi sai trước đây”."],

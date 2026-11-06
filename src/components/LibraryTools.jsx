@@ -111,6 +111,7 @@ function Docs({ project, docs, trash, role, onRepair }) {
         <article key={d.id} className="lb-doc">
           <header>
             <button className="lb-doc-t" onClick={() => setOpen(open === d.id ? null : d.id)}><b>{d.title}</b><small>{[d.topic, d.source, `${d.byName || "Thành viên"} · ${dateOf(d.createdAt)}`, d.original ? "đã sửa, còn giữ bản gốc" : ""].filter(Boolean).join(" · ")}</small></button>
+            {d.url && <a className="ac-link" href={d.url} target="_blank" rel="noopener noreferrer">Mở nguồn</a>}
             <button className="ac-link" onClick={() => onRepair(d)}>Rà lỗi</button>
             {canManage(d, user, role) && <button className="ac-link lb-del" onClick={() => remove(d)}>Xoá</button>}
           </header>
