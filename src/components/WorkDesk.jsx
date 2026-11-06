@@ -59,8 +59,40 @@ function LibraryPick({ project, task, onPick }) {
   );
 }
 
+// Mở lần đầu, chưa có gì trong bàn làm bài: nói rõ ONTA đang biết gì và cho chọn một trong ba cách bắt đầu
+function StartScreen({ project, task, tasks, onPick }) {
+  const topic = (project.announcements || []).find(a => a.kind === "topic");
+  const before = (task.dependsOn || []).map(id => tasks.find(t => t.id === id)).filter(Boolean);
+  const known = [
+    `Nhiệm vụ thuộc nhóm “${project.name}”${project.course ? `, môn ${project.course}` : ""}.`,
+    `Hạn nộp phần này: ${formatDate(task.dueDate)}.`,
+    task.expectedOutput ? `Đầu ra cần có: ${task.expectedOutput}.` : "Nhiệm vụ chưa ghi đầu ra, nên hỏi nhóm trưởng trước khi viết.",
+    topic ? `Đề bài chung: ${topic.title}.` : "Nhóm chưa có đề bài trong ONTA.",
+    ...(before.length ? [`Phần liên quan cần xem: ${before.map(t => t.title).join(", ")}.`] : [])
+  ];
+  const ways = [
+    ["question", "Tôi chưa biết phải viết gì", "Ghi ra những câu phần bài cần trả lời. ONTA dùng các câu này để kiểm tra bài của bạn."],
+    ["library", "Tôi chưa có tài liệu", "Tìm trong Thư viện nhóm và lưu đoạn cần dùng làm nguồn."],
+    ["write", "Tôi có tài liệu, muốn bắt đầu viết", "Lưu nguồn bạn đang có rồi bắt đầu viết, chèn trích dẫn khi cần."]
+  ];
+  return (
+    <div className="wd-start">
+      <section className="wd-known">
+        <b>ONTA đã biết</b>
+        <ul>{known.map(k => <li key={k}>{k}</li>)}</ul>
+        {topic?.body && <details><summary>Xem đề bài</summary><p>{topic.body}</p></details>}
+      </section>
+      <b>Bắt đầu bằng một trong ba cách</b>
+      <div className="wd-ways">
+        {ways.map(([id, title, text]) => <button key={id} onClick={() => onPick(id)}><b>{title}</b><span>{text}</span></button>)}
+      </div>
+      <small>Chưa có AI: ONTA chưa tự phân tích phần bài, chưa tìm nguồn trên web và chưa viết nháp giúp bạn.</small>
+    </div>
+  );
+}
+
 export function WorkDesk({ project, task, onClose }) {
-  const { backend, actions, user, notify } = useApp();
+  const { backend, actions, user, notify, tasksByProject } = useApp();
   const canEdit = canWorkOn(project, task, user.id) && !["submitted", "approved"].includes(task.status);
   const [doc, setDoc] = useState(null);
   const [text, setText] = useDraft(`draft:${task.id}:desk`);
@@ -72,7 +104,9 @@ export function WorkDesk({ project, task, onClose }) {
   const [result, setResult] = useState(null);
   const [saved, setSaved] = useState("idle"); // idle | saving | saved | error
   const [busy, setBusy] = useState(false);
+  const [started, setStarted] = useState(false);
   const area = useRef(null);
+  const askBox = useRef(null);
   const timer = useRef(null);
   const loaded = useRef(false);
 
@@ -135,6 +169,13 @@ export function WorkDesk({ project, task, onClose }) {
     } catch { /* toast đã hiện */ } finally { setBusy(false); }
   };
 
+  const blank = canEdit && !started && !text.trim() && !questions.length && !sources.length;
+  const begin = way => {
+    setStarted(true);
+    if (way === "library") setPanel("library");
+    if (way === "write") { setPanel("sources"); setForm({}); }
+    if (way === "question") requestAnimationFrame(() => askBox.current?.focus());
+  };
   const previous = (doc?.versions || []).slice(-1)[0];
   const SAVE = { idle: "", saving: "Đang lưu…", saved: "Đã lưu", error: "Chưa lưu được, nội dung vẫn còn trên máy" };
   return createPortal(
@@ -145,7 +186,7 @@ export function WorkDesk({ project, task, onClose }) {
         <button className="btn btn-outline btn-small" onClick={onClose}>Đóng</button>
       </header>
       {!doc ? <span className="ad-skel wide" /> : (
-        <div className="wd-body">
+        blank ? <div className="wd-body one"><StartScreen project={project} task={task} tasks={tasksByProject[project.id] || []} onPick={begin} /></div> : <div className="wd-body">
           <section className="wd-main">
             {!canEdit && <p className="wd-ro">{task.status === "approved" ? "Bài đã duyệt, chỉ xem." : task.status === "submitted" ? "Bài đang chờ duyệt, chỉ xem." : "Chỉ người được giao mới sửa được phần này."}</p>}
             {task.expectedOutput && <p className="wd-goal"><b>Đầu ra:</b> {task.expectedOutput}</p>}
@@ -153,7 +194,7 @@ export function WorkDesk({ project, task, onClose }) {
               <b>Phần này cần trả lời</b>
               {questions.map((q, i) => <span key={q}>{q}{canEdit && <button aria-label={`Bỏ câu ${q}`} onClick={() => change({ questions: questions.filter((_, n) => n !== i) })}>×</button>}</span>)}
               {!questions.length && <small>Ghi ra những câu phần bài phải trả lời và giới hạn phạm vi. “Kiểm tra phần của tôi” sẽ đối chiếu với các câu này.</small>}
-              {canEdit && <form onSubmit={addQuestion}><input value={ask} onChange={e => setAsk(e.target.value)} placeholder="Ví dụ: Khách hàng mua hàng trên thiết bị nào?" aria-label="Thêm câu hỏi" /><button className="btn btn-outline btn-small" disabled={!ask.trim()}>Thêm</button></form>}
+              {canEdit && <form onSubmit={addQuestion}><input ref={askBox} value={ask} onChange={e => setAsk(e.target.value)} placeholder="Ví dụ: Khách hàng mua hàng trên thiết bị nào?" aria-label="Thêm câu hỏi" /><button className="btn btn-outline btn-small" disabled={!ask.trim()}>Thêm</button></form>}
             </div>
             <textarea ref={area} className="wd-editor" value={text} readOnly={!canEdit} onChange={e => change({ text: e.target.value })} placeholder="Viết phần bài của bạn ở đây. Chưa chắc chỗ nào thì ghi [cần bổ sung] để đánh dấu." aria-label="Nội dung phần bài" />
             {canEdit && (

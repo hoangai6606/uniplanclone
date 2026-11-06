@@ -456,7 +456,7 @@ const DEMOS = [
     problem: "Được giao một phần bài nhưng không biết bắt đầu từ đâu, nguồn nằm rải rác, không biết đã đủ để gửi nhóm trưởng chưa.",
     steps: [
       ["Bấm việc “Viết mục 3.2 – Hành vi người tiêu dùng” → Mở Bàn làm bài", "Viết bài ngay trong nhiệm vụ, không phải mở ứng dụng khác."],
-      ["Tab “Thư viện nhóm” bên phải → tìm “quyết định mua” → Lưu vào nguồn", "Đoạn tài liệu thành nguồn có số [1]. Bấm “Chèn vào bài” để đưa vào bài kèm trích dẫn."],
+      ["Bấm “Tôi chưa có tài liệu” → tìm “quyết định mua” → Lưu vào nguồn", "Đoạn tài liệu thành nguồn có số [1]. Bấm “Chèn vào bài” để đưa vào bài kèm trích dẫn."],
       ["Bấm “Kiểm tra phần của tôi”", "Nhận 1 trong 3 kết quả, chỉ rõ chỗ còn thiếu. Viết “bổ sung sau” vào bài để thấy ONTA bắt được."],
       ["Bấm “Nộp phần bài”", "Bài đi theo đúng quy trình nộp – duyệt, nhóm trưởng đọc ngay trong ONTA."],
       ["Tab “Công cụ” → Ôn tập → “Hồ sơ ôn tập của tôi”", "10 câu, 3 chủ đề do nhóm góp. Bạn thấy “Chương 2 · STP” Chưa vững (20%), “Chương 1” đã Vững, 3 câu đang sai và 2 lỗi đã sửa."],
