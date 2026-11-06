@@ -2397,33 +2397,7 @@ h1, h2, h3, .page-title, .card-title, .hero-title { letter-spacing: -0.01em; }
 /* ================================================================
    BẢN "VIP": thẻ Giờ về đích nền tối + trung tâm điều phối hằng ngày
    ================================================================ */
-.eta, .eta.tone-ok, .eta.tone-bad, .eta.tone-warn {
-  color: #eef0ff;
-  background:
-    radial-gradient(500px 220px at 85% -20%, rgba(124, 108, 246, .55), transparent 60%),
-    radial-gradient(400px 200px at 0% 120%, rgba(59, 130, 246, .35), transparent 60%),
-    linear-gradient(135deg, #1b1840 0%, #24205a 55%, #1d2a5c 100%);
-  border: 1px solid rgba(255,255,255,.08);
-  box-shadow: 0 18px 40px rgba(20, 18, 70, .28);
-}
-.eta.tone-bad { background: radial-gradient(500px 220px at 85% -20%, rgba(244, 63, 94, .45), transparent 60%), linear-gradient(135deg, #2a1330 0%, #3a1838 55%, #24205a 100%); }
-.eta-label, .eta-side span { color: rgba(238,240,255,.6); }
-.eta-sub { color: rgba(238,240,255,.85); }
-.eta-date { font-size: 38px; color: white !important; }
-.tone-ok .eta-date { background: linear-gradient(90deg, #6ee7b7, #a7f3d0); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
-.tone-bad .eta-date { background: linear-gradient(90deg, #fda4af, #fecdd3); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
-.tone-warn .eta-date { background: linear-gradient(90deg, #fcd34d, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
-.eta-pill { background: rgba(255,255,255,.1); box-shadow: none; color: #a7f3d0 !important; }
-.tone-bad .eta-pill { color: #fda4af !important; } .tone-warn .eta-pill { color: #fde68a !important; }
-.eta-side { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); }
-.eta-side b { color: white; }
-.eta .fc-track { background: rgba(255,255,255,.12); box-shadow: none; }
-.eta .fc-mark em { color: rgba(238,240,255,.7); }
-.eta .fc-mark.deadline { background: white; } .eta .fc-mark.deadline em { color: white; }
-.eta .fc-mark.safe em { color: #6ee7b7; }
-.eta .fc-mark.finish { border-color: #1b1840; }
-.eta .fc-mark.finish em { color: #c7d2fe; }
-.eta.tone-bad .fc-mark.finish em { color: #fda4af; }
+
 
 /* Trung tâm điều phối */
 .today-board { padding: 18px; background: white; border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }

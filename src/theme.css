@@ -1,0 +1,80 @@
+/* ONTA Education: bộ màu chung, nạp sau cùng nên ghi đè styles.css và v2.css.
+   Nguyên tắc: nền trung tính; xanh dương cho hành động chính; cam khi cần chú ý; đỏ chỉ cho lỗi quan trọng;
+   xanh lá cho kết quả đã xác nhận. Không dải chuyển màu, không bóng đổ lớn, không tô màu cả thẻ. */
+:root {
+  --primary: #2563eb; --primary-dark: #1d4ed8; --primary-soft: #eaf1ff;
+  --text: #172033; --muted: #566074; --border: #e4e7ec; --background: #f6f7f9;
+  --green: #15803d; --green-soft: #ecf8f1;
+  --yellow: #b45309; --yellow-soft: #fef5e7;
+  --orange: #b45309; --orange-soft: #fef5e7;
+  --red: #c2352b; --red-soft: #fdf0ee;
+  --crit: #c2352b; --crit-soft: #fdf0ee;
+  --blue: #2563eb; --blue-soft: #eaf1ff;
+  --purple: #5b50c8; --purple-soft: #f1effc;
+  --grad-primary: #2563eb;
+  --shadow: 0 1px 2px rgba(23, 32, 51, .05);
+  --shadow-lift: 0 1px 3px rgba(23, 32, 51, .08);
+}
+
+/* Nền và thẻ */
+.e-app { background: var(--background); background-image: none; }
+.e-app .card, .e-app .stat-card, .e-app .pt-card, .e-app .pt-locked { background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
+.e-app .card:hover, .e-app .stat-card:hover, .e-app .project-card:hover, .e-app .group-card:hover, .e-app .ann-card:hover { transform: none; box-shadow: none; border-color: #cfd5de; }
+.e-app .stat-card:hover .stat-icon { transform: none; }
+.e-top { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: var(--border); }
+.e-nav button.on { background: var(--primary-soft); }
+
+/* Nút: một kiểu nút chính, không bóng, không gradient */
+.btn-primary, .e-app .btn-primary, .e-btn.primary, .lp-btn.primary { color: #fff; background: var(--primary); box-shadow: none; }
+.btn-primary:hover, .e-app .btn-primary:hover, .e-btn.primary:hover { background: var(--primary-dark); box-shadow: none; filter: none; }
+.btn-danger, .e-app .btn-danger { color: var(--red); background: #fff; border: 1px solid #efc8c3; box-shadow: none; }
+.btn-danger:hover, .e-app .btn-danger:hover { background: var(--red-soft); }
+.btn-outline:hover, .btn-soft:hover { transform: none; }
+.btn-glass { color: var(--primary-dark); background: #fff; border: 1px solid var(--border); }
+
+/* Khối đầu trang: phẳng, không ảnh minh hoạ lớn */
+.e-app .page-hero { grid-template-columns: minmax(0, 1fr); padding: 20px 22px; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
+.e-app .page-hero::before { display: none; }
+.e-app .page-hero-art { display: none; }
+.e-app .hero-title { font-size: 22px; line-height: 1.3; }
+.e-app .hero-eyebrow { color: var(--muted); background: var(--background); box-shadow: none; }
+.e-app .hero-rose .hero-eyebrow { color: var(--yellow); background: var(--yellow-soft); }
+.e-app .page-strip { background: #fff; border: 1px solid var(--border); border-left: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
+
+/* Dự báo về đích: nền trắng, màu chỉ ở chữ và thanh tiến độ */
+.eta, .eta.tone-bad, .eta.tone-warn, .eta.tone-ok { color: var(--text); background: #fff; border: 1px solid var(--border); box-shadow: none; }
+.eta-date { font-size: 26px; color: var(--text); }
+.tone-bad .eta-date { color: var(--red); } .tone-ok .eta-date { color: var(--green); } .tone-warn .eta-date { color: var(--yellow); }
+.eta-side { background: var(--background); border: 0; box-shadow: none; }
+.eta-sub { color: var(--muted); }
+.eta-pill { background: var(--background); box-shadow: none; }
+.tone-bad .eta-pill i { animation: none; }
+.tone-warn .eta-pill { color: var(--yellow); }
+.forecast-strip, .forecast-strip.tone-bad, .forecast-strip.tone-warn, .forecast-strip.tone-ok { background: #fff; border-color: var(--border); }
+.fc-track { background: #e9edf2; box-shadow: none; }
+.fc-fill { background: var(--primary); } .tone-ok .fc-fill { background: var(--green); }
+.fc-mark.finish { border-color: #fff; box-shadow: none; }
+
+/* Thẻ xử lý: viền trung tính, chỉ một điểm nhấn */
+.route-card, .route-card.no-route { border: 1px solid var(--border); box-shadow: none; }
+.route-icon, .no-route .route-icon { color: var(--primary-dark); background: var(--primary-soft); }
+.late-plan, .late-plan.overdue { background: #fff; border: 1px solid var(--border); }
+.progress-bar, .progress-bar.contrib-bar-green { background: var(--primary); }
+.progress-bar.contrib-bar-green { background: var(--green); }
+.progress-bar.contrib-bar-red { background: var(--red); }
+.e-app input[type="checkbox"], .modal input[type="checkbox"], .wd input[type="checkbox"] { accent-color: var(--primary); }
+.sheet-bar i { background: var(--primary) !important; }
+
+/* Nhãn gói và thanh tab */
+.tab-tag { font-weight: 700; }
+.tab-tag.plus, .tier-b.plus { color: #1d4ed8; background: #eaf1ff; }
+.tab-tag.pro, .tier-b.pro { color: #4c43b0; background: #efedfb; }
+.e-app .tabs { border-color: var(--border); box-shadow: none; }
+.tab-count.red { color: var(--red); background: var(--red-soft); }
+.tab-count.blue { color: var(--primary-dark); background: var(--primary-soft); }
+
+/* Biểu tượng số liệu: trung tính */
+.e-app .stat-icon, .e-app .icon-yellow, .e-app .icon-blue, .e-app .icon-green { color: var(--muted); background: var(--background); }
+
+/* Xem trước chuyển động nhẹ, không nhấp nháy */
+.e-app .ni-bell { animation: none; }
