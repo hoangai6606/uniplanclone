@@ -253,7 +253,7 @@ export function WorkDesk({ project, task, onClose }) {
             {panel === "check" && (!result ? <p className="td-muted">Bấm “Kiểm tra phần của tôi” để đối chiếu bài với câu hỏi, đầu mục và nguồn. ONTA chỉ kiểm tra hình thức, không chấm điểm nội dung.</p> : (
               <div className="wd-result">
                 <div className={`wd-verdict ${result.verdict}`}><b>{VERDICT[result.verdict].label}</b><span>{VERDICT[result.verdict].text}</span></div>
-                <ul>{result.checks.map(c => <li key={c.label} className={c.ok ? "ok" : c.level}><b>{c.ok ? "✓" : c.level === "info" ? "i" : "!"} {c.label}</b>{c.detail && <span>{c.detail}</span>}</li>)}</ul>
+                <ul>{result.checks.map(c => <li key={c.label} className={c.ok ? "ok" : c.level}><b>{c.ok ? "✓" : c.level === "info" ? "i" : "!"} {c.ok ? c.label : c.problem}</b>{c.detail && <span>{c.detail}</span>}</li>)}</ul>
               </div>
             ))}
             {panel === "prev" && previous && <div className="wd-prev"><small>Nộp lúc {formatDateTime(previous.at)}</small><pre>{previous.text}</pre></div>}

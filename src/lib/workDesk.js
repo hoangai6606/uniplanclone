@@ -28,28 +28,29 @@ export function answered(question, text) {
 /** @returns {{ verdict: "ready"|"need"|"check", checks: Array<{ ok: boolean, level: "need"|"check"|"info", label: string, detail?: string }>, words: number }} */
 export function reviewPart({ text = "", questions = [], sources = [], checklist = [] }) {
   const checks = [];
-  const add = (ok, level, label, detail) => checks.push({ ok, level, label, detail });
+  // label: câu khi đạt; problem: câu khi chưa đạt, để không đọc ngược nghĩa
+  const add = (ok, level, label, detail, problem) => checks.push({ ok, level, label, detail, problem: problem || label });
   const words = wordCount(text);
 
-  add(words >= MIN_WORDS, "need", `Có nội dung (${words} từ)`, words < MIN_WORDS ? `Dưới ${MIN_WORDS} từ, phần bài có vẻ còn quá ngắn.` : "");
+  add(words >= MIN_WORDS, "need", `Có nội dung (${words} từ)`, words < MIN_WORDS ? `Dưới ${MIN_WORDS} từ, phần bài có vẻ còn quá ngắn.` : "", `Bài còn quá ngắn (${words} từ)`);
   const open = checklist.filter(c => !c.done);
-  add(!open.length, "need", "Hoàn thành các đầu mục đã xác nhận", open.length ? `Còn: ${open.map(c => c.text).join("; ")}` : "");
+  add(!open.length, "need", "Hoàn thành các đầu mục đã xác nhận", open.length ? `Còn: ${open.map(c => c.text).join("; ")}` : "", "Còn đầu mục chưa xong");
   const missed = questions.filter(q => !answered(q, text));
-  if (questions.length) add(!missed.length, "need", "Trả lời các câu hỏi của phần bài", missed.length ? `Chưa thấy nội dung về: ${missed.join("; ")}` : "");
+  if (questions.length) add(!missed.length, "need", "Trả lời các câu hỏi của phần bài", missed.length ? `Chưa thấy nội dung về: ${missed.join("; ")}` : "", "Chưa trả lời đủ câu hỏi của phần bài");
   const notes = text.match(PLACEHOLDER) || [];
-  add(!notes.length, "need", "Không còn ghi chú dang dở", notes.length ? `Còn “${[...new Set(notes.map(n => n.trim()))].slice(0, 3).join("”, “")}”` : "");
+  add(!notes.length, "need", "Không còn ghi chú dang dở", notes.length ? `Còn “${[...new Set(notes.map(n => n.trim()))].slice(0, 3).join("”, “")}”` : "", "Còn ghi chú dang dở");
 
   const cited = [...text.matchAll(CITE)].map(m => Number(m[1]));
   const ghost = [...new Set(cited.filter(n => n < 1 || n > sources.length))];
-  add(!ghost.length, "check", "Trích dẫn khớp danh sách nguồn", ghost.length ? `Không có nguồn số ${ghost.join(", ")}.` : "");
+  add(!ghost.length, "check", "Trích dẫn khớp danh sách nguồn", ghost.length ? `Không có nguồn số ${ghost.join(", ")}.` : "", "Trích dẫn không khớp danh sách nguồn");
   // Trích dẫn thường đặt cuối đoạn nên một câu có số được tính là có nguồn nếu 2 câu kế tiếp có ghi nguồn
   const parts = sentences(text);
   const uncited = parts.filter((s, i) => FIGURE.test(s) && !parts.slice(i, i + 3).some(x => /\[\d+\]/.test(x)));
-  add(!uncited.length, "check", "Số liệu có nguồn", uncited.length ? `${uncited.length} câu có số liệu chưa ghi nguồn, ví dụ: “${clip(uncited[0])}”` : "");
+  add(!uncited.length, "check", "Số liệu có nguồn", uncited.length ? `${uncited.length} câu có số liệu chưa ghi nguồn, ví dụ: “${clip(uncited[0])}”` : "", "Số liệu chưa có nguồn");
   const weak = sources.filter(s => !s.url && !s.libraryDocId);
-  add(!weak.length, "check", "Nguồn mở lại được", weak.length ? `Thiếu đường dẫn: ${weak.map(s => s.title).join("; ")}` : "");
+  add(!weak.length, "check", "Nguồn mở lại được", weak.length ? `Thiếu đường dẫn: ${weak.map(s => s.title).join("; ")}` : "", "Nguồn chưa mở lại được");
   const unused = sources.filter((_, i) => !cited.includes(i + 1));
-  if (sources.length) add(!unused.length, "info", "Dùng hết nguồn đã lưu", unused.length ? `Chưa dùng trong bài: ${unused.map(s => s.title).join("; ")}` : "");
+  if (sources.length) add(!unused.length, "info", "Dùng hết nguồn đã lưu", unused.length ? `Chưa dùng trong bài: ${unused.map(s => s.title).join("; ")}` : "", "Có nguồn chưa dùng");
   const fixes = reviewDocument(text).filter(i => i.fix !== null).length;
   add(!fixes, "info", "Trình bày", fixes ? `${fixes} lỗi nhỏ về dấu câu, viết tắt. Mở Sửa tài liệu trong Thư viện để rà.` : "");
 

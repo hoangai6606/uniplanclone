@@ -10,6 +10,7 @@ import { useDraft } from "../lib/draft.js";
 import { canUse } from "../lib/plans.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { WorkDesk } from "./WorkDesk.jsx";
+import { ReviewNotes } from "./Delivery.jsx";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
 
 /** Lịch sử bàn giao + duyệt của một công việc. */
@@ -193,6 +194,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
                 : <ExternalLink href={task.handoffs[task.handoffs.length - 1].url} className="btn btn-soft">↗ Mở bản bàn giao mới nhất</ExternalLink>}
             </p>
           )}
+          {canUse("group_delivery", plan) && <ReviewNotes project={project} task={task} onUse={t => setNote(n => (n ? `${n}\n${t}` : t))} />}
           <label htmlFor="rv-note">Nhận xét</label>
           <textarea id="rv-note" autoFocus value={note} onChange={e => setNote(e.target.value)} placeholder="Bắt buộc khi yêu cầu sửa. VD: Thêm nguồn số liệu cho biểu đồ 2" />
           {error && <div className="form-error">{error}</div>}
@@ -206,7 +208,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
       <h4 className="section-label">Yêu cầu công việc</h4>
       {task.status === "help" && task.helpNote && <div className="callout callout-purple"><strong>Cần hỗ trợ:</strong> {task.helpNote}</div>}
-      {lastChange && <div className="callout callout-red"><strong>{leaderName} yêu cầu sửa:</strong> {lastChange.comment || "(không ghi chú)"}</div>}
+      {lastChange && <div className="callout callout-red"><strong>{leaderName} yêu cầu sửa:</strong> <span className="td-fix">{lastChange.comment || "(không ghi chú)"}</span></div>}
       {task.expectedOutput
         ? <div className="output-box"><span>Đầu ra cần bàn giao</span>{task.expectedOutput}<small className="output-rule">Việc chỉ tính hoàn thành khi đã nộp file/link kết quả và nhóm trưởng duyệt.</small></div>
         : <p className="td-muted">Chưa ghi rõ đầu ra.{isLeader ? " Thêm đầu ra để thành viên biết thế nào là xong." : ` Hỏi ${leaderName} nếu chưa rõ cần làm gì.`}</p>}
