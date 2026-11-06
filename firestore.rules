@@ -71,6 +71,10 @@ service cloud.firestore {
       match /personal/{id} {
         allow read, write: if signedIn() && request.auth.uid == uid;
       }
+      // Sổ học tập cá nhân: GPA, kỳ thi, ghi chú, flashcard, chỉ chủ tài khoản đọc và ghi
+      match /notebook/{id} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
       // Kết quả ôn tập riêng của từng người (Study Engine – Plus)
       match /study/{pid} {
         allow read: if signedIn() && request.auth.uid == uid;

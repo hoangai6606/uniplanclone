@@ -8,8 +8,8 @@ import { normalizeUrl, isValidUrl, linkKind } from "../lib/utils.js";
 import { ScoreRing, NudgeButton, NudgeHistory, CheckInPanel, Checklist } from "./Rescue.jsx";
 import { useDraft } from "../lib/draft.js";
 import { canUse } from "../lib/plans.js";
+import { navigate } from "../lib/router.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
-import { WorkDesk } from "./WorkDesk.jsx";
 import { ReviewNotes, HandoverPanel } from "./Delivery.jsx";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
 
@@ -55,9 +55,9 @@ export function HandoffTimeline({ project, task }) {
 }
 
 export default function TaskDetail({ project, task, onClose, checkin = false }) {
-  const { user, actions, tasksByProject, openModal, forecasts } = useApp();
+  const { user, actions, tasksByProject, openModal, closeModal, forecasts } = useApp();
   const plan = useGroupPlan("project", project.id);
-  const [desk, setDesk] = useState(false);
+  const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}`); };
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
@@ -152,9 +152,8 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
         </div>
       </section>
 
-      {desk && <WorkDesk project={project} task={task} onClose={() => setDesk(false)} />}
       {role !== "teacher" && (canWork || isLeader || latestDraft) && canUse("work_desk", plan) && (
-        <button className="td-desk" onClick={() => setDesk(true)}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở Bàn làm bài" : "Xem bài trong Bàn làm bài"}</b><span>Viết phần bài, lưu nguồn, tự kiểm tra rồi nộp ngay tại đây</span></button>
+        <button className="td-desk" onClick={openDesk}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở Bàn làm bài" : "Xem bài trong Bàn làm bài"}</b><span>Viết phần bài, lưu nguồn, tự kiểm tra rồi nộp</span></button>
       )}
 
       {role !== "teacher" && !isDone(task) && (canWork || isLeader) && (
@@ -201,7 +200,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
           {task.handoffs?.length > 0 && (
             <p style={{ marginBottom: 10 }}>
               {latestDraft
-                ? <button type="button" className="btn btn-soft" onClick={() => setDesk(true)}>Đọc bài trong Bàn làm bài</button>
+                ? <button type="button" className="btn btn-soft" onClick={openDesk}>Đọc bài trong Bàn làm bài</button>
                 : <ExternalLink href={task.handoffs[task.handoffs.length - 1].url} className="btn btn-soft">↗ Mở bản bàn giao mới nhất</ExternalLink>}
             </p>
           )}

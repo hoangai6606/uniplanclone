@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { Card, Empty, Progress, Tabs, StatusBadge, Avatar, ExternalLink, Field } from "../components/ui.jsx";
+import { Card, Empty, Progress, StatusBadge, Avatar, ExternalLink, Field } from "../components/ui.jsx";
 import { RiskCard, Contribution, printContribution } from "../components/Shared.jsx";
 import { HandoffTimeline } from "../components/TaskDetail.jsx";
 import { navigate, useRoute } from "../lib/router.js";
@@ -19,6 +19,8 @@ import { LibraryRoom, ChangeControl } from "../components/LibraryTools.jsx";
 import { dissolveImpact, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { FeedbackFix } from "../components/Delivery.jsx";
 import { canUse } from "../lib/plans.js";
+import { GroupOverview } from "../components/GroupOverview.jsx";
+import { Glyph, RowMenu } from "../components/Glyph.jsx";
 
 // ================= Tổng quan =================
 function Overview({ project, tasks, role }) {
@@ -385,17 +387,20 @@ export default function ProjectDetail({ id }) {
   const fc = forecasts[id];
   // 6 tab gọn; tên tab cũ vẫn dẫn tới đúng chỗ (link trong thông báo, nút "Xem Gantt"...)
   const tabs = [
-    { id: "overview", label: "Tổng quan" },
-    { id: "tasks", label: "Bảng việc", count: tasks.filter(t => !isDone(t)).length },
+    { id: "overview", label: "Tổng quan", icon: "home" },
+    { id: "workspace", label: "Tài liệu", count: (project.materials || []).length, icon: "folder" },
+    { id: "members", label: "Thành viên", icon: "users" },
+    { id: "activity", label: "Lịch sử hoạt động", icon: "clock" },
+    { id: "tasks", label: "Bảng việc", count: tasks.filter(t => !isDone(t)).length, icon: "list" },
     role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
-    { id: "workspace", label: "Tài liệu", count: (project.materials || []).length },
     role !== "teacher" && { id: "studio", label: "Hoàn thiện bài", tag: "Pro" },
     role !== "teacher" && { id: "tools", label: "Công cụ" },
-    { id: "contribution", label: "Đóng góp" },
-    { id: "members", label: "Thành viên" }
+    { id: "contribution", label: "Đóng góp" }
   ].filter(Boolean);
-  const ALIAS = { gantt: "tasks", activity: "members", settings: "members" };
+  const PILLS = 5; // 5 tab hiện sẵn, còn lại nằm trong nút Khác
+  const goTab = t => navigate(`/projects/${id}?tab=${t}`, { replace: true });
+  const ALIAS = { gantt: "tasks", settings: "members" };
   const wanted = ALIAS[query.tab] || query.tab;
   // Tab gộp: link cũ như ?tab=library vẫn mở đúng mục con
   const parent = Object.keys(SUBTABS).find(k => k === wanted || SUBTABS[k].some(([sub]) => sub === wanted)) || wanted;
@@ -404,23 +409,39 @@ export default function ProjectDetail({ id }) {
 
   return (
     <>
-      <button className="back-link" onClick={() => navigate("/projects")}>← Các nhóm</button>
-      <div className="detail-heading">
-        <div style={{ minWidth: 0 }}>
-          <h2 className="detail-title">{project.name} <TierBadge plan={plan} /></h2>
-          <div className="detail-subtitle">{project.course && <>{project.course} · </>}{project.description || "Chưa có mô tả"} · Bạn là <b>{ROLE[role]}</b></div>
+      <nav className="gp-crumb" aria-label="Đường dẫn"><button onClick={() => navigate("/projects")}>Nhóm của tôi</button><span>›</span><b>Chi tiết nhóm</b></nav>
+      <section className="pt gp-head">
+        <div className="pt-t">
+          <h1>{project.name} <Glyph name="users" size={24} className="gp-ic" /></h1>
+          <p>{project.course ? `Nhóm học môn ${project.course}` : "Nhóm học tập"} <TierBadge plan={plan} /></p>
         </div>
-        <div className="detail-actions">
-          <button className="btn btn-outline" onClick={() => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }}>In bảng đóng góp</button>
-          {role === "leader" && <button className="btn btn-outline" onClick={() => navigate(`/projects/${id}?tab=settings`, { replace: true })}>Mời thành viên</button>}
-          {role === "leader" && <button className="btn btn-primary" onClick={() => openModal("taskForm", { project })}>+ Giao việc</button>}
+        <img src="/art/hero-group.png" alt="" />
+        <div className="gp-acts">
+          {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
+          <RowMenu items={[
+            role === "leader" && ["Giao việc", () => openModal("taskForm", { project })],
+            role === "leader" && ["Mời thành viên", () => goTab("settings")],
+            ["Mở Bàn làm bài", () => navigate(`/bai-nhom/${id}`)],
+            ["In bảng đóng góp", () => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }]
+          ]} />
         </div>
+      </section>
+
+      <div className="gp-tabs" role="tablist">
+        {tabs.slice(0, PILLS).map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => goTab(t.id)}><Glyph name={t.icon} size={15} />{t.label}{t.count > 0 && <em>{t.count}</em>}</button>)}
+        <span className={`gp-more ${tabs.slice(PILLS).some(t => t.id === tab) ? "on" : ""}`}>
+          <small>{tabs.slice(PILLS).find(t => t.id === tab)?.label || "Khác"}</small>
+          <RowMenu items={tabs.slice(PILLS).map(t => [`${t.label}${t.count > 0 ? ` (${t.count})` : ""}`, () => goTab(t.id)])} />
+        </span>
       </div>
 
-      <Tabs tabs={tabs} active={tab} onChange={t => navigate(`/projects/${id}?tab=${t}`, { replace: true })} />
-
       <div className="tab-panel">
-        {tab === "overview" && <Overview project={project} tasks={tasks} role={role} />}
+        {tab === "overview" && (
+          <>
+            <GroupOverview project={project} tasks={tasks} role={role} onTab={goTab} />
+            <details className="room-more gp-extra"><summary><b>Dự báo về đích và bài nộp cuối</b><span>Tiến trình nhóm, việc sắp đến hạn, link bài nộp</span></summary><Overview project={project} tasks={tasks} role={role} /></details>
+          </>
+        )}
         {tab === "tasks" && <Card><TaskSheet key={query.tab} project={project} tasks={tasks} role={role} initialView={query.tab === "gantt" ? "gantt" : "sheet"} /></Card>}
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
@@ -442,13 +463,8 @@ export default function ProjectDetail({ id }) {
             <Contribution project={project} readOnly={role === "teacher"} />
           </Card>
         )}
-        {tab === "members" && (
-          <>
-            {role !== "teacher" && <Settings project={project} role={role} />}
-            <div style={{ height: 18 }} />
-            <Activity project={project} />
-          </>
-        )}
+        {tab === "members" && (role !== "teacher" ? <Settings project={project} role={role} /> : <Empty>Giảng viên xem danh sách thành viên ở phần Tổng quan.</Empty>)}
+        {tab === "activity" && <Activity project={project} />}
       </div>
     </>
   );

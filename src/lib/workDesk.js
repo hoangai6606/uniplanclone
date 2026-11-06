@@ -69,3 +69,60 @@ export function insertAt(text, at, snippet) {
   const glue = before && !/\s$/.test(before) ? " " : "";
   return { text: `${before}${glue}${snippet}${text.slice(pos)}`, cursor: pos + glue.length + snippet.length };
 }
+
+// Dòng tài liệu tham khảo theo APA, dựng từ thông tin người dùng đã nhập cho nguồn
+export function apaEntry(s) {
+  const origin = String(s.origin || "").trim();
+  const year = origin.match(/\b(19|20)\d{2}\b/)?.[0];
+  const author = origin.replace(/\b(19|20)\d{2}\b/, "").replace(/[\s,.;()-]+$/, "").replace(/^[\s,.;()-]+/, "");
+  const title = String(s.title || "").trim().replace(/\.$/, "");
+  const head = author ? `${author}. (${year || "không rõ năm"}). ${title}.` : `${title}. (${year || "không rõ năm"}).`;
+  return s.url ? `${head} ${s.url}` : head;
+}
+
+const REF_HEAD = "## Tài liệu tham khảo";
+const REF_BLOCK = /\n*## Tài liệu tham khảo[\s\S]*$/;
+/** Thay mục tài liệu tham khảo cuối bài bằng danh sách APA mới, giữ đúng số [n]. */
+export function withReferences(text, sources) {
+  const body = String(text).replace(REF_BLOCK, "").trimEnd();
+  if (!sources.length) return body;
+  return `${body}\n\n${REF_HEAD}\n${sources.map((s, i) => `[${i + 1}] ${apaEntry(s)}`).join("\n")}\n`;
+}
+
+const plainWords = s => (String(s).normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+const SPAN = 6;
+const shingles = s => { const w = plainWords(s); return Array.from({ length: Math.max(0, w.length - SPAN + 1) }, (_, i) => w.slice(i, i + SPAN).join(" ")); };
+
+/** Câu trong bài trùng nguyên văn với nguồn của nhóm. Chỉ so với nguồn đã có trong ONTA, không so với Internet. */
+export function overlapCheck(text, refs) {
+  const body = String(text).replace(REF_BLOCK, "");
+  const lib = refs.map(r => ({ title: r.title, set: new Set(shingles(r.text)) })).filter(r => r.set.size);
+  const list = sentences(body);
+  const out = [];
+  list.forEach((sentence, i) => {
+    const own = shingles(sentence);
+    if (!own.length) return;
+    const best = lib.map(r => ({ title: r.title, share: own.filter(x => r.set.has(x)).length / own.length })).sort((a, b) => b.share - a.share)[0];
+    if (!best || best.share < 0.5) return;
+    out.push({ sentence: clip(sentence, 110), title: best.title, share: Math.round(best.share * 100), cited: /\[\d+\]/.test(sentence) || /^\s*\[\d+\]/.test(list[i + 1] || "") });
+  });
+  return { checked: list.length, sources: lib.length, hits: out };
+}
+
+const STYLE = [
+  ["Thừa khoảng trắng giữa các từ", /[^\s] {2,}[^\s]/g],
+  ["Khoảng trắng trước dấu câu", / +[,.;:!?](?=\s|$)/gm],
+  ["Thiếu khoảng trắng sau dấu câu", /[\p{L}][,;:](?=[\p{L}])|[\p{Ll}][.!?](?=[\p{Lu}])/gu],
+  ["Lặp từ liền nhau", /(?<![\p{L}\p{N}])([\p{L}]{2,})\s+\1(?![\p{L}\p{N}])/giu],
+  ["Câu không viết hoa chữ đầu", /[.!?]\s+\p{Ll}/gu]
+];
+/** Lỗi trình bày nhận ra được bằng quy tắc. Không phải kiểm tra chính tả tiếng Việt đầy đủ. */
+export function styleIssues(text) {
+  const body = String(text).replace(REF_BLOCK, "");
+  return STYLE.map(([label, re]) => ({ label, count: (body.match(re) || []).length, sample: clip((body.match(re) || [""])[0].trim(), 40) })).filter(x => x.count);
+}
+/** Sửa các lỗi khoảng trắng chắc chắn đúng, không đổi chữ. */
+export const tidyText = text => String(text).replace(/([^\s]) {2,}(?=[^\s])/g, "$1 ").replace(/ +([,.;:!?])(?=\s|$)/gm, "$1").replace(/([\p{L}][,;:])(?=[\p{L}])/gu, "$1 ");
+
+/** Bỏ dấu định dạng của ô viết và mục tham khảo riêng khi ghép bài ra Word. */
+export const plainDraft = text => String(text).replace(REF_BLOCK, "").replace(/^#{1,6}\s+/gm, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/~~(.+?)~~/g, "$1").replace(/<\/?u>/g, "").replace(/(^|\s)\*([^*\n]+)\*/g, "$1$2").trim();

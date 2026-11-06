@@ -120,16 +120,19 @@ function GroupNav({ path }) {
 // Menu dọc bên trái: chọn không gian, 5 mục chính, thẻ gói Pro
 function Sidebar() {
   const { user, projects, myTasks } = useApp();
-  const { path, query } = useRoute();
+  const { path } = useRoute();
+  const [theme, toggleTheme] = useTheme();
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
   const teacherOnly = isTeacher && projects.every(p => roleOf(p, user.id) === "teacher");
-  // Bài nhóm mở phần làm bài của nhóm có deadline gần nhất; chưa có nhóm thì về danh sách nhóm
-  const nearest = projects.filter(p => roleOf(p, user.id) !== "teacher").sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))[0];
-  const target = p => (p === "/" ? "/app/education" : p === "/bai-nhom" ? (nearest ? `/projects/${nearest.id}?tab=studio` : "/projects") : p);
+  // Bài nhóm mở nhóm vừa làm, chưa có thì nhóm có deadline gần nhất; chưa có nhóm thì về danh sách nhóm
+  const mine = projects.filter(p => roleOf(p, user.id) !== "teacher").sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
+  let last = null;
+  try { last = localStorage.getItem(`onta_work_${user.id}`); } catch { /* bỏ qua */ }
+  const nearest = mine.find(p => p.id === last) || mine[0];
+  const target = p => (p === "/" ? "/app/education" : p === "/bai-nhom" ? (nearest ? `/bai-nhom/${nearest.id}` : "/projects") : p);
   const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && ["/tasks", "/bai-nhom"].includes(n.path))).map(n => ({ ...n, go: () => navigate(target(n.path)) }));
   const need = myTasks.filter(t => !isDone(t) && (["changes", "help"].includes(t.status) || (t.dueDate && t.dueDate < todayStr() && t.status !== "submitted"))).length;
-  const inWork = path.startsWith("/projects/") && ["studio", "requirements", "feedback"].includes(query.tab);
-  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/bai-nhom" ? inWork : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) && !inWork : path.startsWith(p));
+  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
   return (
     <aside className="e-side">
       <SpaceSwitcher current="education" brand />
@@ -149,9 +152,17 @@ function Sidebar() {
           <button onClick={() => navigate("/bang-gia")}>Nâng cấp ngay →</button>
         </div>
       )}
+      <button className="e-theme" onClick={toggleTheme} aria-pressed={theme === "dark"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><b>{theme === "dark" ? "Chế độ sáng" : "Chế độ tối"}</b></button>
       <BottomNav items={nav} active={active} />
     </aside>
   );
+}
+
+// Chế độ tối: nhớ lựa chọn trên máy này
+function useTheme() {
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem("onta_theme") || "light"; } catch { return "light"; } });
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem("onta_theme", theme); } catch { /* bỏ qua */ } }, [theme]);
+  return [theme, () => setTheme(t => (t === "dark" ? "light" : "dark"))];
 }
 
 // Ảnh đại diện góc trên: tài khoản, bảng giá, quản trị, đăng xuất

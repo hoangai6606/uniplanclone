@@ -127,6 +127,11 @@ export const backend = {
   async savePreferences(userId, prefs) {
     try { await setDoc(doc(fs, "users", userId), { preferences: prefs }, { merge: true }); } catch { /* không chặn người dùng nếu lỗi mạng */ }
   },
+  // Sổ học tập cá nhân: chỉ chủ tài khoản đọc được
+  watchNotebook(userId, cb) {
+    return onSnapshot(doc(fs, "users", userId, "notebook", "main"), snap => cb(snap.exists() ? snap.data() : null), () => cb(null));
+  },
+  async saveNotebook(userId, data) { await setDoc(doc(fs, "users", userId, "notebook", "main"), data); },
   watchPreferences(userId, cb) {
     return onSnapshot(doc(fs, "users", userId), snap => cb(snap.data()?.preferences || {}), () => cb({}));
   },

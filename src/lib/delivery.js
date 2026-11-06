@@ -1,6 +1,7 @@
 // Pro – Hoàn thiện bài nhóm: nhận xét trước khi duyệt, bàn giao cứu bài, góp ý thành việc sửa, ghép bài và bảng lỗi cuối.
 // Hàm thuần, không AI: chỉ nói điều dữ liệu cho thấy, không chấm điểm bài.
 import { searchLibrary } from "./docTools.js";
+import { plainDraft } from "./workDesk.js";
 import { reviewPart, answered, draftNotes, VERDICT } from "./workDesk.js";
 
 const hasText = d => Boolean(String(d?.text || "").trim());
@@ -77,7 +78,7 @@ export function mergeParts(sections, drafts = {}) {
     const d = drafts[task.id];
     if (!hasText(d)) return { task, text: "" };
     const list = d.sources || [];
-    const text = d.text.replace(/\[(\d+)\]/g, (whole, n) => { const s = list[Number(n) - 1]; return s ? `[${indexOf(s)}]` : whole; });
+    const text = plainDraft(d.text).replace(/\[(\d+)\]/g, (whole, n) => { const s = list[Number(n) - 1]; return s ? `[${indexOf(s)}]` : whole; });
     return { task, text };
   });
   return { parts, sources };

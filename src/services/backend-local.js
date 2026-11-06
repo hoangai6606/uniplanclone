@@ -212,6 +212,8 @@ export const backend = {
     setSession(null);
   },
 
+  watchNotebook(userId, cb) { return subscribe(() => clone(db.notebook?.[userId] || null), cb); },
+  async saveNotebook(userId, data) { (db.notebook ||= {})[userId] = clone(data); persist(); },
   watchPreferences(userId, cb) { return subscribe(() => clone(db.users[userId]?.preferences || {}), cb); },
   async callNudgeServer() { throw new Error("Chế độ demo không có máy chủ nhắc việc – thử trên bản chạy thật."); },
   async savePreferences(userId, prefs) {

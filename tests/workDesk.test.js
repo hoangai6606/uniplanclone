@@ -66,3 +66,35 @@ test("chèn trích dẫn đúng vị trí con trỏ", () => {
   assert.equal(insertAt("Ab", null, "c").text, "Ab c");
   assert.equal(insertAt("", 0, "c").text, "c");
 });
+
+import { apaEntry, withReferences, overlapCheck, styleIssues, tidyText, plainDraft } from "../src/lib/workDesk.js";
+test("APA dựng từ tác giả, năm, tên, đường dẫn", () => {
+  assert.equal(apaEntry({ title: "Báo cáo TMĐT", origin: "Bộ Công Thương, 2025", url: "https://a.vn" }), "Bộ Công Thương. (2025). Báo cáo TMĐT. https://a.vn");
+  assert.equal(apaEntry({ title: "Ghi chú lớp" }), "Ghi chú lớp. (không rõ năm).");
+});
+test("mục tham khảo được thay, không nhân đôi", () => {
+  const once = withReferences("Nội dung [1].", [{ title: "A", origin: "B, 2020" }]);
+  const twice = withReferences(once, [{ title: "A", origin: "B, 2020" }, { title: "C" }]);
+  assert.equal(twice.match(/Tài liệu tham khảo/g).length, 1);
+  assert.match(twice, /\[2\] C\./);
+});
+test("bắt câu chép nguyên văn nguồn và phân biệt đã trích dẫn", () => {
+  const source = "Quy trình quyết định mua gồm năm bước từ nhận biết nhu cầu đến hành vi sau mua của khách hàng";
+  const r = overlapCheck("Quy trình quyết định mua gồm năm bước từ nhận biết nhu cầu đến hành vi sau mua của khách hàng. Nhóm tự đánh giá kết quả khảo sát theo cách riêng của mình trong tháng này.", [{ title: "Nguồn A", text: source }]);
+  assert.equal(r.hits.length, 1);
+  assert.equal(r.hits[0].title, "Nguồn A");
+  assert.equal(r.hits[0].cited, false);
+  assert.equal(overlapCheck(source + " [1].", [{ title: "A", text: source }]).hits[0].cited, true);
+  assert.equal(overlapCheck("Nhóm tự viết câu này hoàn toàn khác với mọi nguồn đã có trong thư viện.", [{ title: "A", text: source }]).hits.length, 0);
+});
+test("lỗi trình bày và tự sửa khoảng trắng", () => {
+  const labels = styleIssues("Bài  viết này , rất rất hay. tiếp theo").map(x => x.label);
+  assert.ok(labels.includes("Thừa khoảng trắng giữa các từ"));
+  assert.ok(labels.includes("Khoảng trắng trước dấu câu"));
+  assert.ok(labels.includes("Lặp từ liền nhau"));
+  assert.ok(labels.includes("Câu không viết hoa chữ đầu"));
+  assert.equal(tidyText("Bài  viết này , hay"), "Bài viết này, hay");
+});
+test("ghép bài bỏ dấu định dạng", () => {
+  assert.equal(plainDraft("## Mở đầu\n**đậm** và *nghiêng* <u>gạch</u>\n\n## Tài liệu tham khảo\n[1] A"), "Mở đầu\nđậm và nghiêng gạch");
+});

@@ -27,6 +27,21 @@ const PATHS = {
   arrow: "M5 12h14M13 6l6 6-6 6",
   back: "M19 12H5M11 6l-6 6 6 6",
   target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9zM12 12.5a.5.5 0 100-1 .5.5 0 000 1z",
+  pen: "M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4",
+  upload: "M12 16V5M7.500 9.500L12 5l4.500 4.500M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3",
+  home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
+  folder: "M3 7a2 2 0 012-2h4l2 3h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z",
+  comment: "M21 12a8 8 0 01-11.700 7.100L4 20l1-4.600A8 8 0 1121 12z",
+  tag: "M12 12a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM12 12v.5a3 3 0 006 0V9a6 6 0 10-2.400 7.500",
+  clip: "M20 11l-8.500 8.500a5 5 0 01-7-7L13 4a3.300 3.300 0 014.700 4.700l-8.500 8.500a1.700 1.700 0 01-2.400-2.400L14.500 7",
+  save: "M5 4h11l4 4v11a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM8 4v5h7V4M8 20v-6h8v6",
+  send: "M21 3L3 10.500l7 3 3 7zM10 13.500L21 3",
+  play: "M7 4.500v15l12-7.500z",
+  pause: "M8 5v14M16 5v14",
+  reload: "M4 12a8 8 0 0114-5.300L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.300L4 15M4 20v-5h5",
+  note: "M6 3h12a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2zM14 21v-6h6M8 8h8M8 12h5",
+  layers: "M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5",
+  map: "M12 9a3 3 0 100-6 3 3 0 000 6zM5 21a3 3 0 100-6 3 3 0 000 6zM19 21a3 3 0 100-6 3 3 0 000 6zM10.500 8.500L6.500 15.500M13.500 8.500l4 7",
   link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1-1"
 };
 
@@ -36,6 +51,8 @@ export function Glyph({ name, size = 18, stroke = 2, className = "" }) {
 
 // Ô biểu tượng tròn nhiều lớp ở các thẻ số
 export const StatIcon = ({ name, tone }) => <i className={`si ${tone}`}><span><Glyph name={name} size={16} stroke={2.6} /></span></i>;
+
+export const Soon = () => <em className="soon">Sắp có</em>;
 
 export function StatTile({ icon, tone, value, label, onClick, title }) {
   return (
@@ -61,7 +78,7 @@ export function PageTop({ title, text, art, children }) {
 }
 
 // Nút ba chấm mở danh sách thao tác của một dòng
-export function RowMenu({ items }) {
+export function RowMenu({ items, label }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -71,7 +88,7 @@ export function RowMenu({ items }) {
   }, []);
   return (
     <span className="rm" ref={ref} onClick={e => e.stopPropagation()}>
-      <button aria-label="Thao tác khác" aria-expanded={open} onClick={() => setOpen(o => !o)}>⋯</button>
+      {label ? <button className="rm-label" aria-expanded={open} onClick={() => setOpen(o => !o)}>{label}</button> : <button aria-label="Thao tác khác" aria-expanded={open} onClick={() => setOpen(o => !o)}>⋯</button>}
       {open && <span className="rm-list">{items.filter(Boolean).map(([label, fn, danger]) => <button key={label} className={danger ? "danger" : ""} onClick={() => { setOpen(false); fn(); }}>{label}</button>)}</span>}
     </span>
   );
@@ -90,7 +107,7 @@ export function Donut({ value, label, size = 112 }) {
 
 // Đường xu hướng: values là số thật theo từng mốc trong labels, null là mốc chưa tới
 export function Trend({ values, labels, unit = "" }) {
-  const w = 420, h = 150, left = 8, right = 8, top = 26, bottom = 24;
+  const w = 420, h = 150, left = 20, right = 20, top = 26, bottom = 24;
   const max = Math.max(1, ...values.filter(v => v !== null));
   const x = i => left + (i * (w - left - right)) / Math.max(1, values.length - 1);
   const y = v => top + (1 - v / max) * (h - top - bottom);

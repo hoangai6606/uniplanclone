@@ -18,6 +18,7 @@ import RescuePage from "./pages/RescuePage.jsx";
 import TeacherPage from "./pages/TeacherPage.jsx";
 import DocsPage from "./pages/DocsPage.jsx";
 import StudyPage from "./pages/StudyPage.jsx";
+import GroupWork from "./pages/GroupWork.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 
@@ -69,12 +70,14 @@ function resolve(path, user) {
   if (path === "/tasks") return { bare: true, el: <MyTasks /> };
   if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: <Projects /> };
   if (path === "/docs") return { title: "Tủ tài liệu", subtitle: "Đề bài từ giảng viên, tài liệu nhóm và mọi tệp – tìm trong 1 giây.", el: <DocsPage /> };
-  if (path === "/study") return { title: "Góc học tập", subtitle: "Hẹn giờ tập trung, đếm ngược kỳ thi và tính GPA – tiện ích riêng cho sinh viên.", el: <StudyPage /> };
+  if (path === "/study") return { bare: true, el: <StudyPage /> };
   if (path === "/calendar") return { title: "Lịch", subtitle: "Mọi hạn chót và mốc bàn giao trong một lịch.", el: <CalendarPage /> };
   if (path === "/rescue") return { title: "Cứu tiến độ", subtitle: "Về đích ngày nào, kẹt ở đâu, và đường nhanh hơn để kịp deadline.", el: <RescuePage /> };
   if (path === "/teacher") return { title: "Teacher View", subtitle: "Tổng quan tiến độ và bài nộp của các nhóm.", el: <TeacherPage /> };
   const m = match("/projects/:id", path);
-  if (m) return { title: "Chi tiết nhóm", subtitle: "Công việc, tài liệu, bàn giao và cảnh báo của nhóm.", el: <ProjectDetail id={m.id} /> };
+  if (m) return { bare: true, el: <ProjectDetail id={m.id} /> };
+  const w = match("/bai-nhom/:id", path);
+  if (w) return { bare: true, el: <GroupWork id={w.id} /> };
   return { title: "Không tìm thấy trang", subtitle: "", el: <Dashboard /> };
 }
 

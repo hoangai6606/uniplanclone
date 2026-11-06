@@ -106,7 +106,12 @@ export function buildShowcase() {
         { id: "ac2", at: at(-1, 20), by: "u_phuong", byName: "Phương", text: "đã bàn giao “Mô hình kinh doanh Canvas”" },
         { id: "ac3", at: at(-1, 10), by: "u_dat", byName: "Đạt", text: "đã nhận việc mới" },
         { id: "ac4", at: at(-2, 15), by: "u_lan", byName: "Lan", text: "đã cập nhật tiến độ" },
-        { id: "ac5", at: at(-3, 9), by: "u_phuong", byName: "Phương", text: "đã thêm tài liệu vào nhóm" }
+        { id: "ac5", at: at(-3, 9), by: "u_phuong", byName: "Phương", text: "đã thêm tài liệu vào nhóm" },
+        { id: "ac8", at: at(-8, 9), by: "u_demo", byName: "Bạn", text: "đã giao việc cho nhóm" },
+        { id: "ac9", at: at(-9, 16), by: "u_lan", byName: "Lan", text: "đã nhận việc" },
+        { id: "ac10", at: at(-15, 10), by: "u_dat", byName: "Đạt", text: "đã tham gia nhóm" },
+        { id: "ac11", at: at(-16, 11), by: "u_demo", byName: "Bạn", text: "đã tạo nhóm" },
+        { id: "ac12", at: at(-23, 11), by: "u_phuong", byName: "Phương", text: "đã tham gia nhóm" }
       ],
       [plus.id]: [
         { id: "ac6", at: at(-1, 14), by: "u_lan", byName: "Lan", text: "đã bình luận trong việc nhóm" },

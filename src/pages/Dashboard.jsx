@@ -101,10 +101,10 @@ export default function Dashboard() {
   const main = [...mine].sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)))[0];
   const tab = name => () => navigate(main ? `/projects/${main.id}?tab=${name}` : "/projects");
   const TOOLS = [
-    ["search", "Tìm nguồn", tab("library"), "blue"],
-    ["shield", "Kiểm tra trước nộp", tab("studio"), "green"],
-    ["quote", "Số liệu & trích dẫn", tab("facts"), "blue"],
-    ["check", "Đối chiếu đề bài", tab("requirements"), "blue"],
+    ["search", "Tìm nguồn thông minh", tab("library"), "blue"],
+    ["shield", "Kiểm tra đạo văn", () => navigate(main ? `/bai-nhom/${main.id}` : "/projects"), "green"],
+    ["quote", "Trích dẫn tự động", tab("facts"), "blue"],
+    ["check", "Kiểm tra chất lượng", tab("studio"), "blue"],
     ["life", "Cứu tiến độ", () => navigate("/rescue"), "rose"],
     ["chart", "Báo cáo đóng góp", tab("contribution"), "violet"]
   ];

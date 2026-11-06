@@ -14,6 +14,10 @@ import { LETTERS, splitRequirements, parseQuestionLine, topicMastery, clozeFromN
 
 // ---------- Màn hình khi nhóm chưa có gói ----------
 const PITCH = {
+  work_desk: {
+    icon: "✍️", problem: "Nhận phần bài khó mà không biết bắt đầu từ đâu, nguồn và bản nháp nằm rải rác.",
+    steps: ["Viết phần bài ngay trong nhóm, tự động lưu", "Lưu nguồn và chèn trích dẫn vào đúng câu", "Tự kiểm tra thiếu ý, thiếu nguồn, trùng nguồn trước khi nộp", "Nộp cho nhóm trưởng duyệt từ cùng một chỗ"]
+  },
   study_engine: {
     icon: "🧠", problem: "Nhóm học chung nhưng mỗi người yếu một phần, ôn mãi vẫn sai đúng chỗ cũ.",
     steps: ["Cả nhóm góp câu hỏi kèm nguồn vào một ngân hàng chung", "Mỗi người làm bài chẩn đoán – ONTA ghi lại câu sai, chủ đề chưa vững", "Luyện lại đúng câu đã sai, kiểm tra xem đã sửa được lỗi chưa", "Chủ đề yếu tự thành buổi ôn trước ngày thi (Việc của tôi, Lịch, Pomodoro)"]
