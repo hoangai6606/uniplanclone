@@ -12,13 +12,24 @@ import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
 
+// Biểu tượng nét mảnh dùng chung cho menu dọc và thanh dưới điện thoại
+const ICONS = {
+  home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
+  task: "M9 11l2 2 4-4M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z",
+  group: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.8M16 3.2a3.5 3.5 0 010 6.6",
+  calendar: "M7 3v4M17 3v4M4 9h16M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z",
+  study: "M2 9l10-5 10 5-10 5-10-5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5",
+  teacher: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1"
+};
+const Icon = ({ name }) => <svg className="e-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+
 const NAV = [
-  { path: "/", icon: "⌂", label: "Tổng quan" },
-  { path: "/tasks", icon: "✓", label: "Việc của tôi" },
-  { path: "/projects", icon: "▣", label: "Nhóm học tập" },
-  { path: "/calendar", icon: "▦", label: "Lịch" },
-  { path: "/study", icon: "◔", label: "Góc học tập" },
-  { path: "/teacher", icon: "◉", label: "Giảng viên", key: "teacher" }
+  { path: "/", icon: "home", label: "Tổng quan" },
+  { path: "/tasks", icon: "task", label: "Công việc" },
+  { path: "/projects", icon: "group", label: "Bài nhóm" },
+  { path: "/calendar", icon: "calendar", label: "Lịch" },
+  { path: "/study", icon: "study", label: "Góc học tập" },
+  { path: "/teacher", icon: "teacher", label: "Giảng viên", key: "teacher" }
 ];
 
 // Điện thoại: 4 mục chính ở thanh dưới đáy, các mục còn lại trong “Thêm”
@@ -31,9 +42,9 @@ function BottomNav({ items, active }) {
   const SHORT = { "/": "Tổng quan", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/teacher": "Giảng viên" };
   return createPortal(
     <>
-      {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{n.label}</button>)}</div></div>}
+      {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><Icon name={n.icon} />{n.label}</button>)}</div></div>}
       <nav className="e-bnav" aria-label="Điều hướng chính">
-        {main.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><span>{n.icon}</span>{SHORT[n.path] || n.label}</button>)}
+        {main.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><Icon name={n.icon} />{SHORT[n.path] || n.label}</button>)}
         <button className={more || rest.some(n => active(n.path)) ? "on" : ""} onClick={() => setMore(m => !m)}><span>☰</span>Thêm</button>
       </nav>
     </>,
@@ -102,58 +113,69 @@ function GroupNav({ path }) {
   return <nav className="e-subnav" aria-label="Nhóm học tập">{items.map(([to, label, n]) => <button key={to} className={path === to ? "on" : ""} onClick={() => navigate(to)}>{label}{n > 0 && <em>{n}</em>}</button>)}</nav>;
 }
 
+// Menu dọc bên trái: chọn không gian, 5 mục chính, thẻ gói Pro
 function Sidebar() {
-  const { user, projects, analysis, forecasts, actions, mode, backend } = useApp();
-  const showAdmin = useShowAdmin();
+  const { user, projects, myTasks } = useApp();
   const { path } = useRoute();
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef(null);
-
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
   const teacherOnly = isTeacher && projects.every(p => roleOf(p, user.id) === "teacher");
   const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && n.path === "/tasks"));
+  const need = myTasks.filter(t => !isDone(t) && (["changes", "help"].includes(t.status) || (t.dueDate && t.dueDate < todayStr() && t.status !== "submitted"))).length;
+  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
+  return (
+    <aside className="e-side">
+      <SpaceSwitcher current="education" />
+      <nav className="e-nav" aria-label="Điều hướng chính">
+        {nav.map(n => (
+          <button key={n.path} className={active(n.path) ? "on" : ""} aria-current={active(n.path) ? "page" : undefined} title={n.label} onClick={() => navigate(n.path === "/" ? "/app/education" : n.path)}>
+            <Icon name={n.icon} /><span>{n.label}</span>
+            {n.path === "/tasks" && need > 0 && <em>{need}</em>}
+          </button>
+        ))}
+      </nav>
+      {!teacherOnly && (
+        <div className="e-pro">
+          <b>Nâng cấp Pro</b>
+          <span>Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung.</span>
+          <button onClick={() => navigate("/bang-gia")}>Xem các gói</button>
+        </div>
+      )}
+      <BottomNav items={nav} active={active} />
+    </aside>
+  );
+}
 
+// Ảnh đại diện góc trên: tài khoản, bảng giá, quản trị, đăng xuất
+function AccountMenu() {
+  const { user, actions, mode, backend } = useApp();
+  const showAdmin = useShowAdmin();
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef(null);
   useEffect(() => {
     const close = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false); };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
-
-  const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
-
   return (
-    <header className="e-top">
-      <div className="e-top-in">
-        <SpaceSwitcher current="education" />
-        <nav className="e-nav">
-          {nav.map(n => (
-            <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => navigate(n.path === "/" ? "/app/education" : n.path)}>
-              <span>{n.icon}</span>{n.label}
+    <div className="e-me" ref={menuRef}>
+      {mode === "demo" && <span className="e-demo">Demo</span>}
+      <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>
+      {menu && (
+        <div className="e-menu">
+          <div className="e-menu-h"><b>{user.name}</b><small>{user.email}</small></div>
+          {mode === "demo" && backend.demoUsers().map(u => (
+            <button key={u.id} className={u.id === user.id ? "on" : ""} onClick={() => { setMenu(false); actions.signInDemo(u.id); navigate("/app/education"); }}>
+              <Avatar name={u.name} id={u.id} size={26} /><span>{u.name}<small>{u.hint || u.email}</small></span>
             </button>
           ))}
-        </nav>
-        <BottomNav items={nav} active={active} />
-        <div className="e-me" ref={menuRef}>
-          {mode === "demo" && <span className="e-demo">Demo</span>}
-          <button className="e-me-btn" onClick={() => setMenu(m => !m)} aria-label="Tài khoản"><Avatar name={user.name} id={user.id} size={34} /></button>
-          {menu && (
-            <div className="e-menu">
-              <div className="e-menu-h"><b>{user.name}</b><small>{user.email}</small></div>
-              {mode === "demo" && backend.demoUsers().map(u => (
-                <button key={u.id} className={u.id === user.id ? "on" : ""} onClick={() => { setMenu(false); actions.signInDemo(u.id); navigate("/app/education"); }}>
-                  <Avatar name={u.name} id={u.id} size={26} /><span>{u.name}<small>{u.hint || u.email}</small></span>
-                </button>
-              ))}
-              {mode === "demo" && <button onClick={() => { if (!window.confirm("Khôi phục dữ liệu mẫu? Mọi thay đổi trong bản demo sẽ bị xoá và ngày tháng được tính lại theo hôm nay.")) return; setMenu(false); actions.resetDemo().then(() => navigate("/auth/education")); }}><span className="e-ic acc">↺</span><span>Khôi phục dữ liệu mẫu<small>Làm mới ngày tháng theo hôm nay</small></span></button>}
-              <button onClick={() => { setMenu(false); navigate("/account"); }}><span className="e-ic acc">⚙️</span><span>Cài đặt tài khoản</span></button>
-              <button onClick={() => { setMenu(false); navigate("/bang-gia"); }}><span className="e-ic acc">💎</span><span>Bảng giá</span></button>
-              {showAdmin && <button onClick={() => { setMenu(false); navigate("/admin"); }}><span className="e-ic acc">🛡️</span><span>Trang quản trị</span></button>}
-              <button onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}><span className="e-ic">⎋</span><span>Đăng xuất</span></button>
-            </div>
-          )}
+          {mode === "demo" && <button onClick={() => { if (!window.confirm("Khôi phục dữ liệu mẫu? Mọi thay đổi trong bản demo sẽ bị xoá và ngày tháng được tính lại theo hôm nay.")) return; setMenu(false); actions.resetDemo().then(() => navigate("/auth/education")); }}><span className="e-ic acc">↺</span><span>Khôi phục dữ liệu mẫu<small>Làm mới ngày tháng theo hôm nay</small></span></button>}
+          <button onClick={() => { setMenu(false); navigate("/account"); }}><span className="e-ic acc">⚙️</span><span>Cài đặt tài khoản</span></button>
+          <button onClick={() => { setMenu(false); navigate("/bang-gia"); }}><span className="e-ic acc">💎</span><span>Bảng giá</span></button>
+          {showAdmin && <button onClick={() => { setMenu(false); navigate("/admin"); }}><span className="e-ic acc">🛡️</span><span>Trang quản trị</span></button>}
+          <button onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}><span className="e-ic">⎋</span><span>Đăng xuất</span></button>
         </div>
-      </div>
-    </header>
+      )}
+    </div>
   );
 }
 
@@ -271,17 +293,21 @@ export default function Layout({ title, subtitle, children }) {
     <div className="e-app">
       <Sidebar />
       <main className="e-main">
+        <div className="e-bar">
+          <span className="e-bar-space"><SpaceSwitcher current="education" /></span>
+          <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg><span>Tìm công việc, nhóm, tài liệu…</span><kbd>Ctrl K</kbd></button>
+          <NotificationBell />
+          <AccountMenu />
+        </div>
         <section className="e-head">
           <div className="e-head-t">
             <h1>{title}</h1>
             {subtitle && <p>{subtitle}</p>}
           </div>
           <div className="e-head-a">
-            <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)">⌕ <span>Tìm việc, nhóm, tài liệu</span><kbd>Ctrl K</kbd></button>
-            <NotificationBell />
             {(path === "/" || path === "/app/education" || path === "/projects") && <button className="e-btn ghost hide-mobile" onClick={() => openModal("join")}>Nhập mã nhóm</button>}
             {(path === "/calendar" || path === "/tasks") && <button className="e-btn ghost hide-mobile" onClick={exportICS}>Xuất lịch</button>}
-            <button className="e-btn primary" onClick={() => openModal("deadline")}>＋ Deadline</button>
+            <button className="e-btn ghost" onClick={() => openModal("deadline")}>＋ Deadline</button>
           </div>
         </section>
         {GROUP_PATHS.includes(path) && <GroupNav path={path} />}
