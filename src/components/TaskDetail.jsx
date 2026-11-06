@@ -10,15 +10,23 @@ import { useDraft } from "../lib/draft.js";
 import { canUse } from "../lib/plans.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { WorkDesk } from "./WorkDesk.jsx";
-import { ReviewNotes } from "./Delivery.jsx";
+import { ReviewNotes, HandoverPanel } from "./Delivery.jsx";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
+
+const eventText = e => {
+  if (e.kind === "handover") return `đã bàn giao cứu bài từ ${e.fromName} sang ${e.toName}`;
+  if (e.kind === "handoff") return "đã bàn giao";
+  if (e.kind === "withdrawal") return "đã rút lại bài nộp";
+  return { approved: "đã duyệt ✓", cancelled: "đã huỷ yêu cầu sửa" }[e.decision] || "yêu cầu chỉnh sửa";
+};
 
 /** Lịch sử bàn giao + duyệt của một công việc. */
 export function HandoffTimeline({ project, task }) {
   const events = [
     ...(task.handoffs || []).map(h => ({ ...h, kind: "handoff" })),
     ...(task.reviews || []).map(r => ({ ...r, kind: "review" })),
-    ...(task.withdrawals || []).map(w => ({ ...w, kind: "withdrawal" }))
+    ...(task.withdrawals || []).map(w => ({ ...w, kind: "withdrawal" })),
+    ...(task.handovers || []).map(h => ({ ...h, kind: "handover" }))
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
 
   if (!events.length) return <div className="empty" style={{ padding: 14 }}>Chưa có lần bàn giao nào.</div>;
@@ -31,7 +39,7 @@ export function HandoffTimeline({ project, task }) {
           <div className="timeline-body">
             <div>
               <strong>{memberName(project, e.by)}</strong>{" "}
-              {{ handoff: "đã bàn giao", withdrawal: "đã rút lại bài nộp" }[e.kind] || { approved: "đã duyệt ✓", cancelled: "đã huỷ yêu cầu sửa" }[e.decision] || "yêu cầu chỉnh sửa"}
+              {eventText(e)}
               <span className="timeline-time"> · {formatDateTime(e.at)}</span>
             </div>
             {e.kind === "handoff" && e.draft && <span className="timeline-time">Bài viết trong Bàn làm bài</span>}
@@ -155,8 +163,11 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
           {canHandoff && task.status === "todo" && <button className="btn btn-outline btn-small" onClick={() => { setPanel("handoff"); setError(""); }}>Nộp kết quả luôn</button>}
           {canWork && !isLeader && !["help", "submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={() => { setPanel("help"); setError(""); }}>Cần hỗ trợ</button>}
           {canStart && task.status === "changes" && <button className="btn btn-outline btn-small" disabled={busy} onClick={() => setStatus("doing", "bắt đầu sửa")}>Bắt đầu sửa</button>}
+          {isLeader && canUse("group_delivery", plan) && <button className="btn btn-outline btn-small" onClick={() => { setPanel(panel === "handover" ? null : "handover"); setError(""); }}>Chuẩn bị bàn giao cứu bài</button>}
         </div>
       )}
+
+      {panel === "handover" && <HandoverPanel project={project} task={task} onDone={() => setPanel(null)} />}
 
       {panel === "checkin" && <CheckInPanel project={project} task={task} onDone={() => setPanel(null)} />}
 
@@ -207,6 +218,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
       )}
 
       <h4 className="section-label">Yêu cầu công việc</h4>
+      {task.handover && !isDone(task) && <div className="callout callout-purple"><strong>{task.handover.toName} tiếp nhận từ {task.handover.fromName}:</strong> bản nháp và nguồn cũ vẫn nằm trong Bàn làm bài.{task.handover.note ? <> Ghi chú: {task.handover.note}</> : null}</div>}
       {task.status === "help" && task.helpNote && <div className="callout callout-purple"><strong>Cần hỗ trợ:</strong> {task.helpNote}</div>}
       {lastChange && <div className="callout callout-red"><strong>{leaderName} yêu cầu sửa:</strong> <span className="td-fix">{lastChange.comment || "(không ghi chú)"}</span></div>}
       {task.expectedOutput

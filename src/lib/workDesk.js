@@ -13,6 +13,9 @@ const PLACEHOLDER = /bổ sung sau|viết sau|cập nhật sau|làm sau|sửa sa
 const FIGURE = /\d+(?:[.,]\d+)?\s*(?:%|phần trăm|tỷ|triệu|nghìn|người|phiếu|lần)/iu;
 const CITE = /\[(\d+)\]/g;
 
+/** Các ghi chú dang dở còn trong bài, không trùng lặp. */
+export const draftNotes = text => [...new Set((String(text || "").match(PLACEHOLDER) || []).map(n => n.trim()))];
+
 const wordCount = s => (String(s).match(/[\p{L}\p{N}]+/gu) || []).length;
 const sentences = s => String(s).split(/\n+/).flatMap(l => l.match(/.+?(?:[.!?…]+(?=\s|$)|$)/g) || []).map(x => x.trim()).filter(Boolean);
 const clip = (s, n = 70) => (s.length > n ? `${s.slice(0, n)}…` : s);
@@ -37,8 +40,8 @@ export function reviewPart({ text = "", questions = [], sources = [], checklist 
   add(!open.length, "need", "Hoàn thành các đầu mục đã xác nhận", open.length ? `Còn: ${open.map(c => c.text).join("; ")}` : "", "Còn đầu mục chưa xong");
   const missed = questions.filter(q => !answered(q, text));
   if (questions.length) add(!missed.length, "need", "Trả lời các câu hỏi của phần bài", missed.length ? `Chưa thấy nội dung về: ${missed.join("; ")}` : "", "Chưa trả lời đủ câu hỏi của phần bài");
-  const notes = text.match(PLACEHOLDER) || [];
-  add(!notes.length, "need", "Không còn ghi chú dang dở", notes.length ? `Còn “${[...new Set(notes.map(n => n.trim()))].slice(0, 3).join("”, “")}”` : "", "Còn ghi chú dang dở");
+  const notes = draftNotes(text);
+  add(!notes.length, "need", "Không còn ghi chú dang dở", notes.length ? `Còn “${notes.slice(0, 3).join("”, “")}”` : "", "Còn ghi chú dang dở");
 
   const cited = [...text.matchAll(CITE)].map(m => Number(m[1]));
   const ghost = [...new Set(cited.filter(n => n < 1 || n > sources.length))];

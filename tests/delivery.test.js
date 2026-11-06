@@ -36,6 +36,11 @@ test("hồ sơ bàn giao gom đúng dữ liệu đang có và phần còn thiế
   assert.ok(p.steps.some(s => s.includes("Dùng lại 1 nguồn")));
 });
 
+test("hồ sơ bàn giao nêu ghi chú dang dở trong bản nháp", () => {
+  const p = handoverPack({ task: { id: "t" }, draft: { text: "Phần dòng tiền bổ sung sau." } });
+  assert.ok(p.missing.some(m => m.includes("bổ sung sau")));
+});
+
 test("không có dữ liệu thì không giả vờ khôi phục được", () => {
   const p = handoverPack({ task: { id: "t" } });
   assert.equal(p.empty, true);

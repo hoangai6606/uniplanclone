@@ -117,6 +117,19 @@ export function buildShowcase() {
           text: "Khảo sát cho thấy tỷ lệ chuyển đổi 2,5% trên nhóm khách hàng sinh viên. Với chi phí quảng cáo 15 triệu đồng mỗi tháng, shop dự kiến hoà vốn sau 5 tháng." }
       }
     },
+    drafts: {
+      [pro.id]: {
+        r5: {
+          text: "Kế hoạch tài chính 6 tháng dựa trên tỷ lệ chuyển đổi 2,5% từ khảo sát [1]. Chi phí quảng cáo dự kiến 15 triệu đồng mỗi tháng [2]. Phần dòng tiền từng tháng bổ sung sau.",
+          questions: ["Doanh thu dự kiến 6 tháng là bao nhiêu?", "Khi nào shop hoà vốn?"],
+          sources: [
+            { id: "s1", title: "Khảo sát khách hàng", origin: "Nhóm thực hiện, 30 phiếu", url: "https://example.com/khao-sat", excerpt: "Tỷ lệ chuyển đổi 2,5%", useFor: "Doanh thu", caution: "Mới có 30 phiếu" },
+            { id: "s2", title: "Báo giá Meta Ads", origin: "Meta", url: "https://example.com/bao-gia", excerpt: "15 triệu đồng mỗi tháng", useFor: "Chi phí", caution: "" }
+          ],
+          by: "u_phuong", updatedAt: at(0)
+        }
+      }
+    },
     facts: {
       [pro.id]: {
         fc1: { id: "fc1", name: "Tỷ lệ chuyển đổi từ khảo sát", value: "2,5%", source: "Khảo sát khách hàng (30 phiếu)", taskIds: ["r3", "r5"], updates: [], by: "u_demo", createdAt: at(-3),

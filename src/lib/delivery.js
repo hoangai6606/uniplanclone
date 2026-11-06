@@ -1,7 +1,7 @@
 // Pro – Hoàn thiện bài nhóm: nhận xét trước khi duyệt, bàn giao cứu bài, góp ý thành việc sửa, ghép bài và bảng lỗi cuối.
 // Hàm thuần, không AI: chỉ nói điều dữ liệu cho thấy, không chấm điểm bài.
 import { searchLibrary } from "./docTools.js";
-import { reviewPart, answered, VERDICT } from "./workDesk.js";
+import { reviewPart, answered, draftNotes, VERDICT } from "./workDesk.js";
 
 const hasText = d => Boolean(String(d?.text || "").trim());
 const wordsOf = s => (String(s || "").match(/[\p{L}\p{N}]+/gu) || []).length;
@@ -32,6 +32,7 @@ export function handoverPack({ task, draft, reqs = [] }) {
   if (!sources.length) missing.push("Chưa có nguồn nào được lưu.");
   if (!requirements.length) missing.push("Chưa ghi đầu ra hay yêu cầu cho phần này.");
   unanswered.forEach(q => missing.push(`Chưa thấy nội dung về: ${q}`));
+  draftNotes(draft?.text).forEach(n => missing.push(`Bản nháp còn ghi chú dang dở: “${n}”`));
   openItems.forEach(x => missing.push(`Đầu mục chưa xong: ${x}`));
   const steps = [];
   if (requirements.length) steps.push("Đọc yêu cầu của phần này");

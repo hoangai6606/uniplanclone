@@ -300,6 +300,17 @@ export function AppProvider({ children }) {
       deleteTrashItem: async (project, item) => {
         await run(() => backend.updateProject(project.id, removeFromTrash(project, item.id)), "Đã xoá hẳn tài liệu");
       },
+      // Bàn giao cứu bài: chuyển người phụ trách, giữ nguyên bản nháp và nguồn, báo người tiếp nhận trong ONTA.
+      // Không ghi lastUpdateAt: lời nhắc chỉ tắt khi chính người tiếp nhận có cập nhật
+      handoverTask: async (project, task, to, note) => {
+        const from = memberName(project, task.assigneeId);
+        const name = memberName(project, to);
+        const msg = `Bạn tiếp nhận phần "${task.title}" từ ${from}.${note ? ` Ghi chú: ${note}` : ""}`;
+        const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, byName: user.name, at: nowIso(), level: 1, msg, channel: "app" }];
+        const handover = { id: uid("hv"), by: user.id, fromName: from, toName: name, note, at: nowIso() };
+        await run(() => backend.updateTask(project.id, task.id, { assigneeId: to, status: "doing", handover, handovers: [...(task.handovers || []), handover], nudges }), `Đã bàn giao cho ${name}`);
+        log(project.id, `đã bàn giao cứu bài "${task.title}" từ ${from} sang ${name}`);
+      },
       // Rút bài chưa duyệt: giữ lịch sử nộp, ghi thêm một sự kiện rút
       withdrawHandoff: async (project, task) => {
         const withdrawals = [...(task.withdrawals || []), { id: uid("w"), by: user.id, at: nowIso() }];

@@ -60,6 +60,11 @@ function withShowcase(data) {
       data.showcaseDesk = true;
       safeSet(localStorage, DB_KEY, JSON.stringify(data));
     }
+    if (!data.showcaseDrafts) {
+      data.drafts = { ...buildShowcase().drafts, ...(data.drafts || {}) };
+      data.showcaseDrafts = true;
+      safeSet(localStorage, DB_KEY, JSON.stringify(data));
+    }
     if (data.showcaseTools) return data;
     const more = buildShowcase();
     for (const k of ["library", "facts"]) data[k] = { ...(data[k] || {}), ...more[k] };
@@ -73,7 +78,8 @@ function withShowcase(data) {
   data.users[sc.user.id] ||= sc.user;
   data.showcaseTools = true;
   data.showcaseDesk = true;
-  for (const k of ["projects", "tasks", "billing", "questions", "requirements", "library", "facts"]) data[k] = { ...(data[k] || {}), ...sc[k] };
+  data.showcaseDrafts = true;
+  for (const k of ["projects", "tasks", "billing", "questions", "requirements", "library", "facts", "drafts"]) data[k] = { ...(data[k] || {}), ...sc[k] };
   data.studyStats = { ...(data.studyStats || {}), u_demo: { ...(data.studyStats?.u_demo || {}), ...sc.studyStats.u_demo } };
   data.activity ||= {};
   for (const pid of Object.keys(sc.projects)) data.activity[pid] ||= [];
