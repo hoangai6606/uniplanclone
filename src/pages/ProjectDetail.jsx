@@ -19,6 +19,7 @@ import { LibraryRoom, ChangeControl } from "../components/LibraryTools.jsx";
 import { dissolveImpact, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { FeedbackFix } from "../components/Delivery.jsx";
 import { canUse } from "../lib/plans.js";
+import { FileLink } from "../components/FileLink.jsx";
 import { GroupOverview } from "../components/GroupOverview.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
 
@@ -162,7 +163,7 @@ function Workspace({ project, tasks, role }) {
         <div className="link-list">
           {outputs.length ? outputs.map(({ task, h }) => (
             <div key={task.id} className="resource-link">
-              {h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer"><span>↗ {task.title}</span></a> : <span>{task.title} (trong Bàn làm bài)</span>}
+              {h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer"><span>↗ {task.title}</span></a> : h.file ? <span>{task.title} <FileLink projectId={project.id} file={h.file} /></span> : <span>{task.title} (trong Bàn làm bài)</span>}
               <span className="resource-meta">{memberName(project, h.by)} · {formatShort(h.at.slice(0, 10))}</span>
               <StatusBadge task={task} />
             </div>
@@ -197,7 +198,7 @@ function Handoffs({ project, tasks, role }) {
                     {h?.note && <span>“{h.note}”</span>}
                   </div>
                 </div>
-                {h?.url ? <ExternalLink href={h.url}>↗ Xem</ExternalLink> : <span className="muted">Trong Bàn làm bài</span>}
+                {h?.url ? <ExternalLink href={h.url}>↗ Xem</ExternalLink> : h?.file ? <FileLink projectId={project.id} file={h.file} /> : <span className="muted">Trong Bàn làm bài</span>}
                 {role === "leader" && <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: t.id })}>Duyệt</button>}
               </div>
             );

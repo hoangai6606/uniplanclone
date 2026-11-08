@@ -280,8 +280,8 @@ export function AppProvider({ children }) {
         await run(() => backend.deleteTask(project.id, task.id), "Đã xoá công việc");
         log(project.id, `đã xoá "${task.title}"`);
       },
-      submitHandoff: async (project, task, { url, note, draft = false }) => {
-        const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}) }];
+      submitHandoff: async (project, task, { url, note, draft = false, file = null }) => {
+        const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}), ...(file ? { file } : {}) }];
         await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
         log(project.id, `đã bàn giao "${task.title}"`);
       },

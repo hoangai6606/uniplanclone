@@ -42,6 +42,6 @@ export function nextStep({ task, isLeader, canWork, leaderName, ownerName }) {
 /** Việc này đang có gì: dùng cho phần Tiến độ thực hiện. */
 export function progressSummary(task, materials = []) {
   const submissions = (task.handoffs || []).length;
-  const files = (task.link ? 1 : 0) + materials.length;
+  const files = (task.link ? 1 : 0) + materials.length + (task.handoffs || []).filter(h => h.file).length;
   return { submissions, files, label: submissions ? `Đã nộp ${submissions} lần` : "Chưa nộp" };
 }

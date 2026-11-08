@@ -309,7 +309,7 @@ export function printContribution(project, tasks) {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const rows = stats.map(m => `
     <tr><td><b>${esc(m.name)}</b></td>
-    <td><ul>${m.doneList.map(t => `<li>${esc(t.title)}${t.handoffs?.length ? ` – <a href="${esc(t.handoffs[t.handoffs.length - 1].url)}">${esc(t.handoffs[t.handoffs.length - 1].url)}</a>` : ""}</li>`).join("") || "<li>Chưa có</li>"}</ul></td>
+    <td><ul>${m.doneList.map(t => `<li>${esc(t.title)}${t.handoffs?.length ? (t.handoffs[t.handoffs.length - 1].url ? ` – <a href="${esc(t.handoffs[t.handoffs.length - 1].url)}">${esc(t.handoffs[t.handoffs.length - 1].url)}</a>` : t.handoffs[t.handoffs.length - 1].file ? ` – file ${esc(t.handoffs[t.handoffs.length - 1].file.name)}` : "") : ""}</li>`).join("") || "<li>Chưa có</li>"}</ul></td>
     <td><ul>${m.pending.map(t => `<li>${esc(t.title)} (hạn ${formatDate(t.dueDate)})</li>`).join("") || "<li>Không còn</li>"}</ul></td>
     <td><b>${m.share}%</b></td><td>${m.planShare}%</td><td>${m.wDone}/${m.wTotal}</td><td>${m.onTime}/${m.done}</td><td>${m.late + m.overdue}</td><td>${m.changes}</td></tr>`).join("");
   const w = window.open("", "_blank");

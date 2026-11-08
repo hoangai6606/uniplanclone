@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FileLink } from "./FileLink.jsx";
+import { ACCEPT, fileProblem, sizeText } from "../lib/fileStore.js";
 import { useApp } from "../context/AppContext.jsx";
 import { StatusBadge, PriorityBadge, Avatar, ExternalLink } from "./ui.jsx";
 import { formatDate, formatDateTime, dueLabel } from "../lib/date.js";
@@ -43,6 +45,7 @@ export function HandoffTimeline({ project, task }) {
               <span className="timeline-time"> · {formatDateTime(e.at)}</span>
             </div>
             {e.kind === "handoff" && e.draft && <span className="timeline-time">Bài viết trong Bàn làm bài</span>}
+            {e.kind === "handoff" && e.file && <FileLink projectId={project.id} file={e.file} />}
             {e.kind === "handoff" && e.url && (
               <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-link">↗ {linkKind(e.url)}: {e.url.replace(/^https?:\/\//, "").slice(0, 60)}</a>
             )}
@@ -55,7 +58,7 @@ export function HandoffTimeline({ project, task }) {
 }
 
 export default function TaskDetail({ project, task, onClose, checkin = false }) {
-  const { user, actions, tasksByProject, openModal, closeModal, forecasts } = useApp();
+  const { user, actions, tasksByProject, openModal, closeModal, forecasts, backend } = useApp();
   const plan = useGroupPlan("project", project.id);
   const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}`); };
   const role = roleOf(project, user.id);
@@ -70,6 +73,11 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
   const [note, setNote] = useDraft(`draft:${task.id}:note`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [file, setFile] = useState(null);
+  const [drag, setDrag] = useState(false);
+  const [sending, setSending] = useState("");
+  const picker = useRef(null);
+  const pick = f => { if (!f) return; const why = fileProblem(f); setError(why); setFile(why ? null : f); };
 
   const allTasks = tasksByProject[project.id] || [];
   const deps = (task.dependsOn || []).map(id => allTasks.find(t => t.id === id)).filter(Boolean);
@@ -92,8 +100,19 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
   const submitHandoff = e => {
     e.preventDefault();
-    if (!isValidUrl(url)) { setError("Vui lòng dán link kết quả hợp lệ (Google Docs, Drive, Canva...)."); return; }
-    act(() => actions.submitHandoff(project, task, { url: normalizeUrl(url), note: note.trim() }));
+    const hasUrl = url.trim() && isValidUrl(url);
+    if (url.trim() && !hasUrl) { setError("Link chưa đúng. Kiểm tra lại hoặc xoá link nếu chỉ nộp file."); return; }
+    if (!file && !hasUrl) { setError("Chọn file từ máy hoặc dán link kết quả."); return; }
+    act(async () => {
+      let meta = null;
+      if (file) {
+        setSending("Đang tải file lên…");
+        try { meta = await backend.uploadFile(project.id, file, { by: user.id, taskId: task.id }, (i, n) => setSending(`Đang tải file lên ${Math.round((i / n) * 100)}%`)); }
+        finally { setSending(""); }
+      }
+      await actions.submitHandoff(project, task, { url: hasUrl ? normalizeUrl(url) : "", note: note.trim(), file: meta });
+      setFile(null);
+    });
   };
 
   const submitHelp = e => {
@@ -172,14 +191,26 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
       {panel === "handoff" && (
         <form className="panel" onSubmit={submitHandoff}>
-          <label htmlFor="ho-url">Link kết quả</label>
-          <input id="ho-url" autoFocus value={url} onChange={e => setUrl(e.target.value)} placeholder="https://docs.google.com/... (nhớ mở quyền xem)" />
+          <label>File bài làm</label>
+          <div className={`ho-drop ${drag ? "on" : ""}`} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}>
+            <input ref={picker} type="file" accept={ACCEPT} hidden aria-label="Chọn file bài làm" onChange={e => { pick(e.target.files[0]); e.target.value = ""; }} />
+            {file ? (
+              <span className="ho-chip">📎 <b>{file.name}</b> <small>{sizeText(file.size)}</small><button type="button" aria-label="Bỏ file" onClick={() => setFile(null)}>×</button></span>
+            ) : (
+              <>
+                <button type="button" className="btn btn-primary btn-small" onClick={() => picker.current?.click()}>Chọn file từ máy</button>
+                <small>hoặc kéo thả file vào đây · Word, PDF, PowerPoint, Excel, ảnh, zip · tối đa 5 MB</small>
+              </>
+            )}
+          </div>
+          <label htmlFor="ho-url" style={{ marginTop: 10 }}>Hoặc link kết quả</label>
+          <input id="ho-url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://docs.google.com/... (nhớ mở quyền xem)" />
           <label htmlFor="ho-note" style={{ marginTop: 10 }}>Ghi chú cho nhóm trưởng</label>
           <textarea id="ho-note" value={note} onChange={e => setNote(e.target.value)} placeholder="Đã làm gì, còn vướng gì..." />
           {error && <div className="form-error">{error}</div>}
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPanel(null)}>Hủy</button>
-            <button className="btn btn-primary" disabled={busy}>{busy ? "Đang gửi…" : "Gửi bàn giao"}</button>
+            <button className="btn btn-primary" disabled={busy}>{sending || (busy ? "Đang gửi…" : "Gửi bàn giao")}</button>
           </div>
         </form>
       )}
@@ -201,7 +232,10 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
             <p style={{ marginBottom: 10 }}>
               {latestDraft
                 ? <button type="button" className="btn btn-soft" onClick={openDesk}>Đọc bài trong Bàn làm bài</button>
-                : <ExternalLink href={task.handoffs[task.handoffs.length - 1].url} className="btn btn-soft">↗ Mở bản bàn giao mới nhất</ExternalLink>}
+                : <>
+                  {task.handoffs[task.handoffs.length - 1].file && <FileLink projectId={project.id} file={task.handoffs[task.handoffs.length - 1].file} className="btn btn-soft" />}
+                  {task.handoffs[task.handoffs.length - 1].url && <ExternalLink href={task.handoffs[task.handoffs.length - 1].url} className="btn btn-soft">↗ Mở bản bàn giao mới nhất</ExternalLink>}
+                </>}
             </p>
           )}
           {canUse("group_delivery", plan) && <ReviewNotes project={project} task={task} onUse={t => setNote(n => (n ? `${n}\n${t}` : t))} />}
@@ -267,6 +301,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
         <div className="td-docs">
           {task.link && <ExternalLink href={task.link}>↗ Tài liệu của việc này ({linkKind(task.link)})</ExternalLink>}
           {materials.map(m => <ExternalLink key={m.id} href={m.url}>↗ {m.name}</ExternalLink>)}
+          {(task.handoffs || []).filter(h => h.file).map(h => <span key={h.id} className="td-file"><FileLink projectId={project.id} file={h.file} /><small>{memberName(project, h.by)} nộp · {formatDateTime(h.at)}</small></span>)}
           {!summary.files && <p className="td-muted">Chưa có tài liệu đính kèm. Tài liệu chung của nhóm nằm ở tab Tài liệu.</p>}
         </div>
       )}

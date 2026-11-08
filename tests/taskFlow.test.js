@@ -51,3 +51,9 @@ test("tóm tắt tiến độ không cộng nhầm", () => {
   assert.deepEqual(progressSummary({ handoffs: [{}, {}], link: "x" }, [{}]), { submissions: 2, files: 2, label: "Đã nộp 2 lần" });
   assert.equal(progressSummary({}).label, "Chưa nộp");
 });
+
+test("file đã nộp được tính là tài liệu đính kèm", () => {
+  const t = { handoffs: [{ id: "h1", url: "", file: { id: "f1", name: "bai.docx", size: 10 } }, { id: "h2", url: "https://a.vn" }] };
+  assert.equal(progressSummary(t).files, 1);
+  assert.equal(progressSummary(t).submissions, 2);
+});

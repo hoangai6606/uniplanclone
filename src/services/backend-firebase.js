@@ -20,6 +20,7 @@ import {
   updateDoc, deleteDoc, addDoc, writeBatch, arrayUnion, arrayRemove, deleteField, getDocs
 } from "firebase/firestore";
 import { firebaseConfig } from "./config.js";
+import { fileToBase64, splitChunks, base64ToBlob } from "../lib/fileStore.js";
 import { inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
 
@@ -416,6 +417,26 @@ export const backend = {
   async updateQuestion(pid, qid, patch) { await guard(updateDoc(doc(fs, "projects", pid, "questions", qid), patch)); },
   async deleteQuestion(pid, qid) { await guard(deleteDoc(doc(fs, "projects", pid, "questions", qid))); },
   // Plus – Bàn làm bài: projects/{pid}/drafts/{taskId}
+  // File nộp bài: ghi thông tin trước, rồi từng mẩu nội dung
+  async uploadFile(pid, file, meta, onProgress) {
+    const parts = splitChunks(await fileToBase64(file));
+    const info = { name: file.name, type: file.type || "application/octet-stream", size: file.size, chunks: parts.length };
+    const ref = await guard(addDoc(collection(fs, "projects", pid, "files"), { ...meta, ...info, createdAt: nowIso() }));
+    for (const [i, data] of parts.entries()) {
+      await guard(setDoc(doc(fs, "projects", pid, "files", ref.id, "chunks", String(i)), { data }));
+      onProgress?.(i + 1, parts.length);
+    }
+    return { id: ref.id, ...info };
+  },
+  async downloadFile(pid, id) {
+    const meta = await getDoc(doc(fs, "projects", pid, "files", id));
+    if (!meta.exists()) throw new Error("File không còn trong ONTA.");
+    const snap = await getDocs(collection(fs, "projects", pid, "files", id, "chunks"));
+    const parts = snap.docs.sort((a, b) => Number(a.id) - Number(b.id)).map(d => d.data().data);
+    const m = meta.data();
+    if (parts.length !== m.chunks) throw new Error("File chưa tải lên đủ, hãy nhờ người nộp gửi lại.");
+    return { name: m.name, blob: base64ToBlob(parts.join(""), m.type) };
+  },
   watchDraft(pid, taskId, cb, onError) {
     return onSnapshot(doc(fs, "projects", pid, "drafts", taskId), snap => cb(snap.exists() ? snap.data() : null), onError || (() => cb(null)));
   },

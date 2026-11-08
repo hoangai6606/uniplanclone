@@ -2,6 +2,7 @@
 // Có cùng giao diện (API) với backend-firebase.js nên giao diện React không cần biết đang dùng loại nào.
 // Mẹo: mở 2 tab, đăng nhập 2 tài khoản khác nhau – dữ liệu tự đồng bộ giữa các tab.
 import { buildSeed, buildDemoBilling, DEMO_USERS } from "./seed.js";
+import { fileToBase64, base64ToBlob, idbPut, idbGet } from "../lib/fileStore.js";
 import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
@@ -477,6 +478,19 @@ export const backend = {
   async addQuestions(pid, list) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.questions[pid] ||= {}); list.forEach(q => { const id = uid("q"); m[id] = { flags: [], ...clone(q), id, createdAt: nowIso() }; }); persist(); },
   async updateQuestion(pid, qid, patch) { ensurePaid(); paidGuard(pid, "plus"); const q = db.questions[pid]?.[qid]; if (q) Object.assign(q, clone(patch)); persist(); },
   async deleteQuestion(pid, qid) { ensurePaid(); paidGuard(pid, "plus"); if (db.questions[pid]) delete db.questions[pid][qid]; persist(); },
+  async uploadFile(pid, file, meta, onProgress) {
+    const data = await fileToBase64(file);
+    const id = uid("file");
+    const info = { name: file.name, type: file.type || "application/octet-stream", size: file.size, chunks: 1 };
+    await idbPut(`${pid}/${id}`, { ...meta, ...info, data });
+    onProgress?.(1, 1);
+    return { id, ...info };
+  },
+  async downloadFile(pid, id) {
+    const f = await idbGet(`${pid}/${id}`);
+    if (!f) throw new Error("File không còn trên trình duyệt này. Bản demo chỉ giữ file ở máy đã nộp.");
+    return { name: f.name, blob: base64ToBlob(f.data, f.type) };
+  },
   watchDraft(pid, taskId, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid]?.[taskId] || null), cb); },
   watchDrafts(pid, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid] || {}), cb); },
   async saveDraft(pid, taskId, patch) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.drafts[pid] ||= {}); m[taskId] = { ...(m[taskId] || {}), ...clone(patch), updatedAt: nowIso() }; persist(); },
