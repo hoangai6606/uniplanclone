@@ -7,6 +7,7 @@ import { Face, Sheet } from "../spaces/shared.jsx";
 import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } from "../lib/plans.js";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
+import MetricsAdmin from "../components/MetricsAdmin.jsx";
 
 const KIND = { project: ["🎓", "Nhóm học tập"], work: ["💼", "Work"], family: ["🏡", "Family"] };
 const ACTION_LABEL = { daily_nudges: "Nhắc việc tự động", set_plus: "Cấp / gia hạn Plus", set_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free", grant_pro: "Cấp Pro (gói theo người – cũ)" };
@@ -145,7 +146,7 @@ function OwnerVerify({ back }) {
 export default function AdminPage() {
   const { backend, user, isAdmin, notify, mode } = useApp();
   const { query } = useRoute();
-  const tab = ["groups", "users", "nudges", "logs", "payments"].includes(query.tab) ? query.tab : "groups";
+  const tab = ["groups", "metrics", "users", "nudges", "logs", "payments"].includes(query.tab) ? query.tab : "groups";
   const [data, setData] = useState(null);
   const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
@@ -193,7 +194,7 @@ export default function AdminPage() {
     <div className="ad-app">
       <header className="ad-top">
         <div className="ad-brand"><Mark size={30} /><b>ONTA</b><span>Admin</span></div>
-        <nav>{[["groups", "Nhóm & gói"], ["users", "Người dùng"], ["nudges", "Hệ thống email"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
+        <nav>{[["groups", "Nhóm & gói"], ["metrics", "Chỉ số"], ["users", "Người dùng"], ["nudges", "Hệ thống email"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
         <div className="ad-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>Về ứng dụng</button></div>
       </header>
 
@@ -258,6 +259,8 @@ export default function AdminPage() {
             </div>
           </>
         )}
+
+        {tab === "metrics" && <MetricsAdmin groups={data?.groups} />}
 
         {tab === "nudges" && <NudgeAdmin />}
 

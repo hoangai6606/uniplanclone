@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { loadBackend } from "../services/index.js";
-import { isAssignedTo, roleOf, isDone, memberName } from "../lib/task.js";
+import { isAssignedTo, roleOf, isDone, isOverdue, memberName } from "../lib/task.js";
+import { activeKey, lateHours } from "../lib/metrics.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
@@ -177,9 +178,32 @@ export function AppProvider({ children }) {
     }
   }, [notify]);
 
+  // Đo lường theo nhóm: ghi loại hành động + mã nhóm + thời điểm, lỗi ghi không ảnh hưởng thao tác chính
+  const track = useCallback((pid, type, extra = {}) => {
+    if (!backend?.logEvent || !user || !pid) return;
+    backend.logEvent({ type, pid, uid: user.id, at: nowIso(), ...extra }).catch(() => {});
+  }, [backend, user]);
+  const activeSeen = useRef(new Set());
+  const tasksRef = useRef(tasksByProject);
+  tasksRef.current = tasksByProject;
+  const markActive = useCallback(pid => {
+    if (!user || !pid) return;
+    const key = activeKey(pid, user.id);
+    if (activeSeen.current.has(key)) return;
+    activeSeen.current.add(key);
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* không có bộ nhớ trình duyệt: vẫn ghi */ }
+    track(pid, "active");
+  }, [user, track]);
+  // Nhóm trưởng xử lý việc đã trễ hạn (đổi hạn, đổi người, nhắc, bàn giao cứu bài)
+  const trackLate = useCallback((project, task) => {
+    if (!user || project.leaderId !== user.id || !isOverdue(task)) return;
+    track(project.id, "late_handled", { tid: task.id, lateH: lateHours(task.dueDate) });
+  }, [user, track]);
+
   const log = useCallback((projectId, text) => {
     if (backend && user) backend.logActivity(projectId, user, text);
-  }, [backend, user]);
+    markActive(projectId);
+  }, [backend, user, markActive]);
 
   const actions = useMemo(() => {
     if (!backend) return {};
@@ -193,7 +217,12 @@ export function AppProvider({ children }) {
       resetDemo: () => run(() => backend.resetDemo(), "Đã khôi phục dữ liệu mẫu."),
 
       // Nhóm
-      createProject: (input, drafts) => run(() => backend.createProject(user, input, drafts), "Đã tạo nhóm mới"),
+      createProject: async (input, drafts) => {
+        const id = await run(() => backend.createProject(user, input, drafts), "Đã tạo nhóm mới");
+        track(id, "group_created");
+        return id;
+      },
+      markActive,
       updateProject: async (project, patch, logText, success = "Đã lưu thay đổi") => {
         await run(() => backend.updateProject(project.id, patch), success);
         if (logText) log(project.id, logText);
@@ -219,6 +248,7 @@ export function AppProvider({ children }) {
         const res = await run(() => backend.joinByCode(user, code));
         notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
         log(res.projectId, res.role === "teacher" ? "đã tham gia với vai trò giảng viên" : "đã tham gia nhóm");
+        if (res.role !== "teacher") track(res.projectId, "member_joined");
         return res;
       },
       regenerateCode: (project, kind) => run(() => backend.regenerateCode(project.id, kind), "Đã tạo mã mới, mã cũ không còn dùng được"),
@@ -242,6 +272,7 @@ export function AppProvider({ children }) {
       createTask: async (project, task) => {
         const id = await run(() => backend.createTask(project.id, task), "Đã giao việc");
         log(project.id, `đã giao "${task.title}" cho ${memberName(project, task.assigneeId)}`);
+        track(project.id, "task_assigned", { tid: id });
         return id;
       },
       updateTask: async (project, task, patch, logText, success = "Đã cập nhật công việc") => {
@@ -249,6 +280,7 @@ export function AppProvider({ children }) {
         const own = isAssignedTo(task, user.id) && roleOf(project, user.id) !== "teacher";
         await run(() => backend.updateTask(project.id, task.id, own ? { ...patch, lastUpdateAt: nowIso() } : patch), success);
         if (logText) log(project.id, logText);
+        if ((patch.dueDate && patch.dueDate !== task.dueDate) || (patch.assigneeId && patch.assigneeId !== task.assigneeId)) trackLate(project, task);
       },
       checkIn: async (project, task, { pct, eta, note }) => {
         const checkins = [...(task.checkins || []), { id: uid("c"), by: user.id, at: nowIso(), pct: Number(pct), eta: eta || "", note: note || "" }];
@@ -263,6 +295,7 @@ export function AppProvider({ children }) {
         const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, byName: user.name, at: nowIso(), level, msg, channel }];
         await run(() => backend.updateTask(project.id, task.id, { nudges }), success);
         log(project.id, `đã nhắc ${memberName(project, task.assigneeId)} (mức ${level}) về "${task.title}"`);
+        trackLate(project, task);
       },
       applyRescuePlan: async (project, steps) => {
         const ids = {};
@@ -275,6 +308,8 @@ export function AppProvider({ children }) {
           }
         }, `Đã áp dụng kế hoạch cứu (${steps.length} bước)`);
         log(project.id, `đã áp dụng kế hoạch cứu tiến độ: ${steps.map(s => s.title).join("; ")}`);
+        const list = tasksRef.current[project.id] || [];
+        new Set(steps.flatMap(s => (s.ops || []).filter(o => o.kind !== "create").map(o => o.taskId))).forEach(tid => { const t = list.find(x => x.id === tid); if (t) trackLate(project, t); });
       },
       deleteTask: async (project, task) => {
         await run(() => backend.deleteTask(project.id, task.id), "Đã xoá công việc");
@@ -284,6 +319,7 @@ export function AppProvider({ children }) {
         const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}), ...(file ? { file } : {}) }];
         await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
         log(project.id, `đã bàn giao "${task.title}"`);
+        if (!draft) track(project.id, "handoff", { tid: task.id });
       },
       trashMaterial: async (project, material) => {
         const patch = moveToTrash(project, material.id, user.id);
@@ -310,6 +346,7 @@ export function AppProvider({ children }) {
         const handover = { id: uid("hv"), by: user.id, fromName: from, toName: name, note, at: nowIso() };
         await run(() => backend.updateTask(project.id, task.id, { assigneeId: to, status: "doing", handover, handovers: [...(task.handovers || []), handover], nudges }), `Đã bàn giao cho ${name}`);
         log(project.id, `đã bàn giao cứu bài "${task.title}" từ ${from} sang ${name}`);
+        trackLate(project, task);
       },
       // Rút bài chưa duyệt: giữ lịch sử nộp, ghi thêm một sự kiện rút
       withdrawHandoff: async (project, task) => {
@@ -332,6 +369,7 @@ export function AppProvider({ children }) {
         await run(() => backend.updateTask(project.id, task.id, { reviews, status: decision === "approved" ? "approved" : "changes" }),
           decision === "approved" ? "Đã duyệt kết quả" : "Đã yêu cầu chỉnh sửa");
         log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);
+        if (decision === "approved") track(project.id, "approved", { tid: task.id });
       },
 
       // Đề tài & tài liệu (giảng viên / nhóm trưởng đăng, có thể gửi cùng lúc cho nhiều nhóm)
@@ -361,7 +399,7 @@ export function AppProvider({ children }) {
 
       log
     };
-  }, [backend, user, run, log, notify]);
+  }, [backend, user, run, log, notify, track, trackLate, markActive]);
 
   const value = {
     backend,

@@ -364,12 +364,16 @@ const SUBTABS = {
 };
 
 export default function ProjectDetail({ id }) {
-  const { projects, tasksByProject, analysis, forecasts, user, openModal, projectsLoaded, notify } = useApp();
+  const { projects, tasksByProject, analysis, forecasts, user, openModal, projectsLoaded, notify, actions } = useApp();
   const { query } = useRoute();
   const project = projects.find(p => p.id === id);
   const tasks = useMemo(() => tasksByProject[id] || [], [tasksByProject, id]);
   const role = project ? roleOf(project, user.id) : null;
   const plan = useGroupPlan("project", id);
+
+  // Đo lường: mở nhóm = có hoạt động hôm nay (tối đa 1 lần / ngày)
+  const activeId = project && role !== "teacher" ? project.id : null;
+  useEffect(() => { if (activeId) actions.markActive?.(activeId); }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (project && query.task) {

@@ -489,6 +489,12 @@ export const backend = {
     batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     await guard(batch.commit());
   },
+  // Đo lường theo nhóm: events/{id} chỉ có loại hành động, mã nhóm, người làm, thời điểm. Chỉ admin đọc.
+  async logEvent(e) { await addDoc(collection(fs, "events"), e); },
+  async adminListEvents(sinceIso) {
+    const snap = await guard(getDocs(query(collection(fs, "events"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(5000))));
+    return snap.docs.map(withId);
+  },
   async adminListLogs() {
     const snap = await guard(getDocs(query(collection(fs, "adminLogs"), orderBy("at", "desc"), limit(100))));
     return snap.docs.map(withId);

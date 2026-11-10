@@ -467,6 +467,8 @@ export const backend = {
     db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     persist();
   },
+  async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
+  async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
   async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); },
 
   // ---------- Tính năng trả phí của nhóm học tập ----------
@@ -515,5 +517,5 @@ function paidGuard(pid, need) {
 function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
 
 function ensureAdmin() {
-  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= [];
+  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= [];
 }

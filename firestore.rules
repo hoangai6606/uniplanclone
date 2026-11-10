@@ -63,6 +63,21 @@ service cloud.firestore {
       allow create: if isAdmin() && request.resource.data.adminId == request.auth.uid;
       allow update, delete: if false;
     }
+    // Đo lường theo nhóm: mỗi sự kiện chỉ gồm loại hành động, mã nhóm, người làm, thời điểm (không có nội dung bài).
+    // Thành viên tự ghi sự kiện của chính mình trong nhóm mình; chỉ admin đọc; không sửa / xoá.
+    match /events/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['type', 'pid', 'uid', 'at', 'tid', 'lateH'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type in ['group_created', 'member_joined', 'task_assigned', 'handoff', 'approved', 'active', 'late_handled']
+        && request.resource.data.pid is string && request.resource.data.pid.size() < 64
+        && request.resource.data.at is string && request.resource.data.at.size() < 40
+        && (!('tid' in request.resource.data) || (request.resource.data.tid is string && request.resource.data.tid.size() < 64))
+        && (!('lateH' in request.resource.data) || (request.resource.data.lateH is int && request.resource.data.lateH >= 0))
+        && isMember(request.resource.data.pid);
+      allow update, delete: if false;
+    }
 
     match /users/{uid} {
       allow read: if signedIn();
