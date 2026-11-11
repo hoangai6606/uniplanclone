@@ -257,3 +257,38 @@
 .wx-dash .wx-kpi > svg { flex: 0 0 auto; }
 .wx-dash .wx-kpi em { white-space: nowrap; }
 @media (max-width: 1600px) { .wx-grid { grid-template-columns: minmax(0, 1fr) 270px; } .wx-side { width: 260px; } .wx-nav button { font-size: 15px; padding: 11px 12px; } }
+
+/* Cân đối ở laptop 1366–1700px: thanh bên không thanh cuộn, bộ lọc một hàng, cột phải không bẻ chữ */
+.wx-side { scrollbar-width: none; } .wx-side::-webkit-scrollbar { display: none; }
+@media (min-width: 0px) {
+  .wx-side { width: 260px; padding: 16px 12px; gap: 12px; }
+  .wx-brand { gap: 10px; padding: 0 6px 4px; } .wx-logo b { font-size: 28px; } .wx-logo i { width: 36px; } .wx-bar-sep { height: 24px; }
+  .wx-work { padding: 6px 12px; font-size: 15px; }
+  .wx-ws { padding: 10px 12px; } .wx-ws i { flex: 0 0 36px; width: 36px; height: 36px; }
+  .wx-nav { gap: 2px; padding-bottom: 12px; } .wx-nav button { padding: 10px 12px; font-size: 15px; gap: 12px; }
+  .wx-pro { padding: 16px; } .wx-pro b { font-size: 19px; } .wx-pro p { font-size: 13px; margin: 4px 0 10px; }
+
+  .wx-dash { padding: 20px 22px 36px; }
+  .wx-dash .wx-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .wx-dash .wx-head > div:first-child { flex: none; }
+  .wx-filters { flex: none !important; flex-wrap: wrap !important; justify-content: flex-start !important; gap: 10px; }
+  .wx-filter { flex: 0 0 auto; padding: 8px 12px; } .wx-filter select { font-size: 14.5px; max-width: none; width: auto; }
+
+  .wx-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  .wx-aside .wx-card-h h2 { font-size: 18px; white-space: nowrap; }
+  .wx-quick { gap: 8px; } .wx-quick button { gap: 6px; padding: 10px 8px; font-size: 13px; white-space: nowrap; }
+  .wx-quick button span { overflow: hidden; text-overflow: ellipsis; }
+  .wx-dash .wx-card-h h2 { font-size: 18px; }
+  .wx-dash .wx-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .wx-dash .wx-kpi { flex-direction: column; gap: 8px; position: relative; }
+  .wx-dash .wx-kpi > svg { position: absolute; top: 16px; right: 12px; margin: 0; }
+  .wx-dash .wx-kpi b { font-size: 30px; }
+}
+@media (max-width: 1250px) { .wx-dash .wx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wx-grid { grid-template-columns: minmax(0, 1fr); } .wx-aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
+.wx-dash .wx-kpi > i { flex: 0 0 auto; width: 48px; height: 48px; }
+.wx-quick button { white-space: nowrap; min-width: 0; } .wx-quick button span { overflow: hidden; text-overflow: ellipsis; }
+.wx-today time { white-space: nowrap; }
+@media (min-width: 1701px) { .wx-grid { grid-template-columns: minmax(0, 1fr) 330px; } .wx-side { width: 280px; } }
+.wx-aside .wx-card-h h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1381px) and (max-width: 1700px) { .wx-grid { grid-template-columns: minmax(0, 1fr) 318px; } }
+@media (max-width: 1380px) { .wx-grid { grid-template-columns: minmax(0, 1fr); } .wx-aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } }
