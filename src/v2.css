@@ -1278,3 +1278,13 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .mt-flag { color: #b45309; font-size: 12.5px; }
 @media (max-width: 640px) { .mt-cards { grid-template-columns: 1fr 1fr; } .mt-card b { font-size: 24px; } }
 @media (max-width: 400px) { .mt-cards { grid-template-columns: 1fr; } }
+
+/* Kanban nhóm trưởng: menu … trên thẻ, chọn cả cột, đổi hạn / duyệt hàng loạt */
+.board-menu { position: absolute; top: 4px; right: 4px; }
+.board-menu .rm > button { width: 26px; height: 26px; padding: 0; color: #64708f; background: transparent; border-radius: 7px; font-size: 16px; line-height: 1; }
+.board-menu .rm > button:hover { background: #eef1f8; }
+.board-card:has(.board-menu) .board-title { padding-right: 24px; }
+.board-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; } .board-all input { width: 15px; height: 15px; margin: 0; }
+.bulk-due { display: inline-flex; align-items: center; gap: 6px; } .bulk-due input { width: auto; padding: 6px 8px; border: 1px solid #d9e0ee; border-radius: 10px; background: white; font-size: 13px; }
+[data-theme="dark"] .bulk-bar { background: #1b2547; border-color: #2c3a66; } [data-theme="dark"] .bulk-bar select, [data-theme="dark"] .bulk-due input { color: var(--text); background: #222b49; border-color: #38436a; }
+[data-theme="dark"] .board-card.picked { background: #1d2a52; } [data-theme="dark"] .board-menu .rm > button:hover { background: #2a3456; }

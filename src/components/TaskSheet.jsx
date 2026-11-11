@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty } from "./ui.jsx";
+import { RowMenu } from "./Glyph.jsx";
 import { GanttChart } from "./Rescue.jsx";
 import { STATUS, PRIORITY } from "../lib/constants.js";
 import { isDone, isOverdue, memberName, workers, lastHandoff } from "../lib/task.js";
-import { daysUntil, dueLabel, formatShort } from "../lib/date.js";
+import { daysUntil, dueLabel, formatShort, todayStr } from "../lib/date.js";
 
 // Thứ tự & màu nhóm trạng thái (giống các sheet theo dõi dự án)
 const GROUPS = [
@@ -49,6 +50,7 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [newDue, setNewDue] = useState("");
   const people = workers(project);
   const togglePick = id => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
   const chosen = tasks.filter(t => picked.includes(t.id));
@@ -72,6 +74,31 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
       setPicked([]);
     } catch { /* toast */ } finally { setBusy(false); }
   };
+  const movable = chosen.filter(t => !isDone(t));
+  const approvable = chosen.filter(t => t.status === "submitted");
+  const bulkDue = async () => {
+    if (!newDue || !movable.length) return;
+    if (!window.confirm(`Đổi hạn ${movable.length} việc sang ${formatShort(newDue)}?\n\n${movable.map(t => `• ${t.title} (đang là ${formatShort(t.dueDate)})`).join("\n")}`)) return;
+    setBusy(true);
+    try {
+      for (const t of movable) await actions.updateTask(project, t, { dueDate: newDue }, `đã đổi hạn "${t.title}" sang ${formatShort(newDue)}`, null);
+      notify(`Đã đổi hạn ${movable.length} việc`, "success");
+      setPicked([]); setNewDue("");
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+  // Duyệt hàng loạt: chỉ bài đang chờ duyệt; nên mở xem bài trước khi duyệt
+  const bulkApprove = async () => {
+    if (!window.confirm(`Duyệt ${approvable.length} bài đang chờ duyệt?\nHãy chắc bạn đã xem bài nộp.\n\n${approvable.map(t => `• ${t.title} (${memberName(project, t.assigneeId)})`).join("\n")}`)) return;
+    setBusy(true);
+    try {
+      for (const t of approvable) await actions.reviewTask(project, t, "approved", "");
+      setPicked([]);
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+  const nudgeOne = async t => {
+    try { await actions.recordNudge(project, t, 1, { msg: `Nhờ bạn cập nhật tiến độ việc "${t.title}".`, channel: "app" }, `Đã gửi yêu cầu cập nhật tới ${memberName(project, t.assigneeId)}`); } catch { /* toast */ }
+  };
+  const pickCol = (col, all) => setPicked(p => (all ? p.filter(id => !col.some(t => t.id === id)) : [...new Set([...p, ...col.map(t => t.id)])]));
   const open = t => openModal("taskDetail", { projectId: project.id, taskId: t.id });
 
   const term = q.trim().toLowerCase();
@@ -146,6 +173,11 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
             <option value="">Đổi người phụ trách…</option>
             {people.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
+          <span className="bulk-due">
+            <input type="date" min={todayStr()} value={newDue} disabled={!movable.length || busy} onChange={e => setNewDue(e.target.value)} aria-label="Hạn mới" />
+            <button className="btn btn-outline btn-small" disabled={!newDue || !movable.length || busy} onClick={bulkDue}>Đổi hạn{movable.length ? ` (${movable.length})` : ""}</button>
+          </span>
+          <button className="btn btn-outline btn-small" disabled={!approvable.length || busy} onClick={bulkApprove}>✓ Duyệt{approvable.length ? ` (${approvable.length})` : ""}</button>
           <button className="btn btn-soft btn-small" onClick={() => { setSelecting(false); setPicked([]); }}>Xong</button>
         </div>
       )}
@@ -162,10 +194,21 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
             const col = list.filter(t => t.status === g.id);
             return (
               <div key={g.id} className="board-col" style={{ borderTop: `3px solid ${g.color}` }}>
-                <div className="board-head"><b style={{ color: g.color }}>{g.label}</b><span className="muted">{col.length}</span></div>
+                <div className="board-head">
+                  {selecting && col.length > 0 ? (() => { const all = col.every(t => picked.includes(t.id)); return <label className="board-all"><input type="checkbox" checked={all} onChange={() => pickCol(col, all)} aria-label={`Chọn cả cột ${g.label}`} /><b style={{ color: g.color }}>{g.label}</b></label>; })() : <b style={{ color: g.color }}>{g.label}</b>}
+                  <span className="muted">{col.length}</span>
+                </div>
                 {col.map(t => (
                   <div key={t.id} className={`board-card ${isOverdue(t) && g.id !== "submitted" ? "late" : ""} ${picked.includes(t.id) ? "picked" : ""}`} onClick={() => (selecting ? togglePick(t.id) : open(t))}>
                     {selecting && <input type="checkbox" className="board-pick" checked={picked.includes(t.id)} readOnly aria-label={`Chọn ${t.title}`} />}
+                    {role === "leader" && !selecting && (
+                      <span className="board-menu"><RowMenu items={[
+                        ["Mở chi tiết", () => open(t)],
+                        t.status === "submitted" && ["✓ Duyệt bài (mở để xem trước)", () => open(t)],
+                        !isDone(t) && t.status !== "submitted" && t.assigneeId && t.assigneeId !== "all" && ["Gửi yêu cầu cập nhật", () => nudgeOne(t)],
+                        ["Chọn nhiều từ việc này", () => { setSelecting(true); setPicked([t.id]); }]
+                      ]} /></span>
+                    )}
                     <div className="board-title">{t.title}</div>
                     <div className="board-info">{isOverdue(t) && g.id !== "submitted" ? `Quá hạn · ${formatShort(t.dueDate)}` : `Hạn ${formatShort(t.dueDate)}`}</div>
                     <div className="board-meta"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={20} />{memberName(project, t.assigneeId)}</div>
