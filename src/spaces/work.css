@@ -315,3 +315,20 @@
 .wp-add input { flex: 1 1 220px; padding: 10px 12px; color: #12302c; background: #fff; border: 1px solid #d8e2e0; border-radius: 10px; font-size: 14.5px; }
 .wp-add .wx-btn:disabled { opacity: .5; }
 .wp-all { margin: 22px 0 10px; color: #0f2a27; font-size: 18px; }
+
+/* Thẳng hàng: 3 hàng, mỗi hàng thẻ trái và thẻ phải cao bằng nhau */
+@media (min-width: 1381px) {
+  .wx-grid { grid-template-rows: auto auto auto; align-items: stretch; row-gap: 16px; }
+  .wx-grid > .wx-col { display: contents; }
+  .wx-grid > .wx-col:first-child > .wx-kpis { grid-column: 1; grid-row: 1; }
+  .wx-grid > .wx-col:first-child > .wx-pair { grid-column: 1; grid-row: 2; }
+  .wx-grid > .wx-col:first-child > .wx-card { grid-column: 1; grid-row: 3; }
+  .wx-grid > .wx-aside > .wx-card:nth-child(1) { grid-column: 2; grid-row: 1; }
+  .wx-grid > .wx-aside > .wx-card:nth-child(2) { grid-column: 2; grid-row: 2; }
+  .wx-grid > .wx-aside > .wx-card:nth-child(3) { grid-column: 2; grid-row: 3; }
+  .wx-dash .wx-kpis { align-items: stretch; }
+  .wx-pair { align-items: stretch; }
+}
+/* Thẻ Pro: hình cột nằm góc trên phải, không bị nút che */
+.wx-pro-art { top: 18px; bottom: auto; width: 54px; opacity: .55; }
+.wx-pro p { max-width: 82%; }
