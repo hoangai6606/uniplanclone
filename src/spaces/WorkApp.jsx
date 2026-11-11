@@ -4,6 +4,7 @@ import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { SpaceSwitcher, UserMenu, useGroupPlan, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
 import WorkHome, { Ic, isLate, isBlocked, approverOf } from "./WorkHome.jsx";
+import WorkProject from "./WorkProject.jsx";
 import { setSpace } from "../lib/spaces.js";
 import { tierOf } from "../lib/plans.js";
 import "./work.css";
@@ -161,8 +162,6 @@ function Projects({ w, onOpenProject }) {
 const SOON = {
   requests: { icon: "chat", title: "Yêu cầu công việc", text: "Tiếp nhận, phân loại và giao yêu cầu – hạn chế giao việc thiếu thông tin, rõ trách nhiệm ngay từ đầu.",
     items: ["Gửi yêu cầu: tên, mục tiêu, bộ phận/người yêu cầu, người tiếp nhận, ưu tiên, hạn mong muốn, tài liệu, kết quả mong đợi, người phê duyệt", "Người tiếp nhận kiểm tra: chấp nhận, yêu cầu làm rõ hoặc từ chối kèm lý do", "Yêu cầu được chấp nhận chuyển thành công việc hoặc dự án", "Lưu lịch sử tiếp nhận và quyết định"] },
-  docs: { icon: "doc", title: "Tài liệu", text: "Nơi lưu tài liệu, mẫu biểu và kết quả bàn giao của workspace.",
-    items: ["Tài liệu gắn với dự án và công việc", "Kết quả bàn giao (tệp, link) lưu theo từng việc", "Mẫu quy trình và biểu mẫu dùng chung"] },
   reports: { icon: "bars", title: "Báo cáo", text: "Báo cáo phục vụ ra quyết định, không chỉ tạo biểu đồ đẹp.",
     items: ["Tiến độ dự án – có đi đúng kế hoạch không?", "Việc quá hạn – đang chậm ở đâu, nguyên nhân gì?", "Phê duyệt – việc nào đang chờ quyết định?", "Khối lượng – ai hoặc bộ phận nào quá tải?", "Chất lượng bàn giao – bao nhiêu việc phải sửa và vì sao?", "Hiệu quả quy trình – bước nào mất nhiều thời gian nhất?"] }
 };
@@ -171,7 +170,7 @@ export default function WorkApp() {
   const w = useWorkspace("work");
   const plan = useGroupPlan("work", w.ws?.id);
   const { query } = useRoute();
-  const VIEWS = ["home", "requests", "my", "projects", "board", "load", "reports", "standup", "team", "docs", "settings"];
+  const VIEWS = ["home", "requests", "my", "projects", "board", "load", "reports", "standup", "team", "settings"];
   const view = VIEWS.includes(query.v) ? query.v : "home";
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
@@ -233,7 +232,7 @@ export default function WorkApp() {
     ["reports", "bars", "Báo cáo"]
   ];
   const NAV2 = [["settings", "gear", "Cài đặt workspace"]];
-  const active = view === "board" ? "projects" : view === "team" || view === "docs" ? "settings" : view;
+  const active = view === "board" ? "projects" : view === "team" ? "settings" : view;
   const projects = w.items.filter(i => i.kind === "project");
   const tier = tierOf(plan?.tier || "free");
   const title = { standup: "Standup hằng ngày", team: "Thành viên", board: "Dự án & Quy trình", settings: "Cài đặt workspace" }[view] || NAV.find(n => n[0] === view)?.[2];
@@ -251,8 +250,6 @@ export default function WorkApp() {
               <small>Workspace</small>
               {w.list.map(x => <button key={x.id} className={x.id === w.ws.id ? "on" : ""} onClick={() => { w.select(x.id); setPop(""); }}>{x.name}{x.id === w.ws.id && <em>✓</em>}</button>)}
               <hr />
-              <button onClick={() => go("team")}>Thành viên ({w.members.length})</button>
-              <button onClick={() => go("docs")}>Tài liệu</button>
               <button onClick={() => go("standup")}>Standup hằng ngày{standupDue ? " · chưa gửi" : ""}</button>
               <button onClick={() => { setPop(""); const n = window.prompt("Tạo workspace mới – tên:"); if (n?.trim()) w.create(n); }}>+ Tạo workspace khác</button>
               <hr />
@@ -315,23 +312,23 @@ export default function WorkApp() {
 
         {view === "home" && <WorkHome w={w} onOpen={setOpen} go={go} newIssue={() => setOpen({})} newProject={() => setProjForm(newProjectDraft(w))} />}
 
-        {(view === "requests" || view === "reports" || view === "docs") && (
+        {(view === "requests" || view === "reports") && (
           <div className="wx-page">
             <div className="wx-head"><i className="wx-head-ic"><Ic n={SOON[view].icon} size={26} /></i><div><h1>{SOON[view].title}</h1><p>{SOON[view].text}</p></div></div>
             <section className="wx-card wx-soon">
               <span className="wx-badge review">Đang thiết kế</span>
               <h2>Trang này sẽ có</h2>
               <ul>{SOON[view].items.map(x => <li key={x}>{x}</li>)}</ul>
-              <p className="wx-mute">Trong lúc chờ, {view === "requests" ? <>tạo việc trực tiếp bằng nút dưới đây hoặc phím <kbd>C</kbd>.</> : view === "docs" ? <>dán link tài liệu vào mô tả của từng việc.</> : <>xem nhanh số liệu ở Tổng quan điều hành.</>}</p>
+              <p className="wx-mute">Trong lúc chờ, {view === "requests" ? <>tạo việc trực tiếp bằng nút dưới đây hoặc phím <kbd>C</kbd>.</> : <>xem nhanh số liệu ở Tổng quan điều hành.</>}</p>
               {view === "requests" ? <button className="wx-btn teal" onClick={() => setOpen({})}>＋ Tạo công việc</button> : <button className="wx-btn teal" onClick={() => go("home")}>Mở Tổng quan điều hành</button>}
             </section>
           </div>
         )}
 
-        {!["home", "requests", "reports", "docs"].includes(view) && (
+        {!["home", "requests", "reports"].includes(view) && (
           <div className="wx-legacy">
             <div className="wx-head slim"><div><h1>{title}</h1></div>
-              {(view === "my" || view === "projects" || view === "board") && <button className="wx-btn teal" onClick={() => setOpen({})}>＋ Việc mới</button>}</div>
+              {(view === "my" || view === "projects" || (view === "board" && (query.t || "work") === "work")) && <button className="wx-btn teal" onClick={() => setOpen({})}>＋ Việc mới</button>}</div>
 
             {view === "my" && (
               <div className="w-page">
@@ -348,16 +345,25 @@ export default function WorkApp() {
               </div>
             )}
 
-            {(view === "projects" || view === "board") && (
-              <div className="w-page">
-                <Projects w={w} onOpenProject={id => { setProj(id); go("board", `&p=${id}`); }} />
-                <div className="w-filters">
-                  <button className={!proj ? "on" : ""} onClick={() => setProj("")}>Tất cả dự án</button>
-                  {projects.map(p => <button key={p.id} className={proj === p.id ? "on" : ""} onClick={() => setProj(p.id)}><i className="w-pdot" style={{ background: p.color }} />{p.name}</button>)}
+            {(view === "projects" || view === "board") && (() => {
+              const cur = view === "board" && proj ? projects.find(x => x.id === proj) : null;
+              if (cur) {
+                return (
+                  <div className="w-page">
+                    <WorkProject w={w} project={cur} issues={issues} tab={["work", "members", "docs"].includes(query.t) ? query.t : "work"}
+                      setTab={t => go("board", `&p=${cur.id}&t=${t}`)} onBack={() => { setProj(""); go("projects"); }}
+                      board={<Board w={w} issues={issues} onOpen={setOpen} />} />
+                  </div>
+                );
+              }
+              return (
+                <div className="w-page">
+                  <Projects w={w} onOpenProject={id => { setProj(id); go("board", `&p=${id}`); }} />
+                  <h3 className="wp-all">Tất cả công việc</h3>
+                  <Board w={w} issues={all} onOpen={setOpen} />
                 </div>
-                <Board w={w} issues={issues} onOpen={setOpen} />
-              </div>
-            )}
+              );
+            })()}
 
             {view === "load" && <Workload w={w} onOpen={setOpen} />}
             {view === "settings" && (
@@ -368,9 +374,9 @@ export default function WorkApp() {
                     <label>Tên workspace<input name="name" defaultValue={w.ws.name} disabled={!isOwner} /></label>
                     {isOwner ? <button className="wx-btn teal">Lưu tên</button> : <small className="wx-mute">Chỉ chủ workspace đổi được tên.</small>}
                   </form>
-                  <h2>Thành viên & tài liệu</h2>
-                  <p className="wx-mute">Workspace có {w.members.length} thành viên.</p>
-                  <span className="wx-btns" style={{ justifyContent: "flex-start" }}><button className="wx-btn line" onClick={() => go("team")}>Xem thành viên</button><button className="wx-btn line" onClick={() => go("docs")}>Mở Tài liệu</button></span>
+                  <h2>Thành viên workspace</h2>
+                  <p className="wx-mute">Workspace có {w.members.length} thành viên. Thành viên và tài liệu của từng dự án nằm trong trang dự án (Dự án & Quy trình → chọn dự án).</p>
+                  <button className="wx-btn line" onClick={() => go("team")}>Xem thành viên workspace</button>
                   <h2>Mời thành viên</h2>
                   <p className="wx-mute">Mã mời: <b className="wx-code">{w.ws.inviteCode}</b> – người được mời đăng nhập ONTA Work rồi nhập mã này.</p>
                   <button className="wx-btn line" onClick={w.copyInvite}>Sao chép lời mời</button>

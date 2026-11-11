@@ -292,3 +292,26 @@
 .wx-aside .wx-card-h h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1381px) and (max-width: 1700px) { .wx-grid { grid-template-columns: minmax(0, 1fr) 318px; } }
 @media (max-width: 1380px) { .wx-grid { grid-template-columns: minmax(0, 1fr); } .wx-aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } }
+
+/* Trang một dự án: Công việc · Thành viên · Tài liệu */
+.wp-back { margin-bottom: 10px; font-size: 14px; }
+.wp-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.wp-head > i { flex: 0 0 14px; height: 44px; border-radius: 6px; }
+.wp-head h2 { margin: 0; color: #0f2a27; font-size: 24px; font-weight: 800; } .wp-head small { color: #5d716e; font-size: 14px; }
+.wp-tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid #e2ebe9; }
+.wp-tabs button { display: flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 10px 16px; color: #41524f; background: transparent; border-bottom: 3px solid transparent; font-size: 15px; font-weight: 700; }
+.wp-tabs button.on { color: #0f7d71; border-bottom-color: #0f7d71; }
+.wp-tabs em { min-width: 22px; padding: 1px 7px; color: #41524f; background: #eef4f3; border-radius: 999px; font-style: normal; font-size: 12.5px; text-align: center; }
+.wp-tabs button.on em { color: #fff; background: #0f7d71; }
+.wp-sec { max-width: 860px; } .wp-sec h3 { margin: 18px 0 10px; font-size: 16px; } .wp-sec > p.wx-mute { margin: 0 0 12px; }
+.wp-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; color: #12302c; background: #fff; border: 1px solid #e2ebe9; border-radius: 12px; }
+.wp-row-t { flex: 1; min-width: 0; } .wp-row-t b, .wp-row-t small { display: block; } .wp-row-t small { color: #5d716e; font-size: 13px; }
+.wp-row-t a { color: #0b5f57; text-decoration: none; } .wp-row-t a:hover b { text-decoration: underline; }
+.wp-doc { display: grid; place-items: center; flex: 0 0 40px; height: 40px; color: #2f6fdd; background: #e6efff; border-radius: 10px; }
+.wp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wp-chips button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; color: #12302c; background: #fff; border: 1px dashed #b9cfca; border-radius: 999px; font-weight: 600; }
+.wp-chips button b { color: #0f7d71; } .wp-chips button:hover { border-color: #0f7d71; }
+.wp-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.wp-add input { flex: 1 1 220px; padding: 10px 12px; color: #12302c; background: #fff; border: 1px solid #d8e2e0; border-radius: 10px; font-size: 14.5px; }
+.wp-add .wx-btn:disabled { opacity: .5; }
+.wp-all { margin: 22px 0 10px; color: #0f2a27; font-size: 18px; }
