@@ -232,8 +232,8 @@ export default function WorkApp() {
     ["load", "calendar", "Lịch & Nguồn lực"],
     ["reports", "bars", "Báo cáo"]
   ];
-  const NAV2 = [["team", "people", "Thành viên"], ["docs", "doc", "Tài liệu"], ["settings", "gear", "Cài đặt workspace"]];
-  const active = view === "board" ? "projects" : view;
+  const NAV2 = [["settings", "gear", "Cài đặt workspace"]];
+  const active = view === "board" ? "projects" : view === "team" || view === "docs" ? "settings" : view;
   const projects = w.items.filter(i => i.kind === "project");
   const tier = tierOf(plan?.tier || "free");
   const title = { standup: "Standup hằng ngày", team: "Thành viên", board: "Dự án & Quy trình", settings: "Cài đặt workspace" }[view] || NAV.find(n => n[0] === view)?.[2];
@@ -251,6 +251,8 @@ export default function WorkApp() {
               <small>Workspace</small>
               {w.list.map(x => <button key={x.id} className={x.id === w.ws.id ? "on" : ""} onClick={() => { w.select(x.id); setPop(""); }}>{x.name}{x.id === w.ws.id && <em>✓</em>}</button>)}
               <hr />
+              <button onClick={() => go("team")}>Thành viên ({w.members.length})</button>
+              <button onClick={() => go("docs")}>Tài liệu</button>
               <button onClick={() => go("standup")}>Standup hằng ngày{standupDue ? " · chưa gửi" : ""}</button>
               <button onClick={() => { setPop(""); const n = window.prompt("Tạo workspace mới – tên:"); if (n?.trim()) w.create(n); }}>+ Tạo workspace khác</button>
               <hr />
@@ -366,6 +368,9 @@ export default function WorkApp() {
                     <label>Tên workspace<input name="name" defaultValue={w.ws.name} disabled={!isOwner} /></label>
                     {isOwner ? <button className="wx-btn teal">Lưu tên</button> : <small className="wx-mute">Chỉ chủ workspace đổi được tên.</small>}
                   </form>
+                  <h2>Thành viên & tài liệu</h2>
+                  <p className="wx-mute">Workspace có {w.members.length} thành viên.</p>
+                  <span className="wx-btns" style={{ justifyContent: "flex-start" }}><button className="wx-btn line" onClick={() => go("team")}>Xem thành viên</button><button className="wx-btn line" onClick={() => go("docs")}>Mở Tài liệu</button></span>
                   <h2>Mời thành viên</h2>
                   <p className="wx-mute">Mã mời: <b className="wx-code">{w.ws.inviteCode}</b> – người được mời đăng nhập ONTA Work rồi nhập mã này.</p>
                   <button className="wx-btn line" onClick={w.copyInvite}>Sao chép lời mời</button>
