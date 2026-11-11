@@ -13,7 +13,7 @@ import { canUse } from "../lib/plans.js";
 import { navigate } from "../lib/router.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { ReviewNotes, HandoverPanel } from "./Delivery.jsx";
-import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
+import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary, STUCK_REASONS, stuckNote } from "../lib/taskFlow.js";
 
 const eventText = e => {
   if (e.kind === "handover") return `đã bàn giao cứu bài từ ${e.fromName} sang ${e.toName}`;
@@ -57,14 +57,15 @@ export function HandoffTimeline({ project, task }) {
   );
 }
 
-export default function TaskDetail({ project, task, onClose, checkin = false }) {
+export default function TaskDetail({ project, task, onClose, checkin = false, stuck = false }) {
   const { user, actions, tasksByProject, openModal, closeModal, forecasts, backend } = useApp();
   const plan = useGroupPlan("project", project.id);
   const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}`); };
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
-  const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null); // 'handoff' | 'help' | 'review' | 'checkin'
+  const [panel, setPanel] = useState(stuck && canWork && !["help", "submitted", "approved"].includes(task.status) ? "help" : checkin && canWork ? "checkin" : null);
+  const [reason, setReason] = useState(""); // 'handoff' | 'help' | 'review' | 'checkin'
   const [tab, setTab] = useState("docs");
   const [comment, setComment] = useDraft(`draft:${task.id}:comment`);
   const fx = forecasts[project.id]?.tasks[task.id];
@@ -117,7 +118,9 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
   const submitHelp = e => {
     e.preventDefault();
-    act(() => actions.updateTask(project, task, { status: "help", helpNote: note.trim() }, `báo cần hỗ trợ "${task.title}"`, "Đã báo nhóm trưởng"));
+    if (!reason) { setError("Chọn lý do bạn đang gặp khó khăn."); return; }
+    if (reason === "other" && !note.trim()) { setError("Mô tả ngắn chỗ bạn đang vướng."); return; }
+    act(() => actions.updateTask(project, task, { status: "help", helpNote: stuckNote(reason, note) }, `báo gặp khó khăn "${task.title}"`, "Đã báo nhóm trưởng"));
   };
 
   const review = decision => {
@@ -179,7 +182,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
         <div className="td-secondary">
           {canWork && task.status !== "submitted" && <button className="btn btn-soft btn-small" onClick={() => { setPanel(panel === "checkin" ? null : "checkin"); setError(""); }}>Cập nhật tiến độ</button>}
           {canHandoff && task.status === "todo" && <button className="btn btn-outline btn-small" onClick={() => { setPanel("handoff"); setError(""); }}>Nộp kết quả luôn</button>}
-          {canWork && !isLeader && !["help", "submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={() => { setPanel("help"); setError(""); }}>Cần hỗ trợ</button>}
+          {canWork && !isLeader && !["help", "submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={() => { setPanel("help"); setError(""); }}>Gặp khó khăn</button>}
           {canStart && task.status === "changes" && <button className="btn btn-outline btn-small" disabled={busy} onClick={() => setStatus("doing", "bắt đầu sửa")}>Bắt đầu sửa</button>}
           {isLeader && canUse("group_delivery", plan) && <button className="btn btn-outline btn-small" onClick={() => { setPanel(panel === "handover" ? null : "handover"); setError(""); }}>Chuẩn bị bàn giao cứu bài</button>}
         </div>
@@ -217,8 +220,14 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
       {panel === "help" && (
         <form className="panel" onSubmit={submitHelp}>
-          <label htmlFor="help-note">Bạn đang vướng ở đâu?</label>
-          <textarea id="help-note" autoFocus required value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Chưa có số liệu khảo sát nên chưa vẽ biểu đồ được" />
+          <label>Bạn đang gặp khó khăn gì?</label>
+          <div className="stuck-reasons" role="radiogroup" aria-label="Lý do gặp khó khăn">
+            {STUCK_REASONS.map(r => <button type="button" key={r.id} role="radio" aria-checked={reason === r.id} className={reason === r.id ? "on" : ""} onClick={() => { setReason(r.id); setError(""); }}>{r.label}</button>)}
+          </div>
+          {reason && <p className="stuck-tip">💡 {STUCK_REASONS.find(r => r.id === reason).tip}</p>}
+          <label htmlFor="help-note" style={{ marginTop: 10 }}>Nói rõ hơn {reason === "other" ? "" : "(tuỳ chọn)"}</label>
+          <textarea id="help-note" value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Chưa có số liệu khảo sát nên chưa vẽ biểu đồ được" />
+          {error && <div className="form-error">{error}</div>}
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPanel(null)}>Hủy</button>
             <button className="btn btn-primary" disabled={busy}>Báo nhóm trưởng</button>
@@ -252,7 +261,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false }) 
 
       <h4 className="section-label">Yêu cầu công việc</h4>
       {task.handover && !isDone(task) && <div className="callout callout-purple"><strong>{task.handover.toName} tiếp nhận từ {task.handover.fromName}:</strong> bản nháp và nguồn cũ vẫn nằm trong Bàn làm bài.{task.handover.note ? <> Ghi chú: {task.handover.note}</> : null}</div>}
-      {task.status === "help" && task.helpNote && <div className="callout callout-purple"><strong>Cần hỗ trợ:</strong> {task.helpNote}</div>}
+      {task.status === "help" && task.helpNote && <div className="callout callout-purple"><strong>Gặp khó khăn:</strong> {task.helpNote}{isLeader && <> <button type="button" className="ac-link" onClick={() => { closeModal(); navigate("/rescue"); }}>Xử lý bằng Rescue →</button></>}</div>}
       {lastChange && <div className="callout callout-red"><strong>{leaderName} yêu cầu sửa:</strong> <span className="td-fix">{lastChange.comment || "(không ghi chú)"}</span></div>}
       {task.expectedOutput
         ? <div className="output-box"><span>Đầu ra cần bàn giao</span>{task.expectedOutput}<small className="output-rule">Việc chỉ tính hoàn thành khi đã nộp file/link kết quả và nhóm trưởng duyệt.</small></div>

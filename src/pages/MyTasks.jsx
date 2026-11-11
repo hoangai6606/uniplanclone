@@ -9,6 +9,31 @@ import { buildICS } from "../lib/ics.js";
 import { downloadFile } from "../lib/utils.js";
 import { PRIORITY } from "../lib/constants.js";
 import { navigate, useRoute } from "../lib/router.js";
+import { pickNextTask } from "../lib/taskFlow.js";
+
+// Một hành động chính: việc nên làm tiếp, mở thẳng trang chi tiết nhiệm vụ
+function NextUp({ myTasks, today }) {
+  const { openModal, forecasts } = useApp();
+  const next = pickNextTask(myTasks, today);
+  if (!next) return null;
+  const { task: t, why, rest } = next;
+  const pct = Math.round((forecasts?.[t.projectId]?.tasks?.[t.id]?.progress || 0) * 100);
+  const late = t.dueDate && t.dueDate < today;
+  const open = extra => openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra });
+  return (
+    <section className={`nx ${t.status === "changes" || late ? "hot" : ""}`} aria-label="Việc nên làm tiếp">
+      <div className="nx-body">
+        <small className="nx-why">{why}</small>
+        <b className="nx-title">{t.title}</b>
+        <span className="nx-meta">{t.projectName} · <em className={late ? "txt-bad" : ""}>{dueLabel(t.dueDate)}</em> · {pct}%{rest > 0 && <> · còn {rest} việc khác</>}</span>
+      </div>
+      <div className="nx-act">
+        <button className="btn btn-primary" onClick={() => open()}>▶ Tiếp tục thực hiện</button>
+        {t.status !== "help" && <button className="see" onClick={() => open({ stuck: true })}>Gặp khó khăn?</button>}
+      </div>
+    </section>
+  );
+}
 
 const FILTERS = [
   ["open", "Cần làm", t => !isDone(t) && t.status !== "submitted"],
@@ -148,6 +173,7 @@ export default function MyTasks() {
           <StatTile icon="users" tone="green" value={count("done")} label="Đã hoàn thành" onClick={() => go("done")} />
           <StatTile icon="star" tone="violet" value={rate === null ? "—" : `${rate}%`} label="Tỷ lệ đúng hạn" title={rate === null ? "Chưa có việc nhóm nào được bàn giao và duyệt" : "Tính trên việc nhóm đã duyệt, so ngày bàn giao với hạn nộp"} />
         </div>
+        <NextUp myTasks={myTasks} today={today} />
         <Card title={<Head icon="list">Danh sách công việc</Head>} actions={<button className="btn btn-primary btn-small" onClick={() => openModal("deadline")}>＋ Tạo công việc</button>}>
           <div className="wk-tools">
             <div className="dh-tabs" role="tablist">

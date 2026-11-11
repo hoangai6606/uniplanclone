@@ -307,3 +307,24 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 [data-theme="dark"] .e-app :is(.dh-tools i, .gw-tools i) { background: #22305a; }
 [data-theme="dark"] .e-app .dh-pair .dh-tip-f img { display: none; }
 @media (max-width: 620px) { .gw-main > .gw-h { flex-wrap: wrap; } .gw-tabs { width: 100%; } .gw-tabs button { flex: 1; padding: 5px 6px; } .gw-who label { flex-basis: 100%; } }
+
+/* Việc của tôi: một hành động chính – Tiếp tục thực hiện */
+.nx { display: flex; align-items: center; gap: 16px; margin: 14px 0; padding: 16px 20px; background: linear-gradient(100deg, #eef3ff, #fff 70%); border: 1px solid #d6e2ff; border-left: 4px solid var(--primary, #2563eb); border-radius: 16px; }
+.nx.hot { background: linear-gradient(100deg, #fff1f1, #fff 70%); border-color: #fbd0d0; border-left-color: #e5484d; }
+.nx-body { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.nx-why { color: #2563eb; font-size: 12.5px; font-weight: 700; } .nx.hot .nx-why { color: #c62828; }
+.nx-title { overflow: hidden; color: #121b3d; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.nx-meta { color: #4a5678; font-size: 13px; } .nx-meta em { font-style: normal; font-weight: 600; }
+.nx-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
+.nx-act .btn { padding: 11px 20px; font-size: 15px; }
+@media (max-width: 640px) { .nx { flex-direction: column; align-items: stretch; } .nx-title { white-space: normal; } .nx-act { align-items: stretch; } .nx-act .btn { width: 100%; } .nx-act .see { align-self: center; } }
+[data-theme="dark"] .nx { background: linear-gradient(100deg, #1b2547, transparent 70%); border-color: #2c3a66; }
+[data-theme="dark"] .nx.hot { background: linear-gradient(100deg, #3a1d24, transparent 70%); border-color: #5c2a33; }
+[data-theme="dark"] .nx-title { color: #e8ecf8; } [data-theme="dark"] .nx-meta { color: #a9b3cf; } [data-theme="dark"] .nx-why { color: #8fb0ff; } [data-theme="dark"] .nx.hot .nx-why { color: #ff9a9a; }
+/* Gặp khó khăn: chọn lý do */
+.stuck-reasons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.stuck-reasons button { padding: 8px 14px; color: #334155; background: #f3f5fb; border: 1px solid #dfe4f0; border-radius: 999px; font-size: 13.5px; font-weight: 600; }
+.stuck-reasons button.on { color: #fff; background: var(--primary, #2563eb); border-color: transparent; }
+.stuck-tip { margin: 10px 0 0; padding: 10px 12px; color: #1e3a8a; background: #eef3ff; border-radius: 10px; font-size: 13.5px; line-height: 1.5; }
+[data-theme="dark"] .stuck-reasons button { color: #d5dcef; background: #1f2740; border-color: #333d5c; } [data-theme="dark"] .stuck-reasons button.on { color: #fff; background: #3b6cf0; }
+[data-theme="dark"] .stuck-tip { color: #cdd9ff; background: #1b2547; }

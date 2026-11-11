@@ -300,7 +300,7 @@ function TaskFormModal({ onClose, project, task }) {
   );
 }
 
-function TaskDetailModal({ onClose, projectId, taskId, checkin }) {
+function TaskDetailModal({ onClose, projectId, taskId, checkin, stuck }) {
   const { projects, tasksByProject } = useApp();
   const project = projects.find(p => p.id === projectId);
   const task = (tasksByProject[projectId] || []).find(t => t.id === taskId);
@@ -309,7 +309,7 @@ function TaskDetailModal({ onClose, projectId, taskId, checkin }) {
   }
   return (
     <Modal title={task.title} onClose={onClose} wide>
-      <TaskDetail project={project} task={task} onClose={onClose} checkin={checkin} />
+      <TaskDetail project={project} task={task} onClose={onClose} checkin={checkin} stuck={stuck} />
     </Modal>
   );
 }

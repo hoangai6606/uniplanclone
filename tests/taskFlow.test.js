@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { flowIndex, canWithdraw, canCancelChanges, nextStep, progressSummary } from "../src/lib/taskFlow.js";
+import { flowIndex, canWithdraw, canCancelChanges, nextStep, progressSummary, pickNextTask, stuckNote } from "../src/lib/taskFlow.js";
 
 const base = { leaderName: "Ánh", ownerName: "Minh" };
 const step = (status, who) => nextStep({ ...base, task: { status }, isLeader: who === "leader", canWork: who === "member" });
@@ -56,4 +56,22 @@ test("file đã nộp được tính là tài liệu đính kèm", () => {
   const t = { handoffs: [{ id: "h1", url: "", file: { id: "f1", name: "bai.docx", size: 10 } }, { id: "h2", url: "https://a.vn" }] };
   assert.equal(progressSummary(t).files, 1);
   assert.equal(progressSummary(t).submissions, 2);
+});
+
+test("việc nên làm tiếp: yêu cầu sửa trước, rồi quá hạn, rồi đang làm", () => {
+  const today = "2026-11-10";
+  const t = (id, status, dueDate, kind = "group") => ({ id, status, dueDate, kind });
+  assert.equal(pickNextTask([], today), null);
+  assert.equal(pickNextTask([t("a", "submitted", "2026-11-01"), t("p", "todo", "2026-11-01", "personal")], today), null);
+  const list = [t("a", "todo", "2026-11-11"), t("b", "doing", "2026-11-20"), t("c", "todo", "2026-11-05"), t("d", "changes", "2026-11-30")];
+  assert.equal(pickNextTask(list, today).task.id, "d");
+  assert.equal(pickNextTask(list.slice(0, 3), today).task.id, "c");
+  assert.equal(pickNextTask(list.slice(0, 2), today).task.id, "b");
+  assert.equal(pickNextTask(list.slice(0, 2), today).rest, 1);
+});
+
+test("ghi chú gặp khó khăn kèm lý do", () => {
+  assert.equal(stuckNote("material", "thiếu số liệu khảo sát"), "Thiếu tài liệu / số liệu: thiếu số liệu khảo sát");
+  assert.equal(stuckNote("time", ""), "Không kịp hạn");
+  assert.equal(stuckNote("other", " abc "), "abc");
 });

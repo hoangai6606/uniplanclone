@@ -45,3 +45,33 @@ export function progressSummary(task, materials = []) {
   const files = (task.link ? 1 : 0) + materials.length + (task.handoffs || []).filter(h => h.file).length;
   return { submissions, files, label: submissions ? `Đã nộp ${submissions} lần` : "Chưa nộp" };
 }
+
+/**
+ * Việc nên làm tiếp (một hành động chính trên trang Việc của tôi).
+ * Thứ tự: bị yêu cầu sửa → quá hạn → đang làm → chưa làm; cùng nhóm thì hạn gần hơn trước.
+ * Bỏ qua việc đã nộp / đã duyệt và việc cá nhân (không có trang chi tiết).
+ */
+export function pickNextTask(tasks, today) {
+  const late = t => !!t.dueDate && t.dueDate < today;
+  const rank = t => (t.status === "changes" ? 0 : late(t) ? 1 : ["doing", "help"].includes(t.status) ? 2 : 3);
+  const list = tasks.filter(t => t.kind !== "personal" && !["submitted", "approved"].includes(t.status));
+  if (!list.length) return null;
+  const task = [...list].sort((a, b) => rank(a) - rank(b) || String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999")))[0];
+  const why = { 0: "Nhóm trưởng yêu cầu sửa", 1: "Đã quá hạn – làm nốt hoặc báo khó khăn", 2: task.status === "help" ? "Đang chờ hỗ trợ – vẫn làm tiếp được" : "Đang làm dở", 3: "Chưa bắt đầu – hạn gần nhất" }[rank(task)];
+  return { task, why, rest: list.length - 1 };
+}
+
+/** Lý do gặp khó khăn: gợi ý cho thành viên và cách ghi vào helpNote để nhóm trưởng đọc nhanh. */
+export const STUCK_REASONS = [
+  { id: "unclear", label: "Chưa hiểu yêu cầu", tip: "Đọc lại mục Yêu cầu công việc và Đầu ra bên dưới. Ghi rõ chỗ chưa hiểu để nhóm trưởng giải thích." },
+  { id: "material", label: "Thiếu tài liệu / số liệu", tip: "Xem tab Tài liệu của nhóm trước. Ghi rõ đang thiếu gì để nhóm trưởng gửi hoặc nhờ người có." },
+  { id: "waiting", label: "Chờ phần của bạn khác", tip: "Ghi tên phần hoặc người bạn đang chờ. Nhóm trưởng sẽ nhắc người đó." },
+  { id: "time", label: "Không kịp hạn", tip: "Cho nhóm trưởng biết bạn cần thêm bao lâu. Nhóm trưởng có thể dùng Rescue để dời hạn hoặc chia lại việc." },
+  { id: "other", label: "Lý do khác", tip: "Mô tả ngắn chỗ bạn đang vướng." }
+];
+export function stuckNote(reasonId, detail) {
+  const r = STUCK_REASONS.find(x => x.id === reasonId);
+  const d = (detail || "").trim();
+  if (!r || r.id === "other") return d;
+  return d ? `${r.label}: ${d}` : r.label;
+}
