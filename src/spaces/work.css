@@ -248,3 +248,12 @@
 .wx-today time { flex-basis: 64px; font-size: 12.5px; }
 @media (min-width: 1381px) { .wx-filters { flex: 0 0 auto; } .wx-filter { flex: 0 0 auto; } .wx-filter select { max-width: none; width: auto; } .wx-dash .wx-head > div:first-child { flex: 1 1 300px; } }
 @media (min-width: 1381px) { .wx-filters { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; } }
+
+/* Sửa: thẻ Pro bị bóp khi thanh bên thấp; thẻ số quá hẹp ở laptop ~1500px */
+.wx-side > * { flex-shrink: 0; }
+.wx-dash .wx-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.wx-dash .wx-kpi { gap: 12px; padding: 14px; }
+.wx-dash .wx-kpi > i { flex-basis: 48px; height: 48px; } .wx-dash .wx-kpi > i svg { width: 24px; height: 24px; }
+.wx-dash .wx-kpi > svg { flex: 0 0 auto; }
+.wx-dash .wx-kpi em { white-space: nowrap; }
+@media (max-width: 1600px) { .wx-grid { grid-template-columns: minmax(0, 1fr) 270px; } .wx-side { width: 260px; } .wx-nav button { font-size: 15px; padding: 11px 12px; } }
