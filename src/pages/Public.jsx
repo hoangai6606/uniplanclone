@@ -347,6 +347,12 @@ function StatusChip({ status }) {
   return <span className={`pr-chip s-${status}`}>{STATUS_LABEL[status]}</span>;
 }
 
+// Bán lợi ích, không liệt kê tính năng: mỗi gói 3 điều nhóm nhận được. Chi tiết tính năng nằm trong phần mở rộng.
+const BENEFITS = {
+  free: ["Cả nhóm biết ai làm gì, hạn khi nào – không phải nhắc trong Zalo", "Nộp, duyệt, sửa bài ở một nơi và ghi nhận đóng góp từng người", "Biết sớm nhóm sắp trễ và có cách cứu tiến độ"],
+  plus: ["Bắt đầu phần bài được giao mà không bị bí", "Có nguồn kiểm chứng và trích dẫn APA ngay khi viết", "Tự kiểm tra trước khi nộp cho nhóm trưởng"],
+  pro: ["Đối chiếu bài với yêu cầu của giảng viên trước khi nộp", "Tiếp nhận phần bỏ dở và xử lý góp ý không sót", "Ghép các phần đã duyệt thành một bản nộp chung"]
+};
 const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
 function FeatureBox({ f }) {
   return (
@@ -388,16 +394,14 @@ export function PricingPage() {
             <div className="pr-card-h"><b>ONTA {t.name}</b>{ok ? <span className="pr-tag free">Miễn phí</span> : hot ? <span className="pr-tag">Gói nâng cấp thứ nhất</span> : <span className="pr-tag pro">Cho đồ án nhóm</span>}</div>
             <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>/nhóm/tháng</small></> : <>0đ<small>mãi mãi</small></>}</div>
             <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
-            {lead && <small className="pr-lead">{lead}</small>}
-            {t.items && <ul>{t.items.map(x => <li key={x}><span>{x}</span></li>)}</ul>}
-            {fs && fs.filter(f => !f.extra).map(f => <FeatureBox key={f.id} f={f} />)}
-            {fs && fs.some(f => f.extra) && (
-              <details className="pr-extra">
-                <summary>Công cụ kèm theo ({fs.filter(f => f.extra).length})</summary>
-                {fs.filter(f => f.extra).map(f => <FeatureBox key={f.id} f={f} />)}
-              </details>
-            )}
-            <p className="pr-value"><b>Giá trị:</b> {t.value}</p>
+            <ul className="pr-benefits">{BENEFITS[t.id].map(x => <li key={x}>{x}</li>)}</ul>
+            {!ok && <p className="pr-status">Đang thử nghiệm – chưa mở bán. Xem trạng thái từng phần bên dưới.</p>}
+            <details className="pr-extra">
+              <summary>{ok ? "Xem tính năng" : `Xem tính năng và trạng thái (${fs.length})`}</summary>
+              {lead && <small className="pr-lead">{lead}</small>}
+              {t.items && <ul>{t.items.map(x => <li key={x}><span>{x}</span></li>)}</ul>}
+              {fs && fs.map(f => <FeatureBox key={f.id} f={f} />)}
+            </details>
             {ok
               ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
               : <button className="pg-btn ghost lg" disabled>Chưa mở bán · đang thử nghiệm</button>}
@@ -405,8 +409,8 @@ export function PricingPage() {
         ))}
       </section>
 
-      <section className="pg-wrap pr-table-w">
-        <h2>So sánh chi tiết</h2>
+      <details className="pg-wrap pr-table-w pr-compare">
+        <summary><h2>So sánh chi tiết các gói</h2><span>Bấm để mở</span></summary>
         <table className="pr-table">
           <thead><tr><th>Năng lực</th><th>Free</th><th>Plus</th><th>Pro</th></tr></thead>
           <tbody>
@@ -419,7 +423,7 @@ export function PricingPage() {
           </tbody>
         </table>
         <p className="pr-note">“Có ngay” = dùng được ở bản thử nghiệm hiện tại. “Đang làm” = đang xây, chưa dùng được. “Khi có AI” = phần tự động sẽ có khi ONTA tích hợp AI. “Sắp phát triển” và “Phát triển sau” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
-      </section>
+      </details>
 
       <section className="pg-wrap pr-faq">
         <h2>Câu hỏi thường gặp</h2>

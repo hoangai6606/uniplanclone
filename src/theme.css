@@ -332,3 +332,17 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 /* Trang Công việc ≤ 1370px: cột phải xuống dưới (quy tắc .dh viết sau từng đè mất, làm cột phải bị bóp, chữ xếp dọc) */
 @media (max-width: 1370px) { .dh.wk-page { grid-template-columns: minmax(0, 1fr); } .dh.wk-page .dh-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .dh.wk-page .dh-side { grid-template-columns: minmax(0, 1fr); } }
+
+/* Tổng quan gọn: Cần chú ý (gộp việc cần xử lý + quyết định), Sức khỏe nhóm ở cột phải */
+.dh-queue .dq-row { width: 100%; } .dh-queue .dq-text { flex: 1; min-width: 0; } .dh-queue .dq-text b, .dh-queue .dq-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-queue .dq-row em { flex: 0 0 auto; color: var(--primary, #2563eb); font-style: normal; font-weight: 700; font-size: 13px; }
+.dh-queue .dq-tag { flex: 0 0 auto; min-width: 72px; text-align: center; }
+.dq-row.hot { background: #fff5f5; border-color: #fbd5d5; } .dq-row.hot .dq-tag { color: #c62828; background: #fde2e2; }
+.dh-pair.one { grid-template-columns: minmax(0, 1fr); }
+.dh-health { display: flex; flex-direction: column; gap: 8px; }
+.dh-hl { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; background: #f8faff; border: 1px solid #e3e8f2; border-left: 4px solid #19a875; border-radius: 12px; }
+.dh-hl.bad { border-left-color: #e5484d; } .dh-hl span { flex: 1; min-width: 0; } .dh-hl b, .dh-hl small { display: block; } .dh-hl b { font-size: 13.5px; } .dh-hl small { color: #64708f; font-size: 12px; }
+.dh-hl em { flex: 0 0 auto; padding: 3px 8px; color: #127a55; background: #dcf5ea; border-radius: 999px; font-style: normal; font-weight: 700; font-size: 12px; } .dh-hl.bad em { color: #c62828; background: #fde2e2; }
+[data-theme="dark"] .e-app .dh-hl { color: var(--text); background: #182038; border-color: #2c3554; } [data-theme="dark"] .e-app .dh-hl small { color: var(--muted); }
+[data-theme="dark"] .e-app .dq-row.hot { background: #3a1d24; border-color: #5c2a33; }
+@media (max-width: 640px) { .dh-queue .dq-row { flex-wrap: wrap; gap: 4px 8px; } .dh-queue .dq-text { order: 3; flex: 1 1 100%; } .dh-queue .dq-text b { white-space: normal; } .dh-queue .dq-row em { margin-left: auto; } .dh-queue .dq-tag { min-width: 0; } }
