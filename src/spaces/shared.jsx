@@ -88,7 +88,7 @@ export function useShowAdmin() {
 }
 
 // ---------- Menu avatar: tài khoản, quản trị, đăng xuất (giống các web phổ biến) ----------
-export function UserMenu({ dark = false, up = false, size = 32, showName = false }) {
+export function UserMenu({ dark = false, up = false, size = 32, showName = false, subtitle = "" }) {
   const { user, actions } = useApp();
   const showAdmin = useShowAdmin();
   const [open, setOpen] = useState(false);
@@ -103,7 +103,7 @@ export function UserMenu({ dark = false, up = false, size = 32, showName = false
     <div className={`um ${dark ? "dark" : ""} ${up ? "up" : ""}`} ref={ref}>
       <button className="um-btn" onClick={() => setOpen(o => !o)} aria-label="Tài khoản" aria-expanded={open}>
         <Face id={user.id} name={user.name} size={size} />
-        {showName && <span className="um-name"><b>{user.name}</b><small>{user.email}</small></span>}
+        {showName && <span className="um-name"><b>{user.name}</b><small>{subtitle || user.email}</small></span>}
       </button>
       {open && (
         <div className="um-menu" role="menu">
