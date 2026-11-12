@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { loadBackend } from "../services/index.js";
 import { isAssignedTo, roleOf, isDone, isOverdue, memberName } from "../lib/task.js";
 import { activeKey, lateHours } from "../lib/metrics.js";
+import * as RF from "../lib/rescueFlow.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
@@ -335,6 +336,40 @@ export function AppProvider({ children }) {
       },
       deleteTrashItem: async (project, item) => {
         await run(() => backend.updateProject(project.id, removeFromTrash(project, item.id)), "Đã xoá hẳn tài liệu");
+      },
+      // ---------- Rescue 2.0: mọi bước lưu vào task.rescue, có nhật ký; không tự đổi người / deadline ----------
+      rescue: async (project, task, kind, ...args) => {
+        const now = nowIso();
+        const fn = {
+          open: () => RF.openRescue(task, user.id, now),
+          cause: (id, data) => RF.setCause(task, id, data, user.id, now),
+          support: note => RF.giveSupport(task, note, user.id, now),
+          newDate: date => RF.approveNewDate(task, date, user.id, now),
+          propose: (to, note) => RF.proposeHandover(task, to, note, user.id, now),
+          accept: () => RF.acceptHandover(task, user.id, now),
+          decline: reason => RF.declineHandover(task, reason, user.id, now),
+          resolve: text => RF.resolveRescue(task, user.id, now, text)
+        }[kind];
+        let patch;
+        try { patch = fn(...args); } catch (e) { notify(e.message, "error"); throw e; }
+        if (!patch) return;
+        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết" }[kind];
+        await run(() => backend.updateTask(project.id, task.id, patch), ok);
+        const name = id => memberName(project, id);
+        const text = {
+          open: `mở Rescue cho "${task.title}"`,
+          cause: `báo nguyên nhân "${RF.causeOf(args[0])?.label}" cho "${task.title}"`,
+          support: `hỗ trợ "${task.title}"`,
+          newDate: `đổi hạn "${task.title}" sang ${args[0]}`,
+          propose: `đề xuất ${name(args[0])} tiếp nhận "${task.title}"`,
+          accept: `đã nhận bàn giao "${task.title}" từ ${name(task.assigneeId)}`,
+          decline: `từ chối tiếp nhận "${task.title}"`,
+          resolve: `xác nhận đã giải quyết vấn đề của "${task.title}"`
+        }[kind];
+        log(project.id, text);
+        const ev = { open: "rescue_opened", cause: !task.rescue?.cause ? "rescue_opened" : null, support: "rescue_supported", accept: "handover_accepted", resolve: "rescue_resolved", newDate: "late_handled", propose: "late_handled" }[kind];
+        if (ev === "late_handled") trackLate(project, task);
+        else if (ev) track(project.id, ev, { tid: task.id });
       },
       // Bàn giao cứu bài: chuyển người phụ trách, giữ nguyên bản nháp và nguồn, báo người tiếp nhận trong ONTA.
       // Không ghi lastUpdateAt: lời nhắc chỉ tắt khi chính người tiếp nhận có cập nhật

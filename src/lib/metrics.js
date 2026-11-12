@@ -1,6 +1,6 @@
 // Đo lường theo nhóm: chỉ ghi loại hành động, mã nhóm, người làm và thời điểm – không ghi nội dung bài.
 // Mỗi sự kiện: { type, pid, uid, at, tid?, lateH? }
-export const EVENT_TYPES = ["group_created", "member_joined", "task_assigned", "handoff", "approved", "active", "late_handled"];
+export const EVENT_TYPES = ["group_created", "member_joined", "task_assigned", "handoff", "approved", "active", "late_handled", "rescue_opened", "rescue_supported", "handover_accepted", "rescue_resolved"];
 
 const DAY = 86400000;
 const ms = iso => new Date(iso).getTime();

@@ -19,6 +19,10 @@ service cloud.firestore {
     function onlyChanged(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
+    // Rescue 2.0: người không phải nhóm trưởng không được đổi đề xuất người tiếp nhận
+    function rescueProposalSame() {
+      return request.resource.data.get('rescue', {}).get('proposal', null) == resource.data.get('rescue', {}).get('proposal', null);
+    }
 
     // ---------- Quản trị & gói dịch vụ ----------
     // admins/{uid}: chỉ tạo/xoá trong Firebase Console (không ai ghi được từ app).
@@ -70,7 +74,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['type', 'pid', 'uid', 'at', 'tid', 'lateH'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.type in ['group_created', 'member_joined', 'task_assigned', 'handoff', 'approved', 'active', 'late_handled']
+        && request.resource.data.type in ['group_created', 'member_joined', 'task_assigned', 'handoff', 'approved', 'active', 'late_handled', 'rescue_opened', 'rescue_supported', 'handover_accepted', 'rescue_resolved']
         && request.resource.data.pid is string && request.resource.data.pid.size() < 64
         && request.resource.data.at is string && request.resource.data.at.size() < 40
         && (!('tid' in request.resource.data) || (request.resource.data.tid is string && request.resource.data.tid.size() < 64))
@@ -157,8 +161,21 @@ service cloud.firestore {
           && roleIn(pid) == 'member'
           && (resource.data.assigneeId == request.auth.uid || resource.data.assigneeId == 'all')
           && resource.data.status != 'approved'
-          && onlyChanged(['status', 'handoffs', 'withdrawals', 'helpNote', 'checkins', 'checklist', 'lastUpdateAt', 'updatedAt'])
+          && onlyChanged(['status', 'handoffs', 'withdrawals', 'helpNote', 'checkins', 'checklist', 'rescue', 'lastUpdateAt', 'updatedAt'])
           && request.resource.data.status in ['todo', 'doing', 'help', 'submitted']
+          && rescueProposalSame()
+        ) || (
+          // Rescue 2.0: thành viên cập nhật / hỗ trợ trong luồng xử lý, không được tự đặt người tiếp nhận
+          isMember(pid) && onlyChanged(['rescue', 'updatedAt']) && rescueProposalSame()
+        ) || (
+          // Rescue 2.0: chỉ đúng người được nhóm trưởng đề xuất mới chấp nhận (nhận việc) hoặc từ chối
+          isMember(pid)
+          && resource.data.get('rescue', {}).get('proposal', null) != null
+          && resource.data.rescue.proposal.to == request.auth.uid
+          && onlyChanged(['assigneeId', 'status', 'handovers', 'rescue', 'lastUpdateAt', 'updatedAt'])
+          && (request.resource.data.assigneeId == request.auth.uid || request.resource.data.assigneeId == resource.data.assigneeId)
+          && request.resource.data.get('rescue', {}).get('proposal', null) == null
+          && (request.resource.data.status == resource.data.status || request.resource.data.status in ['todo', 'doing'])
         ) || (
           // Mọi thành viên bình luận được trên mọi việc của nhóm
           isMember(pid) && onlyChanged(['comments', 'updatedAt'])
