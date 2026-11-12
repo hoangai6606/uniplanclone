@@ -435,3 +435,8 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 .coord-t { flex: 1; min-width: 0; } .coord-t b, .coord-t small { display: block; } .coord-t small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .coord-empty { margin: 12px 0 0; padding: 14px; color: var(--muted); background: #f7f9fc; border: 1px dashed #d8deec; border-radius: 12px; }
 [data-theme="dark"] .coord, [data-theme="dark"] .coord-row { color: var(--text); background: #182038; border-color: #2c3554; } [data-theme="dark"] .coord-empty { background: #222b49; }
+/* Bỏ hình minh hoạ: đầu trang chỉ còn tiêu đề, gọn chiều cao */
+.pt { min-height: 0; padding: 4px 0 2px; }
+.page-hero-art { min-height: 0 !important; background: none !important; }
+.page-hero-art:empty { display: none; }
+.gp-intro { grid-template-columns: minmax(0, 1fr) !important; }

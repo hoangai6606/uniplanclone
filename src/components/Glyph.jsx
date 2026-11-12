@@ -67,12 +67,11 @@ export const Head = ({ icon, tone = "blue", children }) => <span className="hd">
 
 export const SeeAll = ({ onClick, children = "Xem tất cả" }) => <button className="see" onClick={onClick}>{children} <Glyph name="arrow" size={14} /></button>;
 
-// Đầu trang: tiêu đề bên trái, dải minh hoạ bên phải
+// Đầu trang: tiêu đề (không dùng hình minh hoạ)
 export function PageTop({ title, text, art, children }) {
   return (
     <section className="pt">
       <div className="pt-t"><h1>{title}</h1>{text && <p>{text}</p>}{children}</div>
-      <img src={`/art/${art}.png`} alt="" />
     </section>
   );
 }

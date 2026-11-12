@@ -296,7 +296,7 @@ export default function MyTasks() {
         <section className="dh-tip">
           <b>Gợi ý cho bạn 💡</b>
           <ul>{tips.map(x => <li key={x}><Glyph name="check" size={13} stroke={3} />{x}</li>)}</ul>
-          <div className="dh-tip-f"><button className="btn btn-outline btn-small" onClick={() => openModal("deadline")}>Tạo nhắc nhở ngay →</button><img src="/art/tip.png" alt="" /></div>
+          <div className="dh-tip-f"><button className="btn btn-outline btn-small" onClick={() => openModal("deadline")}>Tạo nhắc nhở ngay →</button></div>
         </section>
       </aside>
     </div>

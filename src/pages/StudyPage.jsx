@@ -284,7 +284,6 @@ function Goals({ data, save }) {
   return (
     <Card className="sg-goals" title={<Head icon="target">Mục tiêu học tập</Head>} actions={<button className="sg-pen" aria-label="Sửa mục tiêu" onClick={() => setEditing(x => !x)}><Glyph name="pen" size={15} /></button>}>
       <div className="sg-goal">
-        <img src="/art/books.png" alt="" />
         <div><b>Hoàn thành kế hoạch học kỳ này!</b><span className="wk-prog"><span className="dh-bar"><i style={{ width: `${pct}%` }} /></span><small>{pct}%</small></span></div>
         <ul>
           {goals.map(g => (
@@ -378,7 +377,7 @@ export default function StudyPage() {
           <section className="dh-tip">
             <b>Gợi ý hôm nay 💡</b>
             <p>{tip}</p>
-            <div className="dh-tip-f"><button className="btn btn-outline btn-small" onClick={() => document.querySelector(".sg-focus")?.scrollIntoView({ behavior: "smooth", block: "center" })}>Bắt đầu ngay →</button><img src="/art/tip.png" alt="" /></div>
+            <div className="dh-tip-f"><button className="btn btn-outline btn-small" onClick={() => document.querySelector(".sg-focus")?.scrollIntoView({ behavior: "smooth", block: "center" })}>Bắt đầu ngay →</button></div>
           </section>
         </div>
       </div>

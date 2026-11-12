@@ -92,7 +92,9 @@ function DeskOverview({ project, task, tasks, blank, onPick, result, scan, onTid
       )}
       {scan?.kind === "overlap" && (
         <div className="wd-result">
-          <div className={`wd-verdict ${scan.hits.some(h => !h.cited) ? "need" : "ready"}`}><b>{scan.hits.length ? `${scan.hits.length} câu trùng với nguồn của nhóm` : "Không thấy câu trùng nguyên văn"}</b><span>Đã so ${scan.checked} câu với ${scan.sources} nguồn trong ONTA. Chưa so với Internet, nên đây không phải kết luận về đạo văn.</span></div>
+          {scan.checked === 0 || scan.sources === 0
+            ? <div className="wd-verdict check"><b>{scan.checked === 0 ? "Chưa có nội dung để kiểm tra" : "Chưa có nguồn để so"}</b><span>{scan.checked === 0 ? "Viết phần bài ở tab “Đang viết”, ONTA sẽ so từng câu với các nguồn nhóm đã lưu." : `Bài có ${scan.checked} câu nhưng nhóm chưa lưu nguồn nào. Thêm nguồn ở cột trái để ONTA so trùng.`}</span></div>
+            : <div className={`wd-verdict ${scan.hits.some(h => !h.cited) ? "need" : "ready"}`}><b>{scan.hits.length ? `${scan.hits.length} câu trùng với nguồn của nhóm` : "Không thấy câu trùng nguyên văn"}</b><span>Đã so {scan.checked} câu với {scan.sources} nguồn trong ONTA. Chưa so với Internet, nên đây không phải kết luận về đạo văn.</span></div>}
           <ul>{scan.hits.map(h => <li key={h.sentence} className={h.cited ? "ok" : "need"}><b>{h.cited ? "✓ Đã trích dẫn" : "! Chưa trích dẫn"}: {h.title} ({h.share}%)</b><span>{h.sentence}</span></li>)}</ul>
         </div>
       )}
@@ -418,7 +420,6 @@ export function WorkDesk({ project, task, tasks, onPickTask }) {
           <div className="gw-h"><Head icon="clock">Hoạt động nhóm gần đây</Head><SeeAll onClick={() => navigate(`/projects/${project.id}?tab=activity`)} /></div>
           {activity.length ? <div className="dh-acts">{activity.slice(0, 3).map(x => <div key={x.id}><Avatar name={x.byName || "?"} id={x.by || x.byName} size={30} /><p><b>{x.byName}</b> {x.text}<small>{Ago(x.at)}</small></p></div>)}</div> : <p className="td-muted">Chưa có hoạt động nào.</p>}
         </section>
-        <img className="gw-art" src="/art/crew.png" alt="" />
       </div>
     </>
   );

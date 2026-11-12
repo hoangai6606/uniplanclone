@@ -452,7 +452,6 @@ export default function ProjectDetail({ id }) {
           <h1>{project.name} <Glyph name="users" size={24} className="gp-ic" /></h1>
           <p>{project.course ? `Nhóm học môn ${project.course}` : "Nhóm học tập"} <TierBadge plan={plan} /></p>
         </div>
-        <img src="/art/hero-group.png" alt="" />
         <div className="gp-acts">
           {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
           <RowMenu items={[

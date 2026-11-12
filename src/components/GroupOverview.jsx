@@ -63,7 +63,6 @@ export function GroupOverview({ project, tasks, role, onTab }) {
     <div className="gp">
       <div className="gp-top">
         <section className="gp-card gp-intro">
-          <img src="/art/group-badge.png" alt="" />
           <div>
             <h2>{project.name} <span>Nhóm học tập</span>{role === "leader" && <button aria-label="Sửa thông tin nhóm" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} /></button>}</h2>
             <p>{project.description || "Nhóm chưa có mô tả."}</p>
@@ -161,7 +160,6 @@ export function GroupOverview({ project, tasks, role, onTab }) {
           <ul>{tips.map(x => <li key={x}><Glyph name="check" size={13} stroke={3} />{x}</li>)}</ul>
           <div className="dh-tip-f">
             {role === "leader" ? <button className="btn btn-outline btn-small" onClick={() => openModal("taskForm", { project })}>Tạo nhiệm vụ mới →</button> : <button className="btn btn-outline btn-small" onClick={() => onTab("tasks")}>Xem bảng việc →</button>}
-            <img src="/art/tip.png" alt="" />
           </div>
         </section>
       </div>

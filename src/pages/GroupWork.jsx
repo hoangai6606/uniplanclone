@@ -40,7 +40,6 @@ export default function GroupWork({ id }) {
         <div className="pt-t"><h1>Bài nhóm: {project.course || project.name}</h1>{groups.length > 1
           ? <select className="gw-group" value={id} onChange={e => navigate(`/bai-nhom/${e.target.value}`)} aria-label="Chọn nhóm">{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
           : <p>{project.name}</p>}</div>
-        <img src="/art/hero-work.png" alt="" />
       </section>
       <section className="gw-sum">
         <div><i className="blue"><Glyph name="calendar" size={18} /></i><span><small>Hạn nộp</small><b>{due ? `${WEEKDAY[new Date(`${due}T00:00:00`).getDay()]}, ${formatDate(due)}` : "Chưa đặt"}</b>{due && <small>{dueLabel(due)}</small>}</span></div>

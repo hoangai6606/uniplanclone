@@ -37,7 +37,6 @@ export function PageHero({ art, eyebrow, title, text, actions, chips = [], tone 
         {actions && <div className="hero-actions">{actions}</div>}
       </div>
       <div className="page-hero-art">
-        <img src={ART[art]} alt="" loading="lazy" />
         {chips.map((c, i) => (
           <span key={c.label} className={`hero-chip chip-${i}`}>
             <i className={`hero-chip-icon ${c.tone || ""}`}>{c.icon}</i>
