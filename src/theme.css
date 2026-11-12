@@ -536,3 +536,9 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 [data-theme="dark"] .hd-alert { background: #2e2026; border-color: #5c2a33; } [data-theme="dark"] .hd-task.late { background: #2a1d24; border-color: #5c2a33; }
 [data-theme="dark"] .hd-btn.line, [data-theme="dark"] .hd-date, [data-theme="dark"] .hd-rescue:not(.hot), [data-theme="dark"] .hd-quick button { color: var(--text); background: #222b49; border-color: #38436a; }
 [data-theme="dark"] .hd-help-btn, [data-theme="dark"] .e-help-btn { color: var(--text); border-color: var(--text); } [data-theme="dark"] .e-view { background: #222b49; }
+/* Ô ngày: số và tháng nằm gọn trong cùng một khung */
+.hd-date > i { display: flex !important; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 52px; height: auto !important; min-height: 50px; padding: 6px 0 !important; line-height: 1.1; }
+.hd-date > i b { display: block; font-size: 18px; } .hd-date > i small { display: block; margin-top: 2px; font-size: 12px; }
+.hd.with-side.hd-mem { grid-template-columns: minmax(0, 1fr) 300px; }
+.hd-wait { display: block; margin-top: 10px; }
+@media (max-width: 1280px) { .hd.with-side.hd-mem { grid-template-columns: minmax(0, 1fr); } }

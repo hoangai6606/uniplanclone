@@ -137,6 +137,32 @@ function LeaderSide({ leaderProjects }) {
   );
 }
 
+// ---------- Cột phải góc nhìn thành viên: chỉ hạn của những việc được giao cho CHÍNH tài khoản này ----------
+function MemberSide() {
+  const { myTasks, openModal } = useApp();
+  const mine = myTasks.filter(t => !isDone(t) && t.dueDate && t.status !== "submitted" && daysUntil(t.dueDate) <= 14)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 5);
+  const waiting = myTasks.filter(t => t.kind === "group" && t.status === "submitted").length;
+  return (
+    <aside className="hd-side">
+      <section className="hd-card">
+        <div className="hd-card-h"><Glyph name="calendar" size={20} /><b>Deadline quan trọng</b></div>
+        <small className="hd-mute">Chỉ những việc được giao cho bạn</small>
+        {mine.length ? mine.map(t => {
+          const n = daysUntil(t.dueDate);
+          return (
+            <button key={t.kind + t.id} className="hd-date" onClick={() => (t.kind === "group" ? openModal("taskDetail", { projectId: t.projectId, taskId: t.id }) : navigate("/tasks"))}>
+              <i className={n <= 2 ? "hot" : ""}><b>{Number(t.dueDate.slice(8))}</b><small>Th{Number(t.dueDate.slice(5, 7))}</small></i>
+              <span><b>{t.title}</b><small>{t.kind === "group" ? t.projectName : "Việc cá nhân"} · {n < 0 ? `quá hạn ${-n} ngày` : n === 0 ? "hôm nay" : WEEKDAY[new Date(`${t.dueDate}T00:00:00`).getDay()]}</small></span><Glyph name="arrow" size={14} />
+            </button>
+          );
+        }) : <p className="hd-empty">Bạn không có hạn nào trong 14 ngày tới.</p>}
+        {waiting > 0 && <small className="hd-mute hd-wait">{waiting} việc bạn đã nộp đang chờ duyệt.</small>}
+      </section>
+    </aside>
+  );
+}
+
 // Nhóm trưởng: việc trong nhóm cần điều phối (Cứu tiến độ nổi bật thay vì bị chìm)
 function LeaderAlerts({ leaderProjects }) {
   const { tasksByProject, openModal } = useApp();
@@ -192,7 +218,7 @@ export default function Dashboard() {
   const leader = mode === "leader" && leaderProjects.length > 0;
 
   return (
-    <div className={`hd ${leader ? "with-side" : ""}`}>
+    <div className={`hd with-side ${leader ? "" : "hd-mem"}`}>
       <div className="hd-main">
         <section className="hd-hello">
           <h1>Xin chào, {firstName}! 👋</h1>
@@ -226,7 +252,7 @@ export default function Dashboard() {
           {!shown.length && <button className="hd-all" onClick={() => navigate(projects.length ? "/tasks" : "/projects")}>{projects.length ? "Mở Việc của tôi →" : "Tạo hoặc tham gia nhóm →"}</button>}
         </section>
       </div>
-      {leader && <LeaderSide leaderProjects={leaderProjects} />}
+      {leader ? <LeaderSide leaderProjects={leaderProjects} /> : <MemberSide />}
     </div>
   );
 }
