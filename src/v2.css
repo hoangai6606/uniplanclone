@@ -1298,3 +1298,4 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .pr-compare > summary { display: flex; align-items: baseline; gap: 12px; cursor: pointer; list-style: none; } .pr-compare > summary::-webkit-details-marker { display: none; }
 .pr-compare > summary h2 { margin: 0; } .pr-compare > summary span { color: #2563eb; font-weight: 700; font-size: 14px; } .pr-compare[open] > summary span { display: none; }
 .pr-compare[open] > summary { margin-bottom: 14px; }
+.pr-journey { margin: 0 0 8px; padding: 8px 10px; color: #1e3a8a; background: #eef4ff; border-radius: 10px; font-size: 13.5px; font-weight: 700; line-height: 1.45; }

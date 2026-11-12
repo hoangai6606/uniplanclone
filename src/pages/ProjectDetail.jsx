@@ -4,7 +4,7 @@ import { Card, Empty, Progress, StatusBadge, Avatar, ExternalLink, Field } from 
 import { RiskCard, Contribution, printContribution } from "../components/Shared.jsx";
 import { HandoffTimeline } from "../components/TaskDetail.jsx";
 import { navigate, useRoute } from "../lib/router.js";
-import { formatDate, formatShort, formatDateTime, dueLabel, daysUntil } from "../lib/date.js";
+import { formatDate, formatShort, formatDateTime, dueLabel, daysUntil, todayStr } from "../lib/date.js";
 import { isDone, isOverdue, memberName, roleOf, workers, lastHandoff } from "../lib/task.js";
 import { HEALTH_LABEL } from "../lib/risk.js";
 import { STATUS, PRIORITY, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
@@ -22,6 +22,38 @@ import { canUse } from "../lib/plans.js";
 import { FileLink } from "../components/FileLink.jsx";
 import { GroupOverview } from "../components/GroupOverview.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
+import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
+
+// Rescue 2.0 – điều phối của nhóm trưởng: việc có nguy cơ, nguyên nhân đã xác nhận, đề nghị hỗ trợ / chuyển giao, đang chờ quyết định
+const C_RANK = { coord: 0, handover_wait: 1, cause_wait: 2, risk: 3, supported: 4, fixing: 5 };
+function Coordination({ project, tasks, role }) {
+  const { openModal } = useApp();
+  const today = todayStr();
+  const rows = tasks.map(t => ({ t, st: rescueState(t, today) })).filter(x => x.st).sort((a, b) => C_RANK[a.st] - C_RANK[b.st]);
+  const groups = [
+    ["Chờ bạn quyết định", rows.filter(x => x.st === "coord")],
+    ["Đang chờ người tiếp nhận xác nhận", rows.filter(x => x.st === "handover_wait")],
+    ["Có nguy cơ – chưa rõ nguyên nhân", rows.filter(x => x.st === "risk" || x.st === "cause_wait")],
+    ["Đang được hỗ trợ / đang khắc phục", rows.filter(x => x.st === "supported" || x.st === "fixing")]
+  ].filter(g => g[1].length);
+  const isLeader = role === "leader";
+  return (
+    <section className="coord">
+      <div className="coord-h"><b>{isLeader ? "Điều phối Rescue" : "Rescue của nhóm"}</b><small>{isLeader ? "Bấm một việc để hỗ trợ, điều chỉnh hạn hoặc đề xuất người tiếp nhận." : "Những phần việc đang được nhóm xử lý."}</small></div>
+      {groups.length ? groups.map(([title, list]) => (
+        <div key={title} className="coord-g">
+          <small>{title} ({list.length})</small>
+          {list.map(({ t, st }) => (
+            <button key={t.id} className="coord-row" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: t.id })}>
+              <span className="coord-t"><b>{t.title}</b><small>{memberName(project, t.assigneeId)} · {t.rescue?.cause && st !== "risk" ? causeOf(t.rescue.cause)?.label + (t.rescue.note ? ` – “${t.rescue.note}”` : "") : detectRisk(t, today) || RESCUE_STATES[st].meaning}</small></span>
+              <em className={`rs-badge ${RESCUE_STATES[st].tone}`}>{st === "risk" ? "Có nguy cơ" : RESCUE_STATES[st].label}</em>
+            </button>
+          ))}
+        </div>
+      )) : <p className="coord-empty">Không có việc nào cần điều phối. Khi thành viên báo khó khăn hoặc việc có nguy cơ trễ, chúng sẽ hiện ở đây.</p>}
+    </section>
+  );
+}
 
 // ================= Tổng quan =================
 function Overview({ project, tasks, role }) {
@@ -397,7 +429,7 @@ export default function ProjectDetail({ id }) {
     { id: "members", label: "Thành viên", icon: "users" },
     { id: "activity", label: "Lịch sử hoạt động", icon: "clock" },
     { id: "tasks", label: "Bảng việc", count: tasks.filter(t => !isDone(t)).length, icon: "list" },
-    role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? fc.lateCount : 0, tone: "red" },
+    role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? tasks.filter(t => rescueState(t, todayStr()) && rescueState(t, todayStr()) !== "fixing").length : 0, tone: "red" },
     { id: "handoffs", label: "Bàn giao", count: a.reviewQueue.length, tone: "blue" },
     role !== "teacher" && { id: "studio", label: "Hoàn thiện bài", tag: "Pro" },
     role !== "teacher" && { id: "tools", label: "Công cụ" },
@@ -450,7 +482,7 @@ export default function ProjectDetail({ id }) {
         {tab === "tasks" && <Card><TaskSheet key={query.tab} project={project} tasks={tasks} role={role} initialView={query.tab === "gantt" ? "gantt" : "sheet"} /></Card>}
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
-        {tab === "rescue" && <Rescue project={project} role={role} />}
+        {tab === "rescue" && <><Coordination project={project} tasks={tasks} role={role} /><Rescue project={project} role={role} /></>}
         {SUBTABS[tab] && (
           <nav className="e-subnav" aria-label="Mục con">
             {SUBTABS[tab].map(([sub, label, tier]) => <button key={sub} className={view === sub ? "on" : ""} onClick={() => navigate(`/projects/${id}?tab=${sub}`, { replace: true })}>{label}<span className={`tab-tag ${tier.toLowerCase()}`}>{tier}</span></button>)}

@@ -3,13 +3,57 @@ import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Card, Avatar, AvatarStack, StatusBadge } from "../components/ui.jsx";
 import { Glyph, Head, PageTop, RowMenu, SeeAll, StatTile, Donut, TaskIcon } from "../components/Glyph.jsx";
-import { isDone, isOverdue, lastHandoff, workers } from "../lib/task.js";
+import { isDone, isOverdue, lastHandoff, workers, memberName } from "../lib/task.js";
+import { rescueState, RESCUE_STATES } from "../lib/rescueFlow.js";
 import { addDays, daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
 import { buildICS } from "../lib/ics.js";
 import { downloadFile } from "../lib/utils.js";
 import { PRIORITY } from "../lib/constants.js";
 import { navigate, useRoute } from "../lib/router.js";
 import { pickNextTask } from "../lib/taskFlow.js";
+
+
+// ---------- Rescue 2.0 trong Việc của tôi: chỉ việc cần chú ý mới hiện cảnh báo; việc bình thường vẫn gọn ----------
+const RANK = { coord: 0, handover_wait: 1, cause_wait: 2, risk: 3, supported: 4, fixing: 5 };
+function Attention({ myTasks, today }) {
+  const { openModal, projects, tasksByProject, user } = useApp();
+  const items = myTasks.filter(t => t.kind === "group").map(t => ({ t, st: rescueState(t, today) })).filter(x => x.st)
+    .sort((a, b) => RANK[a.st] - RANK[b.st] || String(a.t.dueDate).localeCompare(String(b.t.dueDate)));
+  const offers = projects.flatMap(p => (tasksByProject[p.id] || []).filter(t => t.rescue?.proposal?.to === user.id && t.rescue.state === "handover_wait").map(t => ({ p, t })));
+  if (!items.length && !offers.length) return null;
+  const open = (t, extra) => openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra });
+  return (
+    <section className="at" aria-label="Cần chú ý">
+      <h2 className="at-h">Cần chú ý</h2>
+      {offers.map(({ p, t }) => (
+        <div key={`o${t.id}`} className="at-card offer">
+          <div className="at-top"><b>{t.title}</b><em className="rs-badge info">Đề nghị tiếp nhận</em></div>
+          <small>{memberName(p, t.rescue.proposal.by)} đề xuất bạn tiếp nhận từ {memberName(p, t.assigneeId)} · {p.name} · hạn {formatDate(t.dueDate)}</small>
+          <button className="at-ask" onClick={() => openModal("taskDetail", { projectId: p.id, taskId: t.id })}><b>Xem phần đã làm và xác nhận</b><span>Bạn có thể đồng ý hoặc từ chối kèm lý do.</span></button>
+        </div>
+      ))}
+      {items.map(({ t, st }) => {
+        const has = (t.handoffs || []).some(h => !h.draft);
+        const s = RESCUE_STATES[st];
+        return (
+          <div key={t.id} className="at-card">
+            <div className="at-top"><b>{t.title}</b><em className={`rs-badge ${s.tone}`}>{st === "risk" ? "Có nguy cơ" : s.label}</em></div>
+            <small>{has ? "Đã có bản nộp" : "Chưa có bản bàn giao"} · {dueLabel(t.dueDate)} · {t.projectName}</small>
+            <div className="at-chips">
+              <button onClick={() => open(t)}><Glyph name="doc" size={14} />Xem yêu cầu</button>
+              <button onClick={() => navigate(`/projects/${t.projectId}?tab=docs`)}><Glyph name="folder" size={14} />Tài liệu</button>
+            </div>
+            {st === "risk" ? (
+              <button className="at-ask" onClick={() => open(t, { stuck: true })}><b>Bạn đang gặp khó khăn?</b><span>Cập nhật nguyên nhân để nhóm hỗ trợ trước khi quá hạn.</span></button>
+            ) : (
+              <button className="at-ask" onClick={() => open(t)}><b>{s.label}</b><span>{s.next}. Mở nhiệm vụ để xem hướng xử lý.</span></button>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 
 // Một hành động chính: việc nên làm tiếp, mở thẳng trang chi tiết nhiệm vụ
 function NextUp({ myTasks, today }) {
@@ -166,14 +210,15 @@ export default function MyTasks() {
   return (
     <div className="dh wk-page">
       <div className="dh-main">
-        <PageTop art="hero-tasks" title="Công việc của tôi 👋" text="Quản lý tất cả bài tập, dự án và nhiệm vụ học tập tại đây!" />
+        <PageTop art="hero-tasks" title="Việc của tôi 👋" text="Quản lý tất cả bài tập, dự án và nhiệm vụ học tập tại đây!" />
         <div className="dh-stats">
           <StatTile icon="check" tone="blue" value={count("open")} label="Công việc đang làm" onClick={() => go("open")} />
           <StatTile icon="clock" tone="orange" value={count("submitted")} label="Chờ duyệt" onClick={() => go("submitted")} />
           <StatTile icon="users" tone="green" value={count("done")} label="Đã hoàn thành" onClick={() => go("done")} />
           <StatTile icon="star" tone="violet" value={rate === null ? "—" : `${rate}%`} label="Tỷ lệ đúng hạn" title={rate === null ? "Chưa có việc nhóm nào được bàn giao và duyệt" : "Tính trên việc nhóm đã duyệt, so ngày bàn giao với hạn nộp"} />
         </div>
-        <NextUp myTasks={myTasks} today={today} />
+        <Attention myTasks={myTasks} today={today} />
+        {!myTasks.some(t => t.kind === "group" && rescueState(t, today)) && <NextUp myTasks={myTasks} today={today} />}
         <Card title={<Head icon="list">Danh sách công việc</Head>} actions={<button className="btn btn-primary btn-small" onClick={() => openModal("deadline")}>＋ Tạo công việc</button>}>
           <div className="wk-tools">
             <div className="dh-tabs" role="tablist">

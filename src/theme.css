@@ -390,3 +390,48 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 [data-theme="dark"] .rs-body { border-color: #2c3554; } [data-theme="dark"] .rs-tabs, [data-theme="dark"] .rs-chips span, [data-theme="dark"] .rs-mats, [data-theme="dark"] .rs-packet { color: var(--text); background: #222b49; }
 [data-theme="dark"] .rs-tabs button.on { color: var(--text); background: #2c3a66; } [data-theme="dark"] .rs-form label { color: var(--text); }
 [data-theme="dark"] .rs-causes button.on, [data-theme="dark"] .rs-people button.on { background: #1d2a52; border-color: #3b6cf0; }
+
+/* ===== Hôm nay (theo vai trò) ===== */
+.hn { display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+.hn-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 520px; padding: 4px; background: #eef1f8; border-radius: 14px; }
+.hn-tabs button { padding: 10px; color: #5b6685; background: transparent; border-radius: 11px; font-weight: 700; font-size: 15px; } .hn-tabs button.on { color: #172446; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.hn-card { padding: 22px; background: #fff; border: 1px solid #e6e9f2; border-radius: 20px; box-shadow: 0 4px 18px rgba(40,60,120,.05); }
+.hn-card h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.hn-sub { margin: 4px 0 14px; color: var(--muted); font-size: 15px; }
+.hn-task { padding: 18px; border: 1px solid #e6e9f2; border-radius: 16px; }
+.hn-task-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; } .hn-task-h b { font-size: 17px; }
+.hn-task p { margin: 8px 0 0; color: #3a4563; } .hn-note { font-size: 13.5px; color: var(--muted) !important; }
+.hn-btn { width: 100%; margin-top: 14px; padding: 13px; color: #fff; background: var(--primary, #2563eb); border-radius: 999px; font-weight: 800; font-size: 15px; }
+.hn-btn:hover { filter: brightness(.95); }
+.hn-more { margin-top: 12px; padding: 0; color: var(--primary, #2563eb); background: transparent; font-weight: 700; font-size: 14px; }
+.hn-empty { padding: 16px; color: var(--muted); background: #f7f9fc; border: 1px dashed #d8deec; border-radius: 14px; }
+.hn-group + .hn-group { margin-top: 20px; padding-top: 18px; border-top: 1px solid #eef1f6; }
+.hn-alert { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; padding: 12px 14px; background: #fffbeb; border-radius: 12px; }
+.hn-alert b { color: #92400e; font-size: 15.5px; } .hn-alert span { color: #5c4a1e; }
+.hn-row { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 12px 14px; color: #1f2a44; text-align: left; background: #f7f9fc; border: 1px solid #e6e9f2; border-radius: 12px; }
+.hn-row span { flex: 1; min-width: 0; } .hn-row b, .hn-row small { display: block; } .hn-row small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; } .hn-row em { color: var(--primary, #2563eb); font-style: normal; font-weight: 800; }
+
+/* ===== Việc của tôi – Cần chú ý ===== */
+.at { margin: 14px 0; } .at-h { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.at-card { margin-bottom: 10px; padding: 16px; background: #fff; border: 1px solid #f2d3b3; border-radius: 16px; }
+.at-card.offer { border-color: #bfd4fb; }
+.at-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; } .at-top b { font-size: 16px; }
+.at-card > small { display: block; margin-top: 4px; color: var(--muted); }
+.at-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.at-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; color: #33405c; background: #f1f3f8; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.at-ask { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 12px; padding: 12px 14px; color: #1f2a44; text-align: left; background: #fff8f0; border: 1px solid #fde1c2; border-radius: 12px; }
+.at-card.offer .at-ask { background: #eff6ff; border-color: #cfe0fb; }
+.at-ask b { font-size: 15px; } .at-ask span { color: var(--muted); font-size: 13.5px; }
+.at-ask:hover { border-color: #f59e0b; }
+[data-theme="dark"] .hn-card, [data-theme="dark"] .at-card, [data-theme="dark"] .hn-task { color: var(--text); background: #182038; border-color: #2c3554; }
+[data-theme="dark"] .hn-tabs { background: #222b49; } [data-theme="dark"] .hn-tabs button.on { color: var(--text); background: #2c3a66; }
+[data-theme="dark"] .hn-task p, [data-theme="dark"] .hn-row, [data-theme="dark"] .at-ask, [data-theme="dark"] .at-chips button { color: var(--text); }
+[data-theme="dark"] .hn-empty, [data-theme="dark"] .hn-row, [data-theme="dark"] .at-chips button { background: #222b49; border-color: #38436a; }
+[data-theme="dark"] .at-ask { background: #2a2230; border-color: #4a3540; } [data-theme="dark"] .hn-alert { background: #33291a; } [data-theme="dark"] .hn-alert span { color: #e8d6a8; }
+.coord { margin-bottom: 16px; padding: 18px; background: #fff; border: 1px solid #e6e9f2; border-radius: 16px; }
+.coord-h b { display: block; font-size: 18px; } .coord-h small { color: var(--muted); }
+.coord-g { margin-top: 14px; } .coord-g > small { color: var(--muted); font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.coord-row { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 6px; padding: 10px 12px; color: #1f2a44; text-align: left; background: #f8f9fc; border: 1px solid #e6e9f2; border-radius: 12px; } .coord-row:hover { border-color: #b9c8ec; }
+.coord-t { flex: 1; min-width: 0; } .coord-t b, .coord-t small { display: block; } .coord-t small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.coord-empty { margin: 12px 0 0; padding: 14px; color: var(--muted); background: #f7f9fc; border: 1px dashed #d8deec; border-radius: 12px; }
+[data-theme="dark"] .coord, [data-theme="dark"] .coord-row { color: var(--text); background: #182038; border-color: #2c3554; } [data-theme="dark"] .coord-empty { background: #222b49; }

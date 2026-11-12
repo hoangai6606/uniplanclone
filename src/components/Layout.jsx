@@ -21,18 +21,21 @@ const ICONS = {
   calendar: "M7 3v4M17 3v4M4 9h16M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z",
   study: "M2 9l10-5 10 5-10 5-10-5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5",
   work: "M5 4h10l4 4v12H5zM14 4v5h5M8.500 13h7M8.500 17h4",
-  teacher: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1"
+  teacher: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1",
+  docs: "M3 7h6l2 2h10v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7zM3 7V5a1 1 0 011-1h5l2 2",
+  tools: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
 };
 const Icon = ({ name }) => <svg className="e-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
-// Lịch không nằm ở menu dọc theo thiết kế: mở từ “Xem tất cả” của thẻ lịch, vẫn có ở thanh dưới điện thoại
+// Cấu trúc Education: Hôm nay → Việc của tôi → Nhóm của tôi → Lịch & Deadline → Tài liệu → Tiện ích học tập.
+// Bàn làm bài (Plus) mở từ trong nhiệm vụ; Work và Family chỉ nằm trong bộ chọn không gian.
 const NAV = [
-  { path: "/", icon: "home", label: "Tổng quan" },
-  { path: "/tasks", icon: "task", label: "Công việc" },
-  { path: "/bai-nhom", icon: "work", label: "Bài nhóm" },
-  { path: "/study", icon: "study", label: "Góc học tập" },
-  { path: "/projects", icon: "group", label: "Nhóm của tôi" },
-  { path: "/calendar", icon: "calendar", label: "Lịch", phoneOnly: true },
+  { path: "/", icon: "home", label: "Hôm nay", hint: "Việc cần chú ý và hành động tiếp theo" },
+  { path: "/tasks", icon: "task", label: "Việc của tôi", hint: "Nhận việc, thực hiện, bàn giao và sửa" },
+  { path: "/projects", icon: "group", label: "Nhóm của tôi", hint: "Thành viên, công việc nhóm, tiến độ và Rescue" },
+  { path: "/calendar", icon: "calendar", label: "Lịch & Deadline", hint: "Các hạn quan trọng và lịch học/thi" },
+  { path: "/docs", icon: "docs", label: "Tài liệu", hint: "Nguồn, tệp và kết quả bài nhóm" },
+  { path: "/study", icon: "tools", label: "Tiện ích học tập", hint: "Pomodoro, GPA, đếm ngược kỳ thi và công cụ phụ" },
   { path: "/teacher", icon: "teacher", label: "Giảng viên", key: "teacher" }
 ];
 
@@ -43,7 +46,7 @@ function BottomNav({ items, active }) {
   const main = items.filter(n => BOTTOM_MAIN.includes(n.path)).slice(0, 4);
   const rest = items.filter(n => !main.includes(n));
   const go = n => { setMore(false); n.go(); };
-  const SHORT = { "/": "Tổng quan", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/teacher": "Giảng viên" };
+  const SHORT = { "/": "Hôm nay", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/docs": "Tài liệu", "/study": "Tiện ích", "/teacher": "Giảng viên" };
   return createPortal(
     <>
       {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><Icon name={n.icon} />{n.label}</button>)}</div></div>}
@@ -107,19 +110,20 @@ function useNotifications() {
 }
 
 // Mục con của Nhóm học tập: Tủ tài liệu luôn dễ mở; Cứu tiến độ chỉ hiện khi có nhóm gặp vấn đề
-const GROUP_PATHS = ["/projects", "/docs", "/rescue"];
+const GROUP_PATHS = ["/projects", "/rescue"];
 function GroupNav({ path }) {
-  const { user, projects, forecasts, announcements } = useApp();
-  const seen = useSeen(user.id);
-  const unreadDocs = announcements.filter(a => a.by !== user.id && !seen.has(a.id)).length;
+  const { user, projects, forecasts } = useApp();
   const late = projects.filter(p => roleOf(p, user.id) !== "teacher" && forecasts[p.id] && !forecasts[p.id].onTrack).length;
-  const items = [["/projects", "Nhóm của tôi", 0], ["/docs", "Tủ tài liệu", unreadDocs], (late > 0 || path === "/rescue") && ["/rescue", "Cứu tiến độ", late]].filter(Boolean);
+  const items = [["/projects", "Nhóm của tôi", 0], (late > 0 || path === "/rescue") && ["/rescue", "Cứu tiến độ", late]].filter(Boolean);
+  if (items.length < 2) return null;
   return <nav className="e-subnav" aria-label="Nhóm học tập">{items.map(([to, label, n]) => <button key={to} className={path === to ? "on" : ""} onClick={() => navigate(to)}>{label}{n > 0 && <em>{n}</em>}</button>)}</nav>;
 }
 
 // Menu dọc bên trái: chọn không gian, 5 mục chính, thẻ gói Pro
 function Sidebar() {
-  const { user, projects, myTasks } = useApp();
+  const { user, projects, myTasks, announcements } = useApp();
+  const seenDocs = useSeen(user.id);
+  const unreadDocs = announcements.filter(a => a.by !== user.id && !seenDocs.has(a.id)).length;
   const { path } = useRoute();
   const [theme, toggleTheme] = useTheme();
   const isTeacher = projects.some(p => roleOf(p, user.id) === "teacher");
@@ -130,7 +134,7 @@ function Sidebar() {
   try { last = localStorage.getItem(`onta_work_${user.id}`); } catch { /* bỏ qua */ }
   const nearest = mine.find(p => p.id === last) || mine[0];
   const target = p => (p === "/" ? "/app/education" : p === "/bai-nhom" ? (nearest ? `/bai-nhom/${nearest.id}` : "/projects") : p);
-  const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && ["/tasks", "/bai-nhom"].includes(n.path))).map(n => ({ ...n, go: () => navigate(target(n.path)) }));
+  const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && ["/tasks", "/study"].includes(n.path))).map(n => ({ ...n, go: () => navigate(target(n.path)) }));
   const need = myTasks.filter(t => !isDone(t) && (["changes", "help"].includes(t.status) || (t.dueDate && t.dueDate < todayStr() && t.status !== "submitted"))).length;
   const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
   return (
@@ -138,9 +142,10 @@ function Sidebar() {
       <SpaceSwitcher current="education" brand />
       <nav className="e-nav" aria-label="Điều hướng chính">
         {nav.filter(n => !n.phoneOnly).map(n => (
-          <button key={n.path} className={active(n.path) ? "on" : ""} aria-current={active(n.path) ? "page" : undefined} title={n.label} onClick={n.go}>
+          <button key={n.path} className={active(n.path) ? "on" : ""} aria-current={active(n.path) ? "page" : undefined} title={n.hint || n.label} onClick={n.go}>
             <Icon name={n.icon} /><span>{n.label}</span>
             {n.path === "/tasks" && need > 0 && <em>{need}</em>}
+            {n.path === "/docs" && unreadDocs > 0 && <em>{unreadDocs}</em>}
           </button>
         ))}
       </nav>
@@ -258,7 +263,7 @@ function SearchPalette({ onClose }) {
       }
     }
     for (const a of announcements) if (has(a.title, a.body, ...(a.links || []).map(l => l.name))) out.push({ id: `a${a.id}${a.projectId}`, icon: "❐", title: a.title, meta: `${a.byName} · ${a.projectName}`, go: () => navigate("/docs") });
-    const pages = [["/", "⌂", "Tổng quan"], ["/tasks", "✓", "Việc của tôi"], ["/rescue", "⚑", "Cứu tiến độ"], ["/calendar", "▦", "Lịch"], ["/docs", "❐", "Tủ tài liệu"]];
+    const pages = [["/", "⌂", "Hôm nay"], ["/tasks", "✓", "Việc của tôi"], ["/projects", "◍", "Nhóm của tôi"], ["/calendar", "▦", "Lịch & Deadline"], ["/docs", "❐", "Tài liệu"], ["/study", "▣", "Tiện ích học tập"], ["/rescue", "⚑", "Cứu tiến độ"]];
     for (const [path, icon, label] of pages) if (term && has(label)) out.unshift({ id: path, icon, title: label, meta: "Trang", go: () => navigate(path) });
     return out.slice(0, 12);
   }, [term, projects, tasksByProject, announcements, openModal]);

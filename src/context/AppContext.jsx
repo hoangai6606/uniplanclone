@@ -208,7 +208,17 @@ export function AppProvider({ children }) {
 
   const actions = useMemo(() => {
     if (!backend) return {};
-    return {
+    // Rescue 2.0: việc đã có tiến độ chỉ đổi người khi người nhận đồng ý → đổi người = gửi đề xuất bàn giao
+    const needsConsent = (task, patch) => patch.assigneeId !== undefined && patch.assigneeId !== task.assigneeId
+      && task.assigneeId && task.assigneeId !== "all" && patch.assigneeId && patch.assigneeId !== "all" && task.status !== "approved"
+      && (["doing", "help", "changes", "submitted"].includes(task.status) || (task.handoffs || []).length > 0 || (task.checkins || []).length > 0);
+    const proposeInstead = async (project, task, to) => {
+      const patch = RF.proposeHandover(task, to, "Đề xuất từ Cứu tiến độ", user.id, nowIso());
+      await run(() => backend.updateTask(project.id, task.id, patch), `Đã gửi đề xuất cho ${memberName(project, to)} – đổi người khi họ đồng ý`);
+      log(project.id, `đề xuất ${memberName(project, to)} tiếp nhận "${task.title}"`);
+      trackLate(project, task);
+    };
+    const api = {
       // Xác thực
       signIn: (email, pw) => run(() => backend.signIn(email, pw)),
       signUp: (name, email, pw) => run(() => backend.signUp(name, email, pw), "Đã tạo tài khoản. Chào mừng bạn đến ONTA!"),
@@ -277,6 +287,11 @@ export function AppProvider({ children }) {
         return id;
       },
       updateTask: async (project, task, patch, logText, success = "Đã cập nhật công việc") => {
+        if (needsConsent(task, patch)) {
+          const { assigneeId, status, ...rest } = patch;
+          if (Object.keys(rest).length) await run(() => backend.updateTask(project.id, task.id, rest));
+          return proposeInstead(project, task, assigneeId);
+        }
         // Người làm tự cập nhật → ghi nhận "có động tĩnh" để không bị tính là im lặng
         const own = isAssignedTo(task, user.id) && roleOf(project, user.id) !== "teacher";
         await run(() => backend.updateTask(project.id, task.id, own ? { ...patch, lastUpdateAt: nowIso() } : patch), success);
@@ -303,8 +318,12 @@ export function AppProvider({ children }) {
         await run(async () => {
           for (const s of steps) {
             for (const op of s.ops || []) {
-              if (op.kind === "create") ids[op.tempId] = await backend.createTask(project.id, op.task);
-              else await backend.updateTask(project.id, ids[op.taskId] || op.taskId, op.patch);
+              if (op.kind === "create") { ids[op.tempId] = await backend.createTask(project.id, op.task); continue; }
+              const cur = (tasksRef.current[project.id] || []).find(t => t.id === op.taskId);
+              if (cur && needsConsent(cur, op.patch)) {
+                const { assigneeId, status, ...rest } = op.patch;
+                await backend.updateTask(project.id, op.taskId, { ...rest, ...RF.proposeHandover(cur, assigneeId, "Đề xuất từ kế hoạch cứu tiến độ", user.id, nowIso()) });
+              } else await backend.updateTask(project.id, ids[op.taskId] || op.taskId, op.patch);
             }
           }
         }, `Đã áp dụng kế hoạch cứu (${steps.length} bước)`);
@@ -439,6 +458,7 @@ export function AppProvider({ children }) {
 
       log
     };
+    return api;
   }, [backend, user, run, log, notify, track, trackLate, markActive]);
 
   const value = {

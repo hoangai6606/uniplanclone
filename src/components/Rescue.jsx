@@ -445,6 +445,7 @@ function RescueTaskModal({ project, task, tasks, f, onClose }) {
   });
   const reassign = () => run(() => actions.updateTask(project, task, { assigneeId: to, status: task.status === "help" ? "todo" : task.status },
     `chuyển "${task.title}" từ ${owner} sang ${name}`, `Đã chuyển việc cho ${name}`));
+  // Việc đã có tiến độ: nút này gửi đề xuất, người nhận đồng ý thì mới đổi
 
   return (
     <Modal title="🛟 Cứu deadline" onClose={onClose}>

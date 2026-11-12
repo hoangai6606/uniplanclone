@@ -348,10 +348,12 @@ function StatusChip({ status }) {
 }
 
 // Bán lợi ích, không liệt kê tính năng: mỗi gói 3 điều nhóm nhận được. Chi tiết tính năng nằm trong phần mở rộng.
+// Ba gói là ba mức hỗ trợ cùng MỘT hành trình bài nhóm (1 Tạo nhóm · 2 Phân công · 3 Thực hiện · 4 Cứu tiến độ · 5 Bàn giao & duyệt · 6 Hoàn thiện)
+const JOURNEY = { free: "Bước 1–5: quản lý, thực hiện, cứu tiến độ, bàn giao và duyệt bằng công cụ cơ bản.", plus: "Nâng cấp bước 3 – ngay trong nhiệm vụ được giao.", pro: "Nâng cấp bước 4–6 – trong dự án của cả nhóm." };
 const BENEFITS = {
-  free: ["Cả nhóm biết ai làm gì, hạn khi nào – không phải nhắc trong Zalo", "Nộp, duyệt, sửa bài ở một nơi và ghi nhận đóng góp từng người", "Biết sớm nhóm sắp trễ và có cách cứu tiến độ"],
-  plus: ["Bắt đầu phần bài được giao mà không bị bí", "Có nguồn kiểm chứng và trích dẫn APA ngay khi viết", "Tự kiểm tra trước khi nộp cho nhóm trưởng"],
-  pro: ["Đối chiếu bài với yêu cầu của giảng viên trước khi nộp", "Tiếp nhận phần bỏ dở và xử lý góp ý không sót", "Ghép các phần đã duyệt thành một bản nộp chung"]
+  free: ["Giao việc rõ ai làm gì, hạn khi nào, cần bàn giao gì", "Gặp khó khăn thì báo ngay trong nhiệm vụ – nhóm trưởng hỗ trợ hoặc chuyển người có xác nhận", "Nộp, duyệt, sửa bài ở một nơi và giữ đóng góp từng người"],
+  plus: ["Hỗ trợ tìm nguồn cho phần bài được giao", "Chuẩn bị bản nháp có dẫn nguồn", "Hoàn thiện phần bài trước khi bàn giao"],
+  pro: ["Hỗ trợ bàn giao khi có người bỏ dở", "Rà soát bài với yêu cầu đề bài, phối hợp sửa", "Ghép các phần đã duyệt thành bản nộp chung"]
 };
 const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
 function FeatureBox({ f }) {
@@ -394,6 +396,7 @@ export function PricingPage() {
             <div className="pr-card-h"><b>ONTA {t.name}</b>{ok ? <span className="pr-tag free">Miễn phí</span> : hot ? <span className="pr-tag">Gói nâng cấp thứ nhất</span> : <span className="pr-tag pro">Cho đồ án nhóm</span>}</div>
             <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>/nhóm/tháng</small></> : <>0đ<small>mãi mãi</small></>}</div>
             <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
+            <p className="pr-journey">{JOURNEY[t.id]}</p>
             <ul className="pr-benefits">{BENEFITS[t.id].map(x => <li key={x}>{x}</li>)}</ul>
             {!ok && <p className="pr-status">Đang thử nghiệm – chưa mở bán. Xem trạng thái từng phần bên dưới.</p>}
             <details className="pr-extra">

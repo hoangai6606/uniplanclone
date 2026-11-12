@@ -341,7 +341,7 @@ export default function StudyPage() {
     <div className="dh sg">
       {sheet && <StudySheet kind={sheet} data={data} save={save} onClose={() => setSheet(null)} />}
       <div className="dh-main">
-        <PageTop art="hero-study" title={`Xin chào, ${firstName}! 👋`} text="Cùng ONTA học tập hiệu quả và đạt mục tiêu học tập nhé!"><span className="sg-chip"><Glyph name="book" size={14} />Góc học tập</span></PageTop>
+        <PageTop art="hero-study" title={`Xin chào, ${firstName}! 👋`} text="Cùng ONTA học tập hiệu quả và đạt mục tiêu học tập nhé!"><span className="sg-chip"><Glyph name="book" size={14} />Tiện ích học tập</span></PageTop>
         <div className="dh-stats">
           <StatTile icon="check" tone="blue" value={now.length} label="phiên học tuần này" />
           <StatTile icon="clock" tone="orange" value={`${hours(mins)} giờ`} label="đã học" />
