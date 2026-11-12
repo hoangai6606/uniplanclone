@@ -318,7 +318,10 @@ export function AppProvider({ children }) {
       },
       submitHandoff: async (project, task, { url, note, draft = false, file = null }) => {
         const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}), ...(file ? { file } : {}) }];
-        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso() }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
+        // Nộp bài: vấn đề Rescue đang mở coi như đã xử lý (việc vẫn chờ duyệt, không tự hoàn thành)
+        const fixRescue = !draft && task.rescue?.state && task.rescue.state !== "resolved" ? RF.resolveRescue(task, user.id, nowIso(), "Đã nộp kết quả") : null;
+        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso(), ...(fixRescue || {}) }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
+        if (fixRescue) track(project.id, "rescue_resolved", { tid: task.id });
         log(project.id, `đã bàn giao "${task.title}"`);
         if (!draft) track(project.id, "handoff", { tid: task.id });
       },
@@ -348,12 +351,13 @@ export function AppProvider({ children }) {
           propose: (to, note) => RF.proposeHandover(task, to, note, user.id, now),
           accept: () => RF.acceptHandover(task, user.id, now),
           decline: reason => RF.declineHandover(task, reason, user.id, now),
-          resolve: text => RF.resolveRescue(task, user.id, now, text)
+          resolve: text => RF.resolveRescue(task, user.id, now, text),
+          cancel: () => RF.cancelProposal(task, user.id, now)
         }[kind];
         let patch;
         try { patch = fn(...args); } catch (e) { notify(e.message, "error"); throw e; }
         if (!patch) return;
-        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết" }[kind];
+        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất" }[kind];
         await run(() => backend.updateTask(project.id, task.id, patch), ok);
         const name = id => memberName(project, id);
         const text = {
@@ -364,7 +368,8 @@ export function AppProvider({ children }) {
           propose: `đề xuất ${name(args[0])} tiếp nhận "${task.title}"`,
           accept: `đã nhận bàn giao "${task.title}" từ ${name(task.assigneeId)}`,
           decline: `từ chối tiếp nhận "${task.title}"`,
-          resolve: `xác nhận đã giải quyết vấn đề của "${task.title}"`
+          resolve: `xác nhận đã giải quyết vấn đề của "${task.title}"`,
+          cancel: `huỷ đề xuất tiếp nhận "${task.title}"`
         }[kind];
         log(project.id, text);
         const ev = { open: "rescue_opened", cause: !task.rescue?.cause ? "rescue_opened" : null, support: "rescue_supported", accept: "handover_accepted", resolve: "rescue_resolved", newDate: "late_handled", propose: "late_handled" }[kind];

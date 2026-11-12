@@ -153,3 +153,9 @@ export function loadByMember(tasks, memberIds, today) {
     return { id, open: mine.length, late: mine.filter(t => t.dueDate && t.status !== "submitted" && t.dueDate < today).length, hours: mine.reduce((s, t) => s + (Number(t.hours) || 4), 0) };
   });
 }
+
+/** Nhóm trưởng huỷ đề xuất người tiếp nhận: quay lại chờ điều phối, người phụ trách không đổi. */
+export function cancelProposal(task, by, now) {
+  if (!task.rescue?.proposal) return null;
+  return withLog(task, { state: "coord", proposal: null }, by, now, "Huỷ đề xuất người tiếp nhận");
+}

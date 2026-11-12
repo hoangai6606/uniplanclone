@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import RescuePanel from "./RescuePanel.jsx";
 import { FileLink } from "./FileLink.jsx";
 import { ACCEPT, fileProblem, sizeText } from "../lib/fileStore.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -12,8 +13,8 @@ import { useDraft } from "../lib/draft.js";
 import { canUse } from "../lib/plans.js";
 import { navigate } from "../lib/router.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
-import { ReviewNotes, HandoverPanel } from "./Delivery.jsx";
-import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary, STUCK_REASONS, stuckNote } from "../lib/taskFlow.js";
+import { ReviewNotes } from "./Delivery.jsx";
+import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
 
 const eventText = e => {
   if (e.kind === "handover") return `đã bàn giao cứu bài từ ${e.fromName} sang ${e.toName}`;
@@ -64,8 +65,15 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
-  const [panel, setPanel] = useState(stuck && canWork && !["help", "submitted", "approved"].includes(task.status) ? "help" : checkin && canWork ? "checkin" : null);
-  const [reason, setReason] = useState(""); // 'handoff' | 'help' | 'review' | 'checkin'
+  const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null); // 'handoff' | 'review' | 'checkin'
+  const rescueOpen = task.rescue?.state && task.rescue.state !== "resolved";
+  const rescueRef = useRef(null);
+  // "Gặp khó khăn": mở Rescue ở bước chọn nguyên nhân, cuộn tới bảng xử lý
+  const openRescue = async () => {
+    if (!rescueOpen) { try { await actions.rescue(project, task, "open"); } catch { return; } }
+    setTimeout(() => rescueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  };
+  useEffect(() => { if (stuck && canWork && !["submitted", "approved"].includes(task.status)) openRescue(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState("docs");
   const [comment, setComment] = useDraft(`draft:${task.id}:comment`);
   const fx = forecasts[project.id]?.tasks[task.id];
@@ -114,13 +122,6 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
       await actions.submitHandoff(project, task, { url: hasUrl ? normalizeUrl(url) : "", note: note.trim(), file: meta });
       setFile(null);
     });
-  };
-
-  const submitHelp = e => {
-    e.preventDefault();
-    if (!reason) { setError("Chọn lý do bạn đang gặp khó khăn."); return; }
-    if (reason === "other" && !note.trim()) { setError("Mô tả ngắn chỗ bạn đang vướng."); return; }
-    act(() => actions.updateTask(project, task, { status: "help", helpNote: stuckNote(reason, note) }, `báo gặp khó khăn "${task.title}"`, "Đã báo nhóm trưởng"));
   };
 
   const review = decision => {
@@ -182,13 +183,12 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
         <div className="td-secondary">
           {canWork && task.status !== "submitted" && <button className="btn btn-soft btn-small" onClick={() => { setPanel(panel === "checkin" ? null : "checkin"); setError(""); }}>Cập nhật tiến độ</button>}
           {canHandoff && task.status === "todo" && <button className="btn btn-outline btn-small" onClick={() => { setPanel("handoff"); setError(""); }}>Nộp kết quả luôn</button>}
-          {canWork && !isLeader && !["help", "submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={() => { setPanel("help"); setError(""); }}>Gặp khó khăn</button>}
+          {canWork && !["submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={openRescue}>Gặp khó khăn</button>}
           {canStart && task.status === "changes" && <button className="btn btn-outline btn-small" disabled={busy} onClick={() => setStatus("doing", "bắt đầu sửa")}>Bắt đầu sửa</button>}
-          {isLeader && canUse("group_delivery", plan) && <button className="btn btn-outline btn-small" onClick={() => { setPanel(panel === "handover" ? null : "handover"); setError(""); }}>Chuẩn bị bàn giao cứu bài</button>}
         </div>
       )}
 
-      {panel === "handover" && <HandoverPanel project={project} task={task} onDone={() => setPanel(null)} />}
+      <div ref={rescueRef}><RescuePanel project={project} task={task} onHandoff={() => { setPanel("handoff"); setError(""); }} onCheckin={() => setPanel("checkin")} /></div>
 
       {panel === "checkin" && <CheckInPanel project={project} task={task} onDone={() => setPanel(null)} />}
 
@@ -214,23 +214,6 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPanel(null)}>Hủy</button>
             <button className="btn btn-primary" disabled={busy}>{sending || (busy ? "Đang gửi…" : "Gửi bàn giao")}</button>
-          </div>
-        </form>
-      )}
-
-      {panel === "help" && (
-        <form className="panel" onSubmit={submitHelp}>
-          <label>Bạn đang gặp khó khăn gì?</label>
-          <div className="stuck-reasons" role="radiogroup" aria-label="Lý do gặp khó khăn">
-            {STUCK_REASONS.map(r => <button type="button" key={r.id} role="radio" aria-checked={reason === r.id} className={reason === r.id ? "on" : ""} onClick={() => { setReason(r.id); setError(""); }}>{r.label}</button>)}
-          </div>
-          {reason && <p className="stuck-tip">💡 {STUCK_REASONS.find(r => r.id === reason).tip}</p>}
-          <label htmlFor="help-note" style={{ marginTop: 10 }}>Nói rõ hơn {reason === "other" ? "" : "(tuỳ chọn)"}</label>
-          <textarea id="help-note" value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Chưa có số liệu khảo sát nên chưa vẽ biểu đồ được" />
-          {error && <div className="form-error">{error}</div>}
-          <div className="modal-actions">
-            <button type="button" className="btn btn-outline" onClick={() => setPanel(null)}>Hủy</button>
-            <button className="btn btn-primary" disabled={busy}>Báo nhóm trưởng</button>
           </div>
         </form>
       )}

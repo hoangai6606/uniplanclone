@@ -30,7 +30,7 @@ export function nextStep({ task, isLeader, canWork, leaderName, ownerName }) {
   }
   if (canWork) {
     if (status === "changes") return { tone: "fix", title: "Cần sửa rồi nộp lại", text: "Xem yêu cầu sửa bên dưới, sửa xong thì nộp lại.", action: "submit", label: "Nộp lại bản đã sửa" };
-    if (status === "todo") return { tone: "act", title: "Bạn vừa được giao việc này", text: "Đọc yêu cầu bên dưới rồi bắt đầu. Vướng ở đâu thì báo cần hỗ trợ.", action: "start" };
+    if (status === "todo") return { tone: "act", title: "Bạn vừa được giao việc này", text: "Đọc yêu cầu bên dưới rồi bắt đầu. Vướng ở đâu thì bấm “Gặp khó khăn”.", action: "start" };
     if (status === "help") return { tone: "wait", title: "Đã báo cần hỗ trợ", text: `Đang chờ ${leaderName} phản hồi. Bạn vẫn nộp được khi làm xong.`, action: "submit", label: "Nộp kết quả" };
     return { tone: "act", title: "Đang thực hiện", text: "Làm xong thì nộp link kết quả. Chưa xong thì cập nhật tiến độ để nhóm nắm được.", action: "submit", label: "Nộp kết quả" };
   }
