@@ -61,7 +61,10 @@ export function HandoffTimeline({ project, task }) {
 export default function TaskDetail({ project, task, onClose, checkin = false, stuck = false }) {
   const { user, actions, tasksByProject, openModal, closeModal, forecasts, backend } = useApp();
   const plan = useGroupPlan("project", project.id);
-  const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}`); };
+  const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}&desk=1`); };
+  // Tài liệu chung: việc này là một phần trong tài liệu của nhóm
+  const inDoc = (project.doc?.sections || []).some(s => s.taskId === task.id);
+  const openDoc = () => { closeModal(); navigate(`/bai-nhom/${project.id}?sec=${task.id}`); };
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
@@ -143,7 +146,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
   const primary = () => {
     setError("");
     if (step.action === "start") setStatus("doing", "bắt đầu làm");
-    else if (step.action === "submit") setPanel("handoff");
+    else if (step.action === "submit") { if (inDoc) openDoc(); else setPanel("handoff"); }
     else if (step.action === "review") setPanel("review");
   };
   const LABEL = { start: "Bắt đầu làm", review: "Kiểm tra và duyệt" };
@@ -169,13 +172,16 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
       <section className={`td-next ${step.tone}`} aria-live="polite">
         <div><b>{step.title}</b><span>{step.text}</span></div>
         <div className="td-next-a">
-          {step.action && <button className="btn btn-primary" disabled={busy} onClick={primary}>{step.label || LABEL[step.action]}</button>}
+          {step.action && <button className="btn btn-primary" disabled={busy} onClick={primary}>{inDoc && step.action === "submit" ? "Mở phần bài để gửi duyệt" : step.label || LABEL[step.action]}</button>}
           {canWithdraw(task, canWork) && !isLeader && <button className="btn btn-outline" disabled={busy} onClick={() => { if (window.confirm("Rút lại bài vừa nộp? Lịch sử nộp vẫn được giữ.")) act(() => actions.withdrawHandoff(project, task)); }}>Rút lại bài nộp</button>}
           {isLeader && canCancelChanges(task) && <button className="btn btn-outline" disabled={busy} onClick={() => act(() => actions.cancelChanges(project, task))}>Huỷ yêu cầu sửa</button>}
         </div>
       </section>
 
-      {role !== "teacher" && (canWork || isLeader || latestDraft) && canUse("work_desk", plan) && (
+      {inDoc && role !== "teacher" && (
+        <button className="td-desk" onClick={openDoc}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở phần bài trong tài liệu chung" : "Xem phần này trong tài liệu chung"}</b><span>Viết trực tiếp trong tài liệu của nhóm, xong bấm “Gửi duyệt phần này”</span></button>
+      )}
+      {!inDoc && role !== "teacher" && (canWork || isLeader || latestDraft) && canUse("work_desk", plan) && (
         <button className="td-desk" onClick={openDesk}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở Bàn làm bài" : "Xem bài trong Bàn làm bài"}</b><span>Viết phần bài, lưu nguồn, tự kiểm tra rồi nộp</span></button>
       )}
 
@@ -220,6 +226,12 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
 
       {panel === "review" && (
         <div className="panel">
+          {(() => { const snap = (task.handoffs || []).filter(h => h.snapshot).slice(-1)[0]; return snap ? (
+            <div className="td-snap"><small>Bản đã gửi duyệt · {snap.snapshot.words} chữ · {formatDateTime(snap.snapshot.at)}</small>
+              <div className="td-snap-t">{snap.snapshot.text.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</div>
+              <small>Đây là đúng nội dung thành viên đã gửi – người khác sửa tài liệu sau đó không làm thay đổi bản này.</small>
+            </div>
+          ) : null; })()}
           {task.handoffs?.length > 0 && (
             <p style={{ marginBottom: 10 }}>
               {latestDraft

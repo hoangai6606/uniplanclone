@@ -453,6 +453,7 @@ export default function ProjectDetail({ id }) {
           <p>{project.course ? `Nhóm học môn ${project.course}` : "Nhóm học tập"} <TierBadge plan={plan} /></p>
         </div>
         <div className="gp-acts">
+          {role !== "teacher" && (project.doc || role === "leader") && <button className="gp-edit gp-doc" onClick={() => navigate(`/bai-nhom/${project.id}`)}><Glyph name="doc" size={15} />{project.doc ? "Tài liệu chung" : "Tạo tài liệu chung"}</button>}
           {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
           <RowMenu items={[
             role === "leader" && ["Giao việc", () => openModal("taskForm", { project })],

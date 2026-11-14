@@ -110,8 +110,24 @@ export default function DocsPage() {
     );
   }
 
+  const workGroups = projects.filter(p => roleOf(p, user.id) !== "teacher");
   return (
     <>
+      <section className="sd-list" aria-label="Tài liệu làm bài chung">
+        <b>Tài liệu làm bài chung</b>
+        <div className="sd-list-g">
+          {workGroups.map(p => {
+            const lead = roleOf(p, user.id) === "leader";
+            return (
+              <button key={p.id} className={`sd-list-i ${p.doc ? "" : "new"}`} onClick={() => navigate(`/bai-nhom/${p.id}`)}>
+                <i>📄</i>
+                <span><b>{p.doc ? p.doc.title : p.name}</b><small>{p.doc ? `${p.name} · ${p.doc.sections?.length || 0} phần` : lead ? "Chưa có tài liệu chung – bấm để tạo từ đề tài" : "Nhóm trưởng chưa tạo tài liệu chung"}</small></span>
+                <em>{p.doc ? "Mở →" : lead ? "Tạo →" : ""}</em>
+              </button>
+            );
+          })}
+        </div>
+      </section>
       <div className="drive-bar">
         <div className="drive-search">
           <span aria-hidden="true">⌕</span>

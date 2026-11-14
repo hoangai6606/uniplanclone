@@ -20,6 +20,10 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
     // Rescue 2.0: người không phải nhóm trưởng không được đổi đề xuất người tiếp nhận
+    // Quyền trong tài liệu chung do nhóm trưởng cấp (project.doc.roles); mặc định viết phần được giao
+    function docRole(pid) {
+      return proj(pid).get('doc', {}).get('roles', {}).get(request.auth.uid, 'write');
+    }
     function rescueProposalSame() {
       return request.resource.data.get('rescue', {}).get('proposal', null) == resource.data.get('rescue', {}).get('proposal', null);
     }
@@ -207,8 +211,10 @@ service cloud.firestore {
       // Plus – Bàn làm bài: một bản nháp cho mỗi việc; người được giao hoặc nhóm trưởng ghi, cả nhóm đọc
       match /drafts/{taskId} {
         allow read: if isMember(pid);
-        allow write: if isMember(pid) && planActive(pid, ["plus", "pro"]) && (isLeader(pid)
-          || get(/databases/$(database)/documents/projects/$(pid)/tasks/$(taskId)).data.assigneeId in [request.auth.uid, 'all']);
+        // Tài liệu chung (Free): nhóm trưởng và Biên tập sửa mọi phần; người được giao sửa phần mình; Chỉ xem không sửa
+        allow create, update: if isMember(pid) && roleIn(pid) != 'teacher' && (isLeader(pid)
+          || docRole(pid) == 'edit'
+          || (docRole(pid) != 'view' && get(/databases/$(database)/documents/projects/$(pid)/tasks/$(taskId)).data.assigneeId in [request.auth.uid, 'all']));
         allow delete: if isLeader(pid);
       }
       // Plus – Thư viện: cả nhóm góp tài liệu; người đăng hoặc nhóm trưởng sửa/xoá (hết gói vẫn xoá được)

@@ -495,7 +495,7 @@ export const backend = {
   },
   watchDraft(pid, taskId, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid]?.[taskId] || null), cb); },
   watchDrafts(pid, cb) { ensurePaid(); return subscribe(() => clone(db.drafts[pid] || {}), cb); },
-  async saveDraft(pid, taskId, patch) { ensurePaid(); paidGuard(pid, "plus"); const m = (db.drafts[pid] ||= {}); m[taskId] = { ...(m[taskId] || {}), ...clone(patch), updatedAt: nowIso() }; persist(); },
+  async saveDraft(pid, taskId, patch) { ensurePaid(); /* tài liệu chung: gói Free cũng viết được */ const m = (db.drafts[pid] ||= {}); m[taskId] = { ...(m[taskId] || {}), ...clone(patch), updatedAt: nowIso() }; persist(); },
   watchLibrary(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.library[pid] || {}).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), cb); },
   async addLibraryDoc(pid, item) { ensurePaid(); paidGuard(pid, "plus"); const id = uid("doc"); (db.library[pid] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
   async updateLibraryDoc(pid, id, patch) { ensurePaid(); paidGuard(pid, "plus"); const d = db.library[pid]?.[id]; if (d) Object.assign(d, clone(patch), { updatedAt: nowIso() }); persist(); },

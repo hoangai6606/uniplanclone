@@ -335,8 +335,9 @@ export function AppProvider({ children }) {
         await run(() => backend.deleteTask(project.id, task.id), "Đã xoá công việc");
         log(project.id, `đã xoá "${task.title}"`);
       },
-      submitHandoff: async (project, task, { url, note, draft = false, file = null }) => {
-        const handoffs = [...(task.handoffs || []), { id: uid("h"), url, note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}), ...(file ? { file } : {}) }];
+      submitHandoff: async (project, task, { url, note, draft = false, file = null, snapshot = null }) => {
+        // snapshot: bản chụp nội dung phần bài trong tài liệu chung lúc gửi duyệt – người khác sửa tiếp cũng không đổi bản này
+        const handoffs = [...(task.handoffs || []), { id: uid("h"), url: url || "", note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}), ...(file ? { file } : {}), ...(snapshot ? { snapshot } : {}) }];
         // Nộp bài: vấn đề Rescue đang mở coi như đã xử lý (việc vẫn chờ duyệt, không tự hoàn thành)
         const fixRescue = !draft && task.rescue?.state && task.rescue.state !== "resolved" ? RF.resolveRescue(task, user.id, nowIso(), "Đã nộp kết quả") : null;
         await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso(), ...(fixRescue || {}) }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
@@ -394,6 +395,44 @@ export function AppProvider({ children }) {
         const ev = { open: "rescue_opened", cause: !task.rescue?.cause ? "rescue_opened" : null, support: "rescue_supported", accept: "handover_accepted", resolve: "rescue_resolved", newDate: "late_handled", propose: "late_handled" }[kind];
         if (ev === "late_handled") trackLate(project, task);
         else if (ev) track(project.id, ev, { tid: task.id });
+      },
+      // ---------- Tài liệu chung (Free): nhóm trưởng tạo từ đề tài, mỗi phần là một việc ----------
+      setupDoc: async (project, { title, template, rows, linkTaskIds = [] }) => {
+        const clean = rows.filter(r => r.title.trim());
+        if (!title.trim()) throw new Error("Nhập đề tài");
+        if (!clean.length && !linkTaskIds.length) throw new Error("Cần ít nhất một phần");
+        const sections = [];
+        await run(async () => {
+          for (const r of clean) {
+            const id = await backend.createTask(project.id, {
+              title: r.title.trim(), assigneeId: r.assigneeId || project.leaderId, dueDate: r.dueDate || project.deadline || "", checkpointDate: "",
+              priority: "medium", hours: 4, dependsOn: [], docSection: true,
+              expectedOutput: `Viết phần “${r.title.trim()}” trong tài liệu chung`, description: `Phần của tài liệu chung “${title.trim()}”. Mở “Phần bài của tôi” để viết, xong bấm “Gửi duyệt phần này”.`
+            });
+            sections.push({ id: uid("s"), taskId: id, title: r.title.trim() });
+            track(project.id, "task_assigned", { tid: id });
+          }
+          for (const tid of linkTaskIds) {
+            const t = (tasksRef.current[project.id] || []).find(x => x.id === tid);
+            if (t) sections.push({ id: uid("s"), taskId: t.id, title: t.title });
+          }
+          await backend.updateProject(project.id, { doc: { title: title.trim(), template, sections, roles: {}, createdAt: nowIso(), by: user.id } });
+        }, "Đã tạo tài liệu chung và giao việc cho từng phần");
+        log(project.id, `đã tạo tài liệu chung "${title.trim()}" với ${sections.length} phần`);
+      },
+      addDocSection: async (project, { title, assigneeId, dueDate }) => {
+        if (!title.trim()) throw new Error("Nhập tên phần");
+        const id = await run(() => backend.createTask(project.id, { title: title.trim(), assigneeId: assigneeId || project.leaderId, dueDate: dueDate || project.deadline || "", checkpointDate: "", priority: "medium", hours: 4, dependsOn: [], docSection: true, expectedOutput: `Viết phần “${title.trim()}” trong tài liệu chung`, description: "" }));
+        await run(() => backend.updateProject(project.id, { doc: { ...project.doc, sections: [...(project.doc?.sections || []), { id: uid("s"), taskId: id, title: title.trim() }] } }), "Đã thêm phần và giao việc");
+        log(project.id, `đã thêm phần "${title.trim()}" vào tài liệu chung`);
+        track(project.id, "task_assigned", { tid: id });
+      },
+      renameDoc: (project, title) => run(() => backend.updateProject(project.id, { doc: { ...project.doc, title } }), "Đã đổi tên tài liệu"),
+      setDocRole: async (project, memberId, role) => {
+        const roles = { ...(project.doc?.roles || {}) };
+        if (role === "write") delete roles[memberId]; else roles[memberId] = role;
+        await run(() => backend.updateProject(project.id, { doc: { ...project.doc, roles } }), "Đã cập nhật quyền");
+        log(project.id, `đổi quyền tài liệu của ${memberName(project, memberId)}`);
       },
       // Bàn giao cứu bài: chuyển người phụ trách, giữ nguyên bản nháp và nguồn, báo người tiếp nhận trong ONTA.
       // Không ghi lastUpdateAt: lời nhắc chỉ tắt khi chính người tiếp nhận có cập nhật

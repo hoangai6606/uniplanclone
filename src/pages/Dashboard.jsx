@@ -44,6 +44,7 @@ function TaskCard({ t, today }) {
   const sent = (t.handoffs || []).filter(h => !h.draft).length;
   const risky = rescueState(t, today);
   const canSubmit = !["submitted", "approved"].includes(t.status);
+  const inDoc = (project?.doc?.sections || []).some(s => s.taskId === t.id);
   const open = extra => openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra });
   const submit = async e => {
     e.preventDefault();
@@ -70,7 +71,8 @@ function TaskCard({ t, today }) {
         )}
       </div>
       <div className="hd-task-a">
-        {canSubmit && link === null && <button className="hd-btn green" onClick={() => setLink("")}><Glyph name="upload" size={16} />Nộp kết quả (Dán link)</button>}
+        {canSubmit && inDoc && <button className="hd-btn green" onClick={() => navigate(`/bai-nhom/${t.projectId}?sec=${t.id}`)}><Glyph name="doc" size={16} />Mở phần bài của tôi</button>}
+        {canSubmit && !inDoc && link === null && <button className="hd-btn green" onClick={() => setLink("")}><Glyph name="upload" size={16} />Nộp kết quả (Dán link)</button>}
         <button className={`hd-btn ${canSubmit ? "soft" : "line"}`} onClick={() => open()}>{t.status === "todo" ? "Bắt đầu thực hiện" : t.status === "submitted" ? "Xem bài đã nộp" : "Tiếp tục làm bài"}</button>
         {canSubmit && (risky || late) && <button className="hd-btn line" onClick={() => open({ stuck: true })}><Glyph name="life" size={15} />Tôi đang gặp khó khăn</button>}
       </div>

@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { Card, Empty } from "../components/ui.jsx";
 import { Glyph } from "../components/Glyph.jsx";
 import { WorkDesk } from "../components/WorkDesk.jsx";
+import SharedDoc, { DocSetup } from "../components/SharedDoc.jsx";
 import { LockedFeature } from "../components/PaidTools.jsx";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { canUse } from "../lib/plans.js";
@@ -32,12 +33,30 @@ export default function GroupWork({ id }) {
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const due = task?.dueDate || project.deadline;
   const back = () => navigate(`/projects/${id}`);
+  const desk = query.desk === "1";
+
+  // Mặc định: tài liệu chung (Free). ?desk=1: Bàn làm bài – công cụ Plus cho một phần
+  if (!desk) {
+    return (
+      <div className="gw">
+        <section className="pt gw-top">
+          <button className="gw-back" onClick={back} aria-label="Về trang nhóm"><Glyph name="back" size={20} /></button>
+          <div className="pt-t"><h1>{project.doc ? "Tài liệu chung" : "Bài nhóm"}</h1>{groups.length > 1
+            ? <select className="gw-group" value={id} onChange={e => navigate(`/bai-nhom/${e.target.value}`)} aria-label="Chọn nhóm">{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+            : <p>{project.name}{project.course ? ` · ${project.course}` : ""}</p>}</div>
+        </section>
+        {project.doc ? <SharedDoc project={project} tasks={tasks} focusTask={query.sec || query.task} />
+          : role === "leader" ? <DocSetup project={project} tasks={tasks} />
+            : <Card><Empty action={<button className="btn btn-soft btn-small" onClick={back}>Mở trang nhóm</button>}>Nhóm trưởng chưa tạo tài liệu chung. Khi tạo xong, phần bài của bạn sẽ hiện ở đây để viết trực tiếp.</Empty></Card>}
+      </div>
+    );
+  }
 
   return (
     <div className="gw">
       <section className="pt gw-top">
-        <button className="gw-back" onClick={back} aria-label="Về trang nhóm"><Glyph name="back" size={20} /></button>
-        <div className="pt-t"><h1>Bài nhóm: {project.course || project.name}</h1>{groups.length > 1
+        <button className="gw-back" onClick={() => navigate(`/bai-nhom/${id}?sec=${task?.id || ""}`)} aria-label="Về tài liệu chung"><Glyph name="back" size={20} /></button>
+        <div className="pt-t"><h1>Công cụ Plus: {project.course || project.name}</h1>{groups.length > 1
           ? <select className="gw-group" value={id} onChange={e => navigate(`/bai-nhom/${e.target.value}`)} aria-label="Chọn nhóm">{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
           : <p>{project.name}</p>}</div>
       </section>
@@ -50,7 +69,7 @@ export default function GroupWork({ id }) {
       </section>
       {!canUse("work_desk", plan) ? <LockedFeature featureId="work_desk" role={role} />
         : !task ? <Card><Empty action={<button className="btn btn-soft btn-small" onClick={back}>Mở trang nhóm</button>}>Nhóm chưa có nhiệm vụ nào để làm bài.</Empty></Card>
-          : <WorkDesk key={task.id} project={project} task={task} tasks={tasks} onPickTask={t => navigate(`/bai-nhom/${id}?task=${t}`, { replace: true })} />}
+          : <WorkDesk key={task.id} project={project} task={task} tasks={tasks} onPickTask={t => navigate(`/bai-nhom/${id}?task=${t}&desk=1`, { replace: true })} />}
     </div>
   );
 }
