@@ -394,7 +394,8 @@ export default function Layout({ title, subtitle, bare, children }) {
           </section>
         )}
         {GROUP_PATHS.includes(path) && <GroupNav path={path} />}
-        <NudgeInbox />
+        {/* Trang Hôm nay đã có dải cảnh báo riêng – không lặp hộp lời nhắc */}
+        {!(path === "/" || path === "/app/education") && <NudgeInbox />}
         <div className="e-content">{children}</div>
       </main>
       {searching && <SearchPalette onClose={() => setSearching(false)} />}
