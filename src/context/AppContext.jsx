@@ -234,6 +234,14 @@ export function AppProvider({ children }) {
         return id;
       },
       markActive,
+      // Đo phễu: mở nhiệm vụ (mỗi người, mỗi việc, mỗi ngày ghi một lần)
+      markOpened: (project, task) => {
+        if (!project || !task || roleOf(project, user.id) === "teacher") return;
+        const k = `onta_open_${task.id}_${user.id}_${todayStr()}`;
+        try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch { /* vẫn ghi */ }
+        track(project.id, "task_opened", { tid: task.id });
+        markActive(project.id);
+      },
       updateProject: async (project, patch, logText, success = "Đã lưu thay đổi") => {
         await run(() => backend.updateProject(project.id, patch), success);
         if (logText) log(project.id, logText);
@@ -468,6 +476,7 @@ export function AppProvider({ children }) {
           decision === "approved" ? "Đã duyệt kết quả" : "Đã yêu cầu chỉnh sửa");
         log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);
         if (decision === "approved") track(project.id, "approved", { tid: task.id });
+        if (decision === "changes") track(project.id, "changes_requested", { tid: task.id });
       },
 
       // Đề tài & tài liệu (giảng viên / nhóm trưởng đăng, có thể gửi cùng lúc cho nhiều nhóm)

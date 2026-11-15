@@ -79,6 +79,7 @@ function Section({ project, s, n, draft, focus, onFocus }) {
   const box = useRef(null);
   useEffect(() => { if (!typing.current) setText(draft?.text || ""); }, [draft?.text]);
   useEffect(() => { if (focus && box.current) box.current.scrollIntoView({ behavior: "smooth", block: "start" }); }, [focus]);
+  useEffect(() => { if (focus && owner) actions.markOpened?.(project, t); }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearTimeout(timer.current), []);
   const started = useRef(false);
   const change = v => {

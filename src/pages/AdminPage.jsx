@@ -260,7 +260,7 @@ export default function AdminPage() {
           </>
         )}
 
-        {tab === "metrics" && <MetricsAdmin groups={data?.groups} />}
+        {tab === "metrics" && <MetricsAdmin groups={data?.groups} plans={data?.plans} users={users || []} />}
 
         {tab === "nudges" && <NudgeAdmin />}
 

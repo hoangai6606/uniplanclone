@@ -76,6 +76,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
     if (!rescueOpen) { try { await actions.rescue(project, task, "open"); } catch { return; } }
     setTimeout(() => rescueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
+  useEffect(() => { actions.markOpened?.(project, task); }, [task.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (stuck && canWork && !["submitted", "approved"].includes(task.status)) openRescue(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState("docs");
   const [comment, setComment] = useDraft(`draft:${task.id}:comment`);

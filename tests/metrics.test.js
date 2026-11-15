@@ -66,3 +66,49 @@ test("lateHours và activeKey", () => {
   assert.ok(lateHours("2020-01-01") > 1000);
   assert.equal(activeKey("p", "u", new Date(2026, 10, 9)), "onta_act_p_u_2026-11-09");
 });
+
+import { activity, northStar, funnel, productHealth, business } from "../src/lib/metrics.js";
+
+test("DAU / MAU / nhóm hoạt động", () => {
+  const e = [ev("active", "A", "u1", 0.2), ev("active", "A", "u2", 3), ev("active", "B", "u3", 20)];
+  const a = activity(e, NOW);
+  assert.deepEqual([a.dau, a.wau, a.mau, a.activeGroups7], [1, 2, 3, 1]);
+});
+
+test("chỉ số trọng tâm: bàn giao VÀ được xử lý trong 7 ngày đầu", () => {
+  const e = [
+    ev("group_created", "A", "u1", 20), ev("handoff", "A", "u2", 17, { tid: "t1" }), ev("approved", "A", "u1", 16, { tid: "t1" }),
+    ev("group_created", "B", "u3", 20), ev("handoff", "B", "u4", 18, { tid: "t2" }),               // nộp nhưng chưa được xử lý
+    ev("group_created", "C", "u5", 20), ev("handoff", "C", "u6", 5, { tid: "t3" }), ev("approved", "C", "u5", 4, { tid: "t3" }) // quá 7 ngày đầu
+  ];
+  const n = northStar(e, NOW);
+  assert.deepEqual([n.num, n.den, n.value], [1, 3, 33]);
+});
+
+test("phễu theo nhóm và khoảng cách được giao → bàn giao", () => {
+  const e = [
+    ev("group_created", "A", "u1", 10), ev("member_joined", "A", "u2", 9), ev("task_assigned", "A", "u1", 9, { tid: "t1" }), ev("task_assigned", "A", "u1", 9, { tid: "t2" }),
+    ev("task_opened", "A", "u2", 8, { tid: "t1" }), ev("handoff", "A", "u2", 7, { tid: "t1" }), ev("changes_requested", "A", "u1", 6, { tid: "t1" }),
+    ev("group_created", "B", "u3", 5), ev("task_assigned", "B", "u3", 5, { tid: "t9" })
+  ];
+  const f = funnel(e, { users: [{ createdAt: ago(3) }, { createdAt: ago(40) }] }, NOW);
+  assert.equal(f.steps[0].n, 1);
+  assert.deepEqual(f.steps.slice(1, 7).map(s => s.n), [2, 1, 2, 1, 1, 1]);
+  assert.deepEqual(f.gap, { assigned: 3, handed: 1 });
+});
+
+test("hiệu quả: hoàn thành, Rescue giải quyết, thời gian đến khi có hỗ trợ", () => {
+  const e = [
+    ev("task_assigned", "A", "u1", 5, { tid: "t1" }), ev("task_assigned", "A", "u1", 5, { tid: "t2" }), ev("approved", "A", "u1", 1, { tid: "t1" }),
+    ev("rescue_opened", "A", "u2", 3, { tid: "t2" }), ev("rescue_supported", "A", "u1", 2.5, { tid: "t2" }), ev("rescue_resolved", "A", "u2", 2, { tid: "t2" }),
+    ev("rescue_opened", "A", "u3", 1, { tid: "t3" })
+  ];
+  const h = productHealth(e, NOW);
+  assert.deepEqual([h.completion.value, h.rescue.num, h.rescue.den, h.supportHours], [50, 1, 2, 12]);
+});
+
+test("kinh doanh: MRR dự kiến theo gói còn hiệu lực", () => {
+  const eff = raw => (raw && raw.until >= "2026-11-10" ? { tier: raw.tier } : { tier: "free" });
+  const b = business([{ bid: "a" }, { bid: "b" }, { bid: "c" }, { bid: "d" }], { a: { tier: "plus", until: "2026-12-01" }, b: { tier: "pro", until: "2026-12-01" }, c: { tier: "pro", until: "2026-10-01" } }, eff, undefined, "2026-11-10");
+  assert.deepEqual([b.free, b.plus, b.pro, b.mrr, b.expired, b.paidRate], [2, 1, 1, 108000, 1, 50]);
+});

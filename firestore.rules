@@ -78,7 +78,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['type', 'pid', 'uid', 'at', 'tid', 'lateH'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.type in ['group_created', 'member_joined', 'task_assigned', 'handoff', 'approved', 'active', 'late_handled', 'rescue_opened', 'rescue_supported', 'handover_accepted', 'rescue_resolved']
+        && request.resource.data.type in ['group_created', 'member_joined', 'task_assigned', 'task_opened', 'handoff', 'approved', 'changes_requested', 'active', 'late_handled', 'rescue_opened', 'rescue_supported', 'handover_accepted', 'rescue_resolved']
         && request.resource.data.pid is string && request.resource.data.pid.size() < 64
         && request.resource.data.at is string && request.resource.data.at.size() < 40
         && (!('tid' in request.resource.data) || (request.resource.data.tid is string && request.resource.data.tid.size() < 64))

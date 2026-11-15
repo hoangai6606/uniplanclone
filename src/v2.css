@@ -1299,3 +1299,16 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .pr-compare > summary h2 { margin: 0; } .pr-compare > summary span { color: #2563eb; font-weight: 700; font-size: 14px; } .pr-compare[open] > summary span { display: none; }
 .pr-compare[open] > summary { margin-bottom: 14px; }
 .pr-journey { margin: 0 0 8px; padding: 8px 10px; color: #1e3a8a; background: #eef4ff; border-radius: 10px; font-size: 13.5px; font-weight: 700; line-height: 1.45; }
+
+/* Admin → Chỉ số: chỉ số trọng tâm, phễu */
+.mt-star { margin-bottom: 16px; padding: 18px 20px; color: #fff; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-radius: 16px; }
+.mt-star small { opacity: .85; font-weight: 800; letter-spacing: .06em; } .mt-star > b { display: block; margin: 4px 0; font-size: 40px; }
+.mt-star p { margin: 4px 0 0; line-height: 1.5; } .mt-star .mt-how { color: #e0e7ff; }
+.mt-funnel, .mt-gap { margin-bottom: 16px; padding: 18px; background: white; border: 1px solid #e8e8f0; border-radius: 16px; }
+.mt-step { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); align-items: center; gap: 14px; padding: 6px 0; }
+.mt-step-l b, .mt-step-l small { display: block; } .mt-step-l small { color: #64748b; font-size: 12.5px; }
+.mt-step-bar { height: 22px; background: #f1f5f9; border-radius: 8px; overflow: hidden; } .mt-step-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6366f1, #22c55e); border-radius: 8px; }
+.mt-step.hot .mt-step-l b { color: #b45309; } .mt-step.hot .mt-step-bar i { background: #f59e0b; }
+.mt-warn { margin: 10px 0 0; padding: 10px 12px; color: #92400e; background: #fef3c7; border-radius: 10px; }
+.mt-gap p { margin: 6px 0 0; } .mt-note { grid-column: 1 / -1; }
+@media (max-width: 640px) { .mt-step { grid-template-columns: minmax(0, 1fr); } }
