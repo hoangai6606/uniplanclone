@@ -7,7 +7,8 @@ import { buildICS } from "../lib/ics.js";
 import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
 import { isDone, roleOf, memberName } from "../lib/task.js";
-import { useSeen } from "../lib/seen.js";
+import { useSeen, markSeen } from "../lib/seen.js";
+import { eduNotices } from "../lib/notices.js";
 import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
@@ -106,6 +107,7 @@ function useNotifications() {
       title: `${t.title} – ${dueLabel(t.dueDate)}`, meta: t.projectName,
       go: t.kind === "group" ? `/projects/${t.projectId}?tab=tasks&task=${t.id}` : "/tasks"
     }));
+    items.push(...eduNotices({ userId: user.id, projects, tasksByProject }).filter(n => !n.seenable || !seenDocs.has(n.id)));
     const seen = new Set();
     return items.filter(i => (seen.has(i.id) ? false : seen.add(i.id)))
       .sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.level] - { high: 0, medium: 1, low: 2 }[b.level]));
@@ -233,6 +235,8 @@ function AccountMenu() {
 
 function NotificationBell() {
   const items = useNotifications();
+  const { user } = useApp();
+  const seenable = items.filter(i => i.seenable);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -250,14 +254,14 @@ function NotificationBell() {
       </button>
       {open && (
         <div className="dropdown">
-          <div className="account-menu-title">Thông báo ({items.length})</div>
+          <div className="account-menu-title notif-head">Thông báo ({items.length}){seenable.length > 0 && <button onClick={() => markSeen(user.id, seenable.map(i => i.id))}>Đánh dấu đã xem</button>}</div>
           {items.length === 0 && <div className="empty" style={{ padding: 18 }}>Không có gì cần xử lý. Tuyệt vời!</div>}
           <div className="dropdown-scroll">
             {[["Cần xử lý", items.filter(i => i.level === "high")], ["Để biết", items.filter(i => i.level !== "high")]].map(([label, list]) => list.length > 0 && (
               <div key={label}>
                 <div className="notif-group">{label} ({list.length})</div>
                 {list.map(i => (
-                  <button key={i.id} className="notif-item" onClick={() => { setOpen(false); navigate(i.go); }}>
+                  <button key={i.id} className="notif-item" onClick={() => { setOpen(false); if (i.seenable) markSeen(user.id, [i.id]); navigate(i.go); }}>
                     <span className={`risk-dot ${i.level}`} />
                     <span>
                       <span className="notif-title">{i.title}</span>
