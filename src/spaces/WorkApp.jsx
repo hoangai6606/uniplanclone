@@ -9,6 +9,9 @@ import { setSpace } from "../lib/spaces.js";
 import { tierOf } from "../lib/plans.js";
 import "./work.css";
 import { RenewNotice } from "../components/BillingBits.jsx";
+import WorkRequests from "./WorkRequests.jsx";
+import WorkReports from "./WorkReports.jsx";
+import { flowPatch } from "../lib/workReport.js";
 import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments } from "./WorkTools.jsx";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
@@ -29,7 +32,7 @@ function IssueForm({ w, initial, onClose }) {
   const save = async e => {
     e.preventDefault();
     const now = new Date().toISOString();
-    const stamp = x => ({ ...x, ...(x.status === "review" && initial?.status !== "review" ? { submittedAt: now } : {}), ...(x.blocked && !initial?.blocked ? { blockedAt: now } : {}) });
+    const stamp = x => ({ ...flowPatch(initial || {}, x, now), ...(x.blocked && !initial?.blocked ? { blockedAt: now } : {}) });
     if (editing) { const { id, kind, seq, createdAt, updatedAt, by, ...patch } = f; await w.update(initial.id, withDoneAt(stamp(patch), initial.status), "Đã lưu"); }
     else { const seq = Math.max(0, ...w.items.filter(i => i.kind === "issue").map(i => i.seq || 0)) + 1; await w.add({ ...withDoneAt(stamp(f)), kind: "issue", seq, createdAt: now }, `Đã tạo ${PREFIX}-${seq}`); }
     onClose();
@@ -84,7 +87,7 @@ function Board({ w, issues, onOpen }) {
     e.preventDefault(); setOver("");
     const id = e.dataTransfer.getData("text/plain");
     const it = issues.find(i => i.id === id);
-    if (it && it.status !== status) await w.update(id, withDoneAt({ status }, it.status));
+    if (it && it.status !== status) await w.update(id, withDoneAt(flowPatch(it, { status }), it.status));
   };
   return (
     <div className="w-board">
@@ -160,13 +163,6 @@ function Projects({ w, onOpenProject }) {
 }
 
 // Nội dung trang chưa thiết kế: ghi đúng phần đặc tả đã chốt, nói rõ là đang xây
-const SOON = {
-  requests: { icon: "chat", title: "Yêu cầu công việc", text: "Tiếp nhận, phân loại và giao yêu cầu – hạn chế giao việc thiếu thông tin, rõ trách nhiệm ngay từ đầu.",
-    items: ["Gửi yêu cầu: tên, mục tiêu, bộ phận/người yêu cầu, người tiếp nhận, ưu tiên, hạn mong muốn, tài liệu, kết quả mong đợi, người phê duyệt", "Người tiếp nhận kiểm tra: chấp nhận, yêu cầu làm rõ hoặc từ chối kèm lý do", "Yêu cầu được chấp nhận chuyển thành công việc hoặc dự án", "Lưu lịch sử tiếp nhận và quyết định"] },
-  reports: { icon: "bars", title: "Báo cáo", text: "Báo cáo phục vụ ra quyết định, không chỉ tạo biểu đồ đẹp.",
-    items: ["Tiến độ dự án – có đi đúng kế hoạch không?", "Việc quá hạn – đang chậm ở đâu, nguyên nhân gì?", "Phê duyệt – việc nào đang chờ quyết định?", "Khối lượng – ai hoặc bộ phận nào quá tải?", "Chất lượng bàn giao – bao nhiêu việc phải sửa và vì sao?", "Hiệu quả quy trình – bước nào mất nhiều thời gian nhất?"] }
-};
-
 export default function WorkApp() {
   const w = useWorkspace("work");
   const plan = useGroupPlan("work", w.ws?.id);
@@ -314,18 +310,8 @@ export default function WorkApp() {
 
         {view === "home" && <WorkHome w={w} onOpen={setOpen} go={go} newIssue={() => setOpen({})} newProject={() => setProjForm(newProjectDraft(w))} />}
 
-        {(view === "requests" || view === "reports") && (
-          <div className="wx-page">
-            <div className="wx-head"><i className="wx-head-ic"><Ic n={SOON[view].icon} size={26} /></i><div><h1>{SOON[view].title}</h1><p>{SOON[view].text}</p></div></div>
-            <section className="wx-card wx-soon">
-              <span className="wx-badge review">Đang thiết kế</span>
-              <h2>Trang này sẽ có</h2>
-              <ul>{SOON[view].items.map(x => <li key={x}>{x}</li>)}</ul>
-              <p className="wx-mute">Trong lúc chờ, {view === "requests" ? <>tạo việc trực tiếp bằng nút dưới đây hoặc phím <kbd>C</kbd>.</> : <>xem nhanh số liệu ở Tổng quan điều hành.</>}</p>
-              {view === "requests" ? <button className="wx-btn teal" onClick={() => setOpen({})}>＋ Tạo công việc</button> : <button className="wx-btn teal" onClick={() => go("home")}>Mở Tổng quan điều hành</button>}
-            </section>
-          </div>
-        )}
+        {view === "requests" && <WorkRequests w={w} onOpen={setOpen} />}
+        {view === "reports" && <WorkReports w={w} onOpen={setOpen} />}
 
         {!["home", "requests", "reports"].includes(view) && (
           <div className="wx-legacy">
