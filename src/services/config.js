@@ -11,3 +11,7 @@ export const firebaseConfig = {
 
 /** Có cấu hình Firebase → dùng Firebase thật; không có → chế độ demo (localStorage). */
 export const isFirebaseEnabled = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+/** Thanh toán SePay (VietQR): số tài khoản + ngân hàng nhận tiền là thông tin công khai, đặt ở biến môi trường Vercel. */
+export const payConfig = { bank: env.VITE_PAY_BANK || "", acc: env.VITE_PAY_ACC || "", holder: env.VITE_PAY_HOLDER || "" };
+export const isPaymentEnabled = Boolean(payConfig.bank && payConfig.acc);

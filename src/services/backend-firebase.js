@@ -495,6 +495,11 @@ export const backend = {
     const snap = await guard(getDocs(query(collection(fs, "events"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(5000))));
     return snap.docs.map(withId);
   },
+  // ---------- Thanh toán SePay: đơn do nhóm trưởng tạo, webhook máy chủ đổi trạng thái ----------
+  async createOrder(order) { const ref = await guard(addDoc(collection(fs, "orders"), { ...order, createdAt: nowIso() })); return ref.id; },
+  watchOrder(id, cb, onError) { return onSnapshot(doc(fs, "orders", id), snap => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null), onError || (() => cb(null))); },
+  async adminListOrders() { const snap = await guard(getDocs(query(collection(fs, "orders"), orderBy("createdAt", "desc"), limit(200)))); return snap.docs.map(withId); },
+  async adminListPayments() { const snap = await guard(getDocs(query(collection(fs, "payments"), orderBy("at", "desc"), limit(200)))); return snap.docs.map(withId); },
   async adminListLogs() {
     const snap = await guard(getDocs(query(collection(fs, "adminLogs"), orderBy("at", "desc"), limit(100))));
     return snap.docs.map(withId);

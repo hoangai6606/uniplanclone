@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import WorkApp from "./spaces/WorkApp.jsx";
 import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
+import CheckoutPage from "./pages/CheckoutPage.jsx";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -126,6 +127,7 @@ export default function App() {
   if (path === "/bang-gia") return (<><PricingPage /><Toast /></>);
   if (path === "/demo") return (<><DemoGuide /><Toast /></>);
   if (path === "/account") return (<><AccountPage /><Toast /></>);
+  if (path === "/thanh-toan") return (<><CheckoutPage query={query} /><Toast /></>);
 
   const page = resolve(path, user);
   return (

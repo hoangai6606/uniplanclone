@@ -8,6 +8,53 @@ import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } f
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
+import { isPaymentEnabled } from "../services/config.js";
+
+const ORDER_LABEL = { pending: "Chờ chuyển khoản", paid: "Đã thanh toán", underpaid: "Chuyển thiếu" };
+const RESULT_LABEL = { activate: "Đã bật gói", underpaid: "Chuyển thiếu", duplicate: "Trùng đơn đã trả", unmatched: "Không khớp đơn", ignore: "Bỏ qua" };
+const vnd = n => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
+function PaymentsAdmin() {
+  const { backend } = useApp();
+  const [orders, setOrders] = useState(null);
+  const [pays, setPays] = useState(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(async () => {
+    setErr("");
+    try { const [o, p] = await Promise.all([backend.adminListOrders(), backend.adminListPayments()]); setOrders(o); setPays(p); }
+    catch (e) { setErr(e?.message || "Không tải được dữ liệu thanh toán."); setOrders([]); setPays([]); }
+  }, [backend]);
+  useEffect(() => { load(); }, [load]);
+  const paid = (orders || []).filter(o => o.status === "paid");
+  const revenue = paid.reduce((n, o) => n + (o.paidAmount || o.amount || 0), 0);
+  return (
+    <div className="mt-wrap">
+      {!isPaymentEnabled && backend.mode !== "demo" && <div className="ad-error">Chưa cấu hình tài khoản nhận tiền (VITE_PAY_BANK, VITE_PAY_ACC trên Vercel) – nút thanh toán đang ẩn với người dùng.</div>}
+      {err && <div className="ad-error">{err} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
+      <div className="mt-cards">
+        <div className="mt-card"><small>Doanh thu đã nhận</small><b>{vnd(revenue)}</b><span className="mt-frac">{paid.length} đơn đã thanh toán</span></div>
+        <div className="mt-card"><small>Đơn chờ chuyển khoản</small><b>{(orders || []).filter(o => o.status === "pending").length}</b><span className="mt-frac">tạo mã QR nhưng chưa thấy tiền</span></div>
+        <div className="mt-card"><small>Cần xử lý tay</small><b>{(pays || []).filter(x => x.result === "underpaid" || x.result === "unmatched").length}</b><span className="mt-frac">chuyển thiếu / sai nội dung</span></div>
+      </div>
+      <div className="ad-tools"><b>Đơn thanh toán</b><button className="ad-btn ghost" onClick={load}>↻ Làm mới</button></div>
+      <div className="ad-table-w"><table className="ad-table">
+        <thead><tr><th>Mã</th><th>Nhóm</th><th>Gói</th><th>Số tiền</th><th>Trạng thái</th><th>Tạo lúc</th></tr></thead>
+        <tbody>
+          {(orders || []).map(o => <tr key={o.id}><td><code>{o.code}</code></td><td><b>{o.groupName || o.targetId}</b></td><td>{tierOf(o.tier).name} · {o.months} tháng</td><td>{vnd(o.amount)}</td><td>{ORDER_LABEL[o.status] || o.status}{o.paidAt ? ` · ${formatDateTime(o.paidAt)}` : ""}</td><td>{formatDateTime(o.createdAt)}</td></tr>)}
+          {orders && !orders.length && <tr><td colSpan={6} className="ad-empty">Chưa có đơn nào. Khi nhóm trưởng bấm Nâng cấp và tạo mã QR, đơn hiện ở đây.</td></tr>}
+        </tbody>
+      </table></div>
+      <div className="ad-tools"><b>Giao dịch SePay báo về</b></div>
+      <div className="ad-table-w"><table className="ad-table">
+        <thead><tr><th>Lúc</th><th>Số tiền</th><th>Mã trong nội dung</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          {(pays || []).map(x => <tr key={x.id}><td>{formatDateTime(x.at)}</td><td>{vnd(x.amount)}</td><td><code>{x.code || "—"}</code></td><td>{RESULT_LABEL[x.result] || x.result}</td><td>{x.reason || ""}</td></tr>)}
+          {pays && !pays.length && <tr><td colSpan={5} className="ad-empty">Chưa có giao dịch nào được SePay báo về.</td></tr>}
+        </tbody>
+      </table></div>
+      <p className="ad-foot-note">Gói được bật tự động ở máy chủ khi SePay báo tiền vào đúng mã và đủ số tiền. Chuyển thiếu hoặc sai nội dung thì không tự bật – admin kiểm tra rồi cấp tay ở tab “Nhóm & gói”.</p>
+    </div>
+  );
+}
 
 const KIND = { project: ["🎓", "Nhóm học tập"], work: ["💼", "Work"], family: ["🏡", "Family"] };
 const ACTION_LABEL = { daily_nudges: "Nhắc việc tự động", set_plus: "Cấp / gia hạn Plus", set_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free", grant_pro: "Cấp Pro (gói theo người – cũ)" };
@@ -278,12 +325,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {tab === "payments" && (
-          <div className="ad-empty big">
-            <b>Chưa nối cổng thanh toán</b>
-            <p>Thanh toán chỉ mở khi Study Engine / Requirement Checker chạy được với tài liệu thật và đã đo chi phí. Hiện tại admin cấp gói bằng tay trong tab “Nhóm & gói”, mỗi lần đều được ghi vào Nhật ký.</p>
-          </div>
-        )}
+        {tab === "payments" && <PaymentsAdmin />}
       </main>
 
       {editing && (

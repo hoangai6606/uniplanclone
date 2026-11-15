@@ -6,6 +6,7 @@ import { fileToBase64, base64ToBlob, idbPut, idbGet } from "../lib/fileStore.js"
 import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
+import { decidePayment } from "../lib/payment.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
 const SESSION_KEY = "uniplan_demo_session";
@@ -469,6 +470,23 @@ export const backend = {
   },
   async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
+  // ---------- Thanh toán (demo): giả lập webhook SePay bằng đúng logic của máy chủ ----------
+  async createOrder(order) { ensureAdmin(); const id = uid("o"); db.orders[id] = { ...clone(order), id, createdAt: nowIso() }; persist(); return id; },
+  watchOrder(id, cb) { ensureAdmin(); return subscribe(() => clone(db.orders[id] || null), cb); },
+  async demoSimulatePay(orderId, amount) {
+    ensureAdmin(); const order = db.orders[orderId]; if (!order) throw new Error("Không tìm thấy đơn");
+    const bid = `${order.kind === "project" ? "project" : "workspace"}_${order.targetId}`;
+    const tx = { id: Date.now(), transferType: "in", transferAmount: amount ?? order.amount, code: order.code, content: `${order.code} chuyen tien`, gateway: "Demo" };
+    const d = decidePayment({ tx, order, current: db.billing[bid] || null });
+    db.payments.unshift({ id: String(tx.id), amount: tx.transferAmount, code: order.code, orderId, result: d.action, reason: d.reason || "", gateway: "Demo", at: nowIso() });
+    if (d.action === "activate") {
+      db.billing[bid] = d.billing; Object.assign(order, d.order);
+      db.adminLogs.unshift({ id: uid("log"), adminId: "sepay", adminEmail: "Thanh toán SePay (demo)", targetId: bid, targetEmail: order.groupName || "", action: `set_${d.billing.tier}`, detail: `Đã nhận ${tx.transferAmount}đ (mã ${order.code}) – hạn tới ${d.billing.until}`, at: nowIso() });
+    } else if (d.action === "underpaid") Object.assign(order, { status: "underpaid", note: d.reason });
+    persist(); return d;
+  },
+  async adminListOrders() { ensureAdmin(); return clone(Object.values(db.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
+  async adminListPayments() { ensureAdmin(); return clone(db.payments); },
   async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); },
 
   // ---------- Tính năng trả phí của nhóm học tập ----------
@@ -517,5 +535,5 @@ function paidGuard(pid, need) {
 function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
 
 function ensureAdmin() {
-  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= [];
+  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= []; db.orders ||= {}; db.payments ||= [];
 }

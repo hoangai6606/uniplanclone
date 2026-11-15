@@ -66,6 +66,26 @@ service cloud.firestore {
       allow delete: if false;
     }
     // Nhật ký thao tác admin: chỉ thêm, không sửa / xoá.
+    // Thanh toán SePay: nhóm trưởng / chủ workspace tạo đơn "pending" cho nhóm mình; chỉ máy chủ (webhook) đổi sang "paid".
+    match /orders/{id} {
+      allow read: if signedIn() && (resource.data.by == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['code', 'kind', 'targetId', 'groupName', 'tier', 'months', 'amount', 'status', 'by', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.tier in ['plus', 'pro']
+        && request.resource.data.months in [1, 3, 6]
+        && request.resource.data.amount == (request.resource.data.tier == 'plus' ? 29000 : 79000) * request.resource.data.months
+        && request.resource.data.code is string && request.resource.data.code.matches('ONTA[A-Z0-9]{8}')
+        && ((request.resource.data.kind == 'project' && isLeader(request.resource.data.targetId))
+          || (request.resource.data.kind in ['work', 'family'] && get(/databases/$(database)/documents/workspaces/$(request.resource.data.targetId)).data.ownerId == request.auth.uid));
+      allow update, delete: if false;
+    }
+    // Giao dịch SePay ghi bởi webhook (máy chủ). Chỉ admin xem.
+    match /payments/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     match /adminLogs/{id} {
       allow read: if isAdmin();
       allow create: if isAdmin() && request.resource.data.adminId == request.auth.uid;

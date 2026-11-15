@@ -2,6 +2,7 @@
 // P01 Trang chủ · P02 ba trang giới thiệu (mỗi không gian một phong cách) · A01 ba trang đăng nhập.
 import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
+import { isPaymentEnabled } from "../services/config.js";
 import { Avatar } from "../components/ui.jsx";
 import { Logo, Mark } from "../components/Brand.jsx";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
@@ -337,7 +338,7 @@ export function AuthPage({ space }) {
 /* ---------- Bảng giá (xem docs/GOI_DICH_VU.md) – chỉ ghi đúng trạng thái thật của từng tính năng ---------- */
 const PRICING_FAQ = [
   ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
-  ["Bây giờ mua được chưa?", "Chưa mở thanh toán. Study Engine và Requirement Checker đang ở bản thử nghiệm (chưa có AI) – nhóm muốn dùng thử liên hệ quản trị ONTA để được bật gói thử. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
+  ["Thanh toán thế nào?", "Nhóm trưởng bấm Nâng cấp, chọn nhóm, gói và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật cho cả nhóm, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp."],
   ["Trợ lý ONTA có phải AI không?", "Hiện tại chưa. Trợ lý Plus/Pro (gợi ý dàn ý, khung bản nháp, tóm tắt, tự kiểm tra, đối chiếu yêu cầu đề bài, hồ sơ bàn giao, Hỏi ONTA) chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Khi tích hợp AI thật, ONTA sẽ công bố hạn mức sử dụng – không quảng cáo “không giới hạn”."],
   ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
   ["Tài liệu của nhóm có an toàn không?", "Chỉ tài liệu bạn chọn mới được xử lý, và chỉ thành viên trong nhóm xem được kết quả. Trước lần dùng AI đầu tiên, ONTA sẽ nói rõ tài liệu được gửi tới nhà cung cấp AI nào, để làm gì và lưu bao lâu; bạn xoá được tài liệu và kết quả."]
@@ -366,7 +367,8 @@ function FeatureBox({ f }) {
 }
 
 export function PricingPage() {
-  const { user } = useApp();
+  const { user, backend } = useApp();
+  const canBuy = isPaymentEnabled || backend?.mode === "demo";
   const feats = publicFeatures();
   const [open, setOpen] = useState(0);
   const start = user ? go(`/app/${getSpace()}`) : go("/auth/education?tab=signup");
@@ -398,7 +400,7 @@ export function PricingPage() {
             <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
             <p className="pr-journey">{JOURNEY[t.id]}</p>
             <ul className="pr-benefits">{BENEFITS[t.id].map(x => <li key={x}>{x}</li>)}</ul>
-            {!ok && <p className="pr-status">Đang thử nghiệm – chưa mở bán. Xem trạng thái từng phần bên dưới.</p>}
+            {!ok && <p className="pr-status">Trợ lý chạy bằng quy tắc trên dữ liệu nhóm (chưa phải AI). Xem trạng thái từng phần bên dưới.</p>}
             <details className="pr-extra">
               <summary>{ok ? "Xem tính năng" : `Xem tính năng và trạng thái (${fs.length})`}</summary>
               {lead && <small className="pr-lead">{lead}</small>}
@@ -407,7 +409,9 @@ export function PricingPage() {
             </details>
             {ok
               ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
-              : <button className="pg-btn ghost lg" disabled>Chưa mở bán · đang thử nghiệm</button>}
+              : canBuy
+                ? <button className="pg-btn solid lg" onClick={go(user ? `/thanh-toan?tier=${t.id}` : "/auth/education?tab=signup")}>{user ? `Nâng cấp ${t.name}` : "Đăng ký để nâng cấp"} →</button>
+                : <button className="pg-btn ghost lg" disabled>Sắp mở thanh toán</button>}
           </div>
         ))}
       </section>

@@ -65,7 +65,7 @@ export default function MetricsAdmin({ groups, plans = {}, users = [] }) {
             <Tile label="Độ gắn bó DAU/MAU" value={pctText(act.stickiness)} ask="Trong số người dùng tháng này, bao nhiêu % quay lại mỗi ngày." />
             <Tile label="Nhóm hoạt động" value={act.activeGroups7} sub={`${act.activeGroups30} nhóm trong 30 ngày`} ask="Nhóm có ít nhất một thao tác trong 7 ngày – quan trọng hơn số tài khoản." />
             <Tile label="Người đăng ký mới" value={newUsers(7)} sub={`${newUsers(30)} trong 30 ngày · tổng ${users.length}`} ask="Tài khoản tạo mới." />
-            <Tile label="MRR dự kiến" value={vnd(biz.mrr)} sub={`${biz.plus} Plus · ${biz.pro} Pro đang hiệu lực`} ask="Doanh thu định kỳ hằng tháng tính theo gói còn hiệu lực. Chưa có cổng thanh toán – gói đang do admin cấp, nên đây là số dự kiến." />
+            <Tile label="MRR dự kiến" value={vnd(biz.mrr)} sub={`${biz.plus} Plus · ${biz.pro} Pro đang hiệu lực`} ask="Doanh thu định kỳ hằng tháng tính theo gói còn hiệu lực. Tính cả gói admin cấp tay; tiền thật đã nhận xem ở tab Thanh toán." />
           </div>
         </>
       )}
@@ -121,7 +121,7 @@ export default function MetricsAdmin({ groups, plans = {}, users = [] }) {
           <Tile label="Tỷ lệ trả phí" value={pctText(biz.paidRate)} sub="nhóm đang có gói Plus/Pro còn hiệu lực" ask="Free → Paid conversion." />
           <Tile label="MRR dự kiến" value={vnd(biz.mrr)} sub="29.000đ × Plus + 79.000đ × Pro" ask="Chỉ tính gói còn hiệu lực, không tính lượt bấm Nâng cấp." />
           <Tile label="Gói đã hết hạn" value={biz.expired} sub="từng trả phí, nay về Free" ask="Dấu hiệu huỷ gói (churn)." />
-          <div className="mt-card mt-note"><small>Lưu ý</small><p className="mt-how">ONTA chưa nối cổng thanh toán; gói hiện do admin cấp để thử nghiệm. Khi có thanh toán thật, MRR và tỷ lệ huỷ sẽ lấy từ giao dịch đã xác minh (sự kiện subscription_activated ở máy chủ).</p></div>
+          <div className="mt-card mt-note"><small>Lưu ý</small><p className="mt-how">Gói có thể đến từ thanh toán SePay (tự động) hoặc admin cấp tay. Doanh thu thật đã nhận xem ở tab Thanh toán.</p></div>
         </div>
       )}
       <p className="ad-foot-note">Chỉ ghi loại hành động, mã nhóm, người làm, thời điểm – không ghi nội dung bài, link tài liệu hay thông tin nhạy cảm. Chỉ admin xem được.</p>
