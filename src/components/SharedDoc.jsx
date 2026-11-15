@@ -79,8 +79,11 @@ function Section({ project, s, n, draft, focus, onFocus }) {
   useEffect(() => { if (!typing.current) setText(draft?.text || ""); }, [draft?.text]);
   useEffect(() => { if (focus && box.current) box.current.scrollIntoView({ behavior: "smooth", block: "start" }); }, [focus]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const started = useRef(false);
   const change = v => {
     typing.current = true; setText(v); setSaved("Đang lưu…");
+    // Bắt đầu viết phần của mình → việc tự chuyển sang Đang làm (không cần bấm thêm nút)
+    if (owner && t.status === "todo" && !started.current) { started.current = true; actions.updateTask(project, t, { status: "doing" }, `bắt đầu viết "${s.title}"`, null).catch(() => { started.current = false; }); }
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       try { await backend.saveDraft(project.id, t.id, { text: v, by: draft?.by || user.id, updatedBy: user.id }); setSaved(`Đã lưu lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`); }

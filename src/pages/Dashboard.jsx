@@ -10,7 +10,6 @@ import { PageHero } from "../components/Hero.jsx";
 import { daysUntil, dueLabel, formatDate, todayStr } from "../lib/date.js";
 import { roleOf, memberName, isDone } from "../lib/task.js";
 import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
-import { isValidUrl, normalizeUrl } from "../lib/utils.js";
 import { useViewMode } from "../lib/viewMode.js";
 import { navigate } from "../lib/router.js";
 import TeacherPage from "./TeacherPage.jsx";
@@ -31,50 +30,33 @@ function badgeOf(t, today) {
   return ["info", "Đang làm"];
 }
 
-// Một thẻ việc: Nộp kết quả (dán link) là nút nổi bật nhất, nộp ngay tại thẻ
+// Một thẻ việc gọn: một nút chính. Việc trong tài liệu chung → mở đúng phần bài; việc khác → mở nhiệm vụ.
+// Nộp / gửi duyệt làm trong tài liệu chung (hoặc trong nhiệm vụ), không dán link trên thẻ.
 function TaskCard({ t, today }) {
-  const { projects, forecasts, openModal, actions } = useApp();
-  const [link, setLink] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const { projects, forecasts, openModal } = useApp();
   const project = projects.find(p => p.id === t.projectId);
   const pct = Math.round((forecasts[t.projectId]?.tasks?.[t.id]?.progress || 0) * 100);
   const [tone, label] = badgeOf(t, today);
   const late = tone === "bad";
   const sent = (t.handoffs || []).filter(h => !h.draft).length;
   const risky = rescueState(t, today);
-  const canSubmit = !["submitted", "approved"].includes(t.status);
+  const active = !["submitted", "approved"].includes(t.status);
   const inDoc = (project?.doc?.sections || []).some(s => s.taskId === t.id);
   const open = extra => openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra });
-  const submit = async e => {
-    e.preventDefault();
-    if (!isValidUrl(link)) { setErr("Link chưa đúng – dán link Google Docs/Drive đã mở quyền xem."); return; }
-    setBusy(true);
-    try { await actions.submitHandoff(project, t, { url: normalizeUrl(link), note: "" }); setLink(null); } catch { /* toast */ } finally { setBusy(false); }
-  };
+  const main = inDoc
+    ? [t.status === "submitted" ? "Xem phần đã gửi" : "Mở phần bài của tôi", () => navigate(`/bai-nhom/${t.projectId}?sec=${t.id}`)]
+    : [t.status === "todo" ? "Bắt đầu thực hiện" : t.status === "submitted" ? "Xem bài đã nộp" : "Tiếp tục làm bài", () => open()];
   return (
     <div className={`hd-task ${late ? "late" : ""}`}>
       <i className="hd-task-ic"><Glyph name="doc" size={22} /></i>
       <div className="hd-task-b">
         <div className="hd-task-h"><b>{t.title}</b><em className={`hd-badge ${tone}`}>{label}</em></div>
-        <span className="hd-due"><Glyph name="calendar" size={15} />Hạn bàn giao: <b className={late ? "txt-bad" : ""}>{t.dueDate ? dueLabel(t.dueDate) : "chưa đặt"}</b>{t.dueDate && daysUntil(t.dueDate) > 1 ? ` · ${formatDate(t.dueDate)}` : ""}</span>
-        <span className="hd-prog"><span className="hd-bar"><i style={{ width: `${pct}%` }} /></span><small>{t.status === "submitted" ? `Đã nộp ${sent} lần, chờ duyệt` : sent ? `Đã nộp ${sent} lần` : pct ? `Đã hoàn thành ${pct}%` : "Chưa có kết quả nộp"}</small></span>
-        <small className="hd-proj">{t.projectName}</small>
-        {link !== null && (
-          <form className="hd-submit" onSubmit={submit}>
-            <input autoFocus value={link} onChange={e => { setLink(e.target.value); setErr(""); }} placeholder="Dán link kết quả – https://docs.google.com/..." aria-label="Link kết quả" />
-            <button className="hd-btn green" disabled={busy || !link.trim()}>{busy ? "Đang nộp…" : "Nộp"}</button>
-            <button type="button" className="hd-btn line" onClick={() => setLink(null)}>Huỷ</button>
-            {err && <small className="txt-bad">{err}</small>}
-            <small className="hd-hint">Nộp file thay vì link? <button type="button" className="ac-link" onClick={() => open()}>Mở nhiệm vụ để chọn file</button></small>
-          </form>
-        )}
+        <span className="hd-due"><Glyph name="calendar" size={15} />Hạn bàn giao: <b className={late ? "txt-bad" : ""}>{t.dueDate ? dueLabel(t.dueDate) : "chưa đặt"}</b>{t.dueDate && daysUntil(t.dueDate) > 1 ? ` · ${formatDate(t.dueDate)}` : ""}<span className="hd-proj"> · {t.projectName}</span></span>
+        <span className="hd-prog"><span className="hd-bar"><i style={{ width: `${pct}%` }} /></span><small>{t.status === "submitted" ? "Đã gửi, chờ duyệt" : sent ? `Đã gửi ${sent} lần` : pct ? `Đã hoàn thành ${pct}%` : "Chưa bắt đầu viết"}</small></span>
       </div>
       <div className="hd-task-a">
-        {canSubmit && inDoc && <button className="hd-btn green" onClick={() => navigate(`/bai-nhom/${t.projectId}?sec=${t.id}`)}><Glyph name="doc" size={16} />Mở phần bài của tôi</button>}
-        {canSubmit && !inDoc && link === null && <button className="hd-btn green" onClick={() => setLink("")}><Glyph name="upload" size={16} />Nộp kết quả (Dán link)</button>}
-        <button className={`hd-btn ${canSubmit ? "soft" : "line"}`} onClick={() => open()}>{t.status === "todo" ? "Bắt đầu thực hiện" : t.status === "submitted" ? "Xem bài đã nộp" : "Tiếp tục làm bài"}</button>
-        {canSubmit && (risky || late) && <button className="hd-btn line" onClick={() => open({ stuck: true })}><Glyph name="life" size={15} />Tôi đang gặp khó khăn</button>}
+        <button className={`hd-btn ${active ? "primary" : "line"}`} onClick={main[1]}>{inDoc && <Glyph name="doc" size={16} />}{main[0]}</button>
+        {active && (risky || late) && <button className="hd-stuck" onClick={() => open({ stuck: true })}><Glyph name="life" size={14} />Tôi đang gặp khó khăn</button>}
       </div>
     </div>
   );

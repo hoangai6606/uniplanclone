@@ -618,3 +618,12 @@ td.wk-name { display: table-cell; min-width: 150px; } .wk-name .ti { float: left
 [data-theme="dark"] .sd-edit { color: var(--text); background: #111830; border-color: #38436a; } [data-theme="dark"] .sd-sec.mine { background: #1b2547; border-color: #2c3a66; }
 [data-theme="dark"] .sd-list-i, [data-theme="dark"] .td-snap { color: var(--text); background: #222b49; border-color: #38436a; }
 .sd-pct .hd-bar.big { flex: 1 1 auto; width: auto; margin: 0; }
+/* Thẻ việc gọn: một nút chính, link nhỏ khi gặp khó khăn */
+.hd-task { align-items: center; padding: 14px 16px; }
+.hd-task-b { gap: 5px; }
+.hd-task-a { flex: 0 0 210px; gap: 4px; align-items: stretch; }
+.hd-btn.primary { color: #fff; background: var(--primary, #2563eb); } .hd-btn.primary:hover { filter: brightness(.95); }
+.hd-stuck { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; color: #b4321f; background: transparent; font-size: 13px; font-weight: 700; } .hd-stuck:hover { text-decoration: underline; }
+.hd-due .hd-proj { color: #8a93ab; font-weight: 400; }
+@media (max-width: 760px) { .hd-task-a { flex: 1 1 100%; } }
+.hd-due { display: block; line-height: 1.5; } .hd-due svg { margin-right: 6px; vertical-align: -2px; } .hd-due b { display: inline; }
