@@ -1,5 +1,6 @@
 // PHÒNG CỨU HỘ – giao diện của tính năng cứu tiến độ (dự báo, điểm nguy cơ, kế hoạch cứu, nhắc leo thang).
 import { useFocusing } from "../lib/focus.js";
+import { EarlyWarnings } from "./Evidence.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty, Modal } from "./ui.jsx";
@@ -744,6 +745,7 @@ export function RescueRoom({ project }) {
   return (
     <div className="rescue-room">
       <ForecastStrip project={project} forecast={f} />
+      <EarlyWarnings project={project} forecast={f} />
       {change && <div className="rr-result" role="status">Kết quả sau khi xử lý: về đích dự kiến <b>{formatShort(change.from)} → {formatShort(change.to)}</b>{f.onTrack ? ", nhóm đã kịp hạn." : "."}</div>}
       {/* Nhóm đang trễ: đưa cách xử lý lên trước, ngay dưới vấn đề */}
       {isLeader && !f.onTrack && <FasterRoute project={project} />}

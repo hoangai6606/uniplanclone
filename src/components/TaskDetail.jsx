@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import RescuePanel from "./RescuePanel.jsx";
+import { EvidenceBlock } from "./Evidence.jsx";
 import { FileLink } from "./FileLink.jsx";
 import { ACCEPT, fileProblem, sizeText } from "../lib/fileStore.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -194,6 +195,8 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
           {canStart && task.status === "changes" && <button className="btn btn-outline btn-small" disabled={busy} onClick={() => setStatus("doing", "bắt đầu sửa")}>Bắt đầu sửa</button>}
         </div>
       )}
+
+      {role !== "teacher" && <EvidenceBlock project={project} task={task} />}
 
       <div ref={rescueRef}><RescuePanel project={project} task={task} onHandoff={() => { setPanel("handoff"); setError(""); }} onCheckin={() => setPanel("checkin")} /></div>
 
