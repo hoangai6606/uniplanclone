@@ -1,6 +1,9 @@
 // Rescue 2.0 – bảng xử lý mở ra từ chính nhiệm vụ. Cảnh báo → Nguyên nhân → Hướng xử lý → Bàn giao → Xác nhận.
 // Ba góc nhìn trên cùng dữ liệu: Thành viên (người phụ trách), Nhóm trưởng (điều phối), Người tiếp nhận (xác nhận bàn giao).
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useGroupPlan } from "../spaces/shared.jsx";
+import { canUse } from "../lib/plans.js";
+import { handoverBrief, suggestOutline } from "../lib/assistant.js";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, ExternalLink } from "./ui.jsx";
 import { memberName, workers, roleOf, isAssignedTo } from "../lib/task.js";
@@ -42,7 +45,11 @@ function History({ project, rescue }) {
 
 // ---------- Thành viên: báo nguyên nhân, nhận hướng xử lý ----------
 function MemberView({ project, task, state, go, onHandoff, onCheckin, busy, run }) {
-  const { user } = useApp();
+  const { user, backend } = useApp();
+  const plan = useGroupPlan("project", project.id);
+  const pro = canUse("group_delivery", plan);
+  const [draft, setDraft] = useState(null);
+  useEffect(() => (pro ? backend.watchDraft(project.id, task.id, setDraft, () => setDraft(null)) : undefined), [pro, backend, project.id, task.id]);
   const r = task.rescue || {};
   const [pick, setPick] = useState(state === "cause_wait" ? "" : null);
   const [v, setV] = useState({ note: "", waitingOn: "", needDate: addDays(task.dueDate || todayStr(), 2), reason: "", done: "", draftUrl: "", missing: "" });
@@ -96,6 +103,7 @@ function MemberView({ project, task, state, go, onHandoff, onCheckin, busy, run 
             {cause.ask && <label>{cause.ask}<textarea value={v.note} onChange={set("note")} rows={3} /></label>}
             {cause.id === "cannot_continue" && (
               <>
+                {pro && <button type="button" className="btn btn-soft btn-small" onClick={() => { const b = handoverBrief({ task, draft, points: suggestOutline({ docTitle: project.doc?.title || project.name, sectionTitle: task.title }).points }); setV(x => ({ ...x, done: b.done, missing: b.missing })); }}>✦ Tự điền từ bài đang viết (Pro)</button>}
                 <label>Lý do không thể tiếp tục *<textarea value={v.reason} onChange={set("reason")} rows={2} /></label>
                 <label>Phần bạn đã làm<textarea value={v.done} onChange={set("done")} rows={2} placeholder="VD: Xong mục 3.1 và dàn ý 3.2" /></label>
                 <label>Link bản nháp (nếu có)<input value={v.draftUrl} onChange={set("draftUrl")} placeholder="https://docs.google.com/..." /></label>

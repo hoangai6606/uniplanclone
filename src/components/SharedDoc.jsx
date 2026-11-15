@@ -11,6 +11,7 @@ import { addDays, dueLabel, formatDate, formatDateTime, todayStr } from "../lib/
 import { memberName, workers, isDone } from "../lib/task.js";
 import { downloadFile } from "../lib/utils.js";
 import { navigate } from "../lib/router.js";
+import { PlusPanel, ProCenter, AskOnta } from "./Assistant.jsx";
 import { DOC_TEMPLATES, DOC_ROLES, docRoleOf, canEditSection, docSections, wordCount, buildDocWord, buildDocSheet } from "../lib/sharedDoc.js";
 
 const fileName = s => s.replace(/[\\/:*?"<>|]/g, "").trim() || "tai-lieu-chung";
@@ -94,6 +95,10 @@ function Section({ project, s, n, draft, focus, onFocus }) {
   const snap = (t.handoffs || []).filter(h => h.snapshot).slice(-1)[0];
   const changedAfter = snap && snap.snapshot.text !== text;
   const canSend = owner && !["submitted", "approved"].includes(t.status);
+  const [plus, setPlus] = useState(false);
+  const hasPlus = canUse("work_desk", plan);
+  // Trợ lý chèn nội dung: thay toàn bộ / thêm xuống cuối / nối liền sau chữ cuối
+  const insert = (str, mode) => change(mode === "replace" ? str : mode === "append" ? `${text.replace(/\s+$/, "")}${str}` : `${text.replace(/\s+$/, "")}\n\n${str}`);
   const send = async () => {
     if (!text.trim()) { notify("Phần này chưa có nội dung để gửi duyệt.", "error"); return; }
     clearTimeout(timer.current);
@@ -124,11 +129,13 @@ function Section({ project, s, n, draft, focus, onFocus }) {
           {canSend && <button className="btn btn-primary btn-small" disabled={busy} onClick={e => { e.stopPropagation(); send(); }}>{busy ? "Đang gửi…" : t.status === "changes" ? "Gửi duyệt lại" : "Gửi duyệt phần này"}</button>}
           {owner && !["submitted", "approved"].includes(t.status) && <button className="btn btn-outline btn-small" onClick={e => { e.stopPropagation(); openModal("taskDetail", { projectId: project.id, taskId: t.id, stuck: true }); }}>Báo khó khăn</button>}
           {project.leaderId === user.id && t.status === "submitted" && <button className="btn btn-primary btn-small" onClick={e => { e.stopPropagation(); openModal("taskDetail", { projectId: project.id, taskId: t.id }); }}>Duyệt bản đã gửi</button>}
-          {owner && canUse("work_desk", plan) && <button className="btn btn-soft btn-small" onClick={e => { e.stopPropagation(); navigate(`/bai-nhom/${project.id}?task=${t.id}&desk=1`); }}>Công cụ Plus: nguồn & trích dẫn</button>}
+          {editable && (hasPlus
+            ? <button className="btn btn-soft btn-small as-open" onClick={e => { e.stopPropagation(); setPlus(x => !x); }}>✦ Trợ lý Plus</button>
+            : <button className="btn btn-soft btn-small as-lock" title="Gợi ý dàn ý, nguồn & trích dẫn, khung bản nháp, tóm tắt, tự kiểm tra" onClick={e => { e.stopPropagation(); navigate("/bang-gia"); }}>✦ Trợ lý Plus · gói Plus</button>)}
           <button className="sd-more" onClick={e => { e.stopPropagation(); openModal("taskDetail", { projectId: project.id, taskId: t.id }); }}>Chi tiết việc</button>
         </span>
       </div>
-      {n === 0 && null}
+      {plus && hasPlus && <PlusPanel project={project} task={t} title={s.title} text={text} draft={draft} insert={insert} onClose={() => setPlus(false)} />}
     </section>
   );
 }
@@ -174,6 +181,8 @@ function Access({ project, sections }) {
 
 export default function SharedDoc({ project, tasks, focusTask }) {
   const { user, backend, openModal } = useApp();
+  const plan = useGroupPlan("project", project.id);
+  const [pro, setPro] = useState(false);
   const [drafts, setDrafts] = useState({});
   const [tab, setTab] = useState("write");
   const [focus, setFocus] = useState(focusTask || "");
@@ -199,6 +208,9 @@ export default function SharedDoc({ project, tasks, focusTask }) {
         <div className="sd-title"><Glyph name="doc" size={22} /><div><b>{project.doc.title}</b><small>Tài liệu chung · {sections.length} phần · {pct}% đã duyệt</small></div></div>
         <div className="sd-faces">{workers(project).slice(0, 5).map(m => <Avatar key={m.id} name={m.name} id={m.id} size={28} />)}</div>
         {mine && <button className="btn btn-primary btn-small" onClick={() => go(mine.taskId)}>Mở phần bài của tôi</button>}
+        {lead && (canUse("group_delivery", plan)
+          ? <button className="btn btn-soft btn-small" onClick={() => setPro(x => !x)}>✦ Trung tâm hoàn thiện</button>
+          : <button className="btn btn-soft btn-small as-lock" title="Kiểm tra yêu cầu đề bài, kiểm tra trước khi nộp, hồ sơ bàn giao" onClick={() => navigate("/bang-gia")}>✦ Trung tâm hoàn thiện · gói Pro</button>)}
         <div className="sd-exp">
           <button className="btn btn-outline btn-small" onClick={() => setExp(x => !x)} aria-expanded={exp}>Xuất file ▾</button>
           {exp && (
@@ -210,6 +222,7 @@ export default function SharedDoc({ project, tasks, focusTask }) {
           )}
         </div>
       </div>
+      {pro && canUse("group_delivery", plan) && <ProCenter project={project} sections={sections} drafts={drafts} onGo={id => { setPro(false); go(id); }} onClose={() => setPro(false)} />}
       <div className="sd-tabs" role="tablist">
         {[["write", "Soạn thảo"], ["access", lead ? "Phân công & quyền" : "Phân công"]].map(([id, t]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{t}</button>)}
       </div>
@@ -245,6 +258,7 @@ export default function SharedDoc({ project, tasks, focusTask }) {
           </aside>
         </div>
       )}
+      {canUse("work_desk", plan) && <AskOnta project={project} sections={sections} drafts={drafts} onGo={go} />}
     </div>
   );
 }

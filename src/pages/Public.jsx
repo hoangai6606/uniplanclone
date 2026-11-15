@@ -338,7 +338,7 @@ export function AuthPage({ space }) {
 const PRICING_FAQ = [
   ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
   ["Bây giờ mua được chưa?", "Chưa mở thanh toán. Study Engine và Requirement Checker đang ở bản thử nghiệm (chưa có AI) – nhóm muốn dùng thử liên hệ quản trị ONTA để được bật gói thử. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
-  ["Có giới hạn sử dụng AI không?", "Có. Mỗi gói sẽ có hạn mức xử lý tài liệu được công bố rõ khi mở thử nghiệm. ONTA không quảng cáo “không giới hạn”."],
+  ["Trợ lý ONTA có phải AI không?", "Hiện tại chưa. Trợ lý Plus/Pro (gợi ý dàn ý, khung bản nháp, tóm tắt, tự kiểm tra, đối chiếu yêu cầu đề bài, hồ sơ bàn giao, Hỏi ONTA) chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Khi tích hợp AI thật, ONTA sẽ công bố hạn mức sử dụng – không quảng cáo “không giới hạn”."],
   ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
   ["Tài liệu của nhóm có an toàn không?", "Chỉ tài liệu bạn chọn mới được xử lý, và chỉ thành viên trong nhóm xem được kết quả. Trước lần dùng AI đầu tiên, ONTA sẽ nói rõ tài liệu được gửi tới nhà cung cấp AI nào, để làm gì và lưu bao lâu; bạn xoá được tài liệu và kết quả."]
 ];
@@ -352,8 +352,8 @@ function StatusChip({ status }) {
 const JOURNEY = { free: "Bước 1–5: quản lý, thực hiện, cứu tiến độ, bàn giao và duyệt bằng công cụ cơ bản.", plus: "Nâng cấp bước 3 – ngay trong nhiệm vụ được giao.", pro: "Nâng cấp bước 4–6 – trong dự án của cả nhóm." };
 const BENEFITS = {
   free: ["Giao việc rõ ai làm gì, hạn khi nào, cần bàn giao gì", "Gặp khó khăn thì báo ngay trong nhiệm vụ – nhóm trưởng hỗ trợ hoặc chuyển người có xác nhận", "Nộp, duyệt, sửa bài ở một nơi và giữ đóng góp từng người"],
-  plus: ["Hỗ trợ tìm nguồn cho phần bài được giao", "Chuẩn bị bản nháp có dẫn nguồn", "Hoàn thiện phần bài trước khi bàn giao"],
-  pro: ["Hỗ trợ bàn giao khi có người bỏ dở", "Rà soát bài với yêu cầu đề bài, phối hợp sửa", "Ghép các phần đã duyệt thành bản nộp chung"]
+  plus: ["Trợ lý trong phần bài: gợi ý dàn ý theo đề tài, lưu nguồn và trích dẫn APA", "Khung bản nháp ghép từ đúng nguồn bạn đã lưu – không bịa nguồn", "Tóm tắt và tự kiểm tra trước khi gửi duyệt; Hỏi ONTA về bài nhóm"],
+  pro: ["Đối chiếu yêu cầu đề bài với từng phần – chỉ ra phần còn thiếu", "Hồ sơ bàn giao tự tổng hợp khi có người bỏ dở", "Kiểm tra trước khi nộp và xuất Word chỉ phần đã duyệt"]
 };
 const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
 function FeatureBox({ f }) {
