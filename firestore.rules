@@ -79,7 +79,10 @@ service cloud.firestore {
         && request.resource.data.code is string && request.resource.data.code.matches('ONTA[A-Z0-9]{8}')
         && ((request.resource.data.kind == 'project' && isLeader(request.resource.data.targetId))
           || (request.resource.data.kind in ['work', 'family'] && get(/databases/$(database)/documents/workspaces/$(request.resource.data.targetId)).data.ownerId == request.auth.uid));
-      allow update, delete: if false;
+      // Admin bật gói tay cho đơn chuyển thiếu / sai nội dung (đã kiểm tra sao kê)
+      allow update: if isAdmin() && request.resource.data.status == 'paid'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paidAt', 'paidAmount', 'txId', 'manualBy', 'note']);
+      allow delete: if false;
     }
     // Giao dịch SePay ghi bởi webhook (máy chủ). Chỉ admin xem.
     match /payments/{id} {

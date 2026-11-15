@@ -5,6 +5,7 @@ import { navigate } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face } from "../spaces/shared.jsx";
 import { getSpace } from "../lib/spaces.js";
+import { BillingSection } from "../components/BillingBits.jsx";
 
 function PwInput({ id, label, value, onChange, show, auto, error }) {
   return (
@@ -156,13 +157,7 @@ export default function AccountPage() {
             <span><b>{user.name}</b><small>{user.email}</small></span>
           </div>
         </section>
-        <section className="ac-card">
-          <div className="ac-sec-h">Gói dịch vụ</div>
-          <div className="ac-row">
-            <span><b>Gói gắn theo từng nhóm</b><small>Mỗi nhóm học tập / workspace có gói riêng (Free, Plus, Pro); mọi thành viên trong nhóm dùng chung. Gói hiện cạnh tên nhóm.</small></span>
-            <button className="ac-btn ghost sm" onClick={() => navigate("/bang-gia")}>Bảng giá</button>
-          </div>
-        </section>
+        <BillingSection />
         <Notifications />
         <Security email={user.email} />
       </main>

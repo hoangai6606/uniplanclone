@@ -14,7 +14,7 @@ const ORDER_LABEL = { pending: "Chờ chuyển khoản", paid: "Đã thanh toán
 const RESULT_LABEL = { activate: "Đã bật gói", underpaid: "Chuyển thiếu", duplicate: "Trùng đơn đã trả", unmatched: "Không khớp đơn", ignore: "Bỏ qua" };
 const vnd = n => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
 function PaymentsAdmin() {
-  const { backend } = useApp();
+  const { backend, user, notify } = useApp();
   const [orders, setOrders] = useState(null);
   const [pays, setPays] = useState(null);
   const [err, setErr] = useState("");
@@ -24,6 +24,13 @@ function PaymentsAdmin() {
     catch (e) { setErr(e?.message || "Không tải được dữ liệu thanh toán."); setOrders([]); setPays([]); }
   }, [backend]);
   useEffect(() => { load(); }, [load]);
+  const activate = async o => {
+    const note = window.prompt(`Bật gói ${tierOf(o.tier).name} ${o.months} tháng cho "${o.groupName}" (đơn ${o.code}).
+Chỉ làm khi đã thấy tiền trong sao kê ngân hàng. Ghi chú (VD: chuyển sai nội dung, đã đối chiếu):`);
+    if (note === null) return;
+    try { await backend.adminActivateOrder(user, o, note.trim()); notify("Đã bật gói cho nhóm", "success"); await load(); }
+    catch (e) { notify(e?.message || "Không bật được gói.", "error"); }
+  };
   const paid = (orders || []).filter(o => o.status === "paid");
   const revenue = paid.reduce((n, o) => n + (o.paidAmount || o.amount || 0), 0);
   return (
@@ -39,7 +46,7 @@ function PaymentsAdmin() {
       <div className="ad-table-w"><table className="ad-table">
         <thead><tr><th>Mã</th><th>Nhóm</th><th>Gói</th><th>Số tiền</th><th>Trạng thái</th><th>Tạo lúc</th></tr></thead>
         <tbody>
-          {(orders || []).map(o => <tr key={o.id}><td><code>{o.code}</code></td><td><b>{o.groupName || o.targetId}</b></td><td>{tierOf(o.tier).name} · {o.months} tháng</td><td>{vnd(o.amount)}</td><td>{ORDER_LABEL[o.status] || o.status}{o.paidAt ? ` · ${formatDateTime(o.paidAt)}` : ""}</td><td>{formatDateTime(o.createdAt)}</td></tr>)}
+          {(orders || []).map(o => <tr key={o.id}><td><code>{o.code}</code></td><td><b>{o.groupName || o.targetId}</b></td><td>{tierOf(o.tier).name} · {o.months} tháng</td><td>{vnd(o.amount)}</td><td>{ORDER_LABEL[o.status] || o.status}{o.paidAt ? ` · ${formatDateTime(o.paidAt)}` : ""}{o.txId === "admin" && " · bật tay"}{o.status !== "paid" && <> <button className="ad-btn ghost" onClick={() => activate(o)}>Bật gói</button></>}</td><td>{formatDateTime(o.createdAt)}</td></tr>)}
           {orders && !orders.length && <tr><td colSpan={6} className="ad-empty">Chưa có đơn nào. Khi nhóm trưởng bấm Nâng cấp và tạo mã QR, đơn hiện ở đây.</td></tr>}
         </tbody>
       </table></div>

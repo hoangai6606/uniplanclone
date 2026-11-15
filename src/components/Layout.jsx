@@ -11,6 +11,7 @@ import { useSeen } from "../lib/seen.js";
 import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
+import { RenewNotice } from "./BillingBits.jsx";
 import { Glyph } from "./Glyph.jsx";
 import { useViewMode } from "../lib/viewMode.js";
 
@@ -163,7 +164,7 @@ function Sidebar() {
           <i aria-hidden="true">👑</i>
           <b>Nâng cấp Pro</b>
           <span>Hoàn thiện bài nhóm, hỗ trợ bàn giao và ghép bản nộp chung.</span>
-          <button onClick={() => navigate("/bang-gia")}>Nâng cấp ngay →</button>
+          <button onClick={() => navigate("/thanh-toan?tier=pro")}>Nâng cấp ngay →</button>
         </div>
       )}
       <button className={`e-theme ${path === "/account" ? "on" : ""}`} onClick={() => navigate("/account")}><Icon name="gear" /><b>Cài đặt</b></button>
@@ -350,7 +351,8 @@ function HelpButton() {
 }
 
 export default function Layout({ title, subtitle, bare, children }) {
-  const { openModal, myTasks, notify } = useApp();
+  const { openModal, myTasks, notify, projects, user } = useApp();
+  const leadGroups = useMemo(() => (projects || []).filter(p => p.leaderId === user?.id).map(p => ({ kind: "project", id: p.id, name: p.name })), [projects, user?.id]);
   const { path } = useRoute();
   const [searching, setSearching] = useState(false);
   useEffect(() => {
@@ -394,6 +396,7 @@ export default function Layout({ title, subtitle, bare, children }) {
           </section>
         )}
         {GROUP_PATHS.includes(path) && <GroupNav path={path} />}
+        <RenewNotice groups={leadGroups} />
         {/* Trang Hôm nay đã có dải cảnh báo riêng – không lặp hộp lời nhắc */}
         {!(path === "/" || path === "/app/education") && <NudgeInbox />}
         <div className="e-content">{children}</div>

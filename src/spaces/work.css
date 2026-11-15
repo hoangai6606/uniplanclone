@@ -332,3 +332,4 @@
 /* Thẻ Pro: hình cột nằm góc trên phải, không bị nút che */
 .wx-pro-art { top: 18px; bottom: auto; width: 54px; opacity: .55; }
 .wx-pro p { max-width: 82%; }
+.wx-renew:not(:empty) { padding: 12px 28px 0; }

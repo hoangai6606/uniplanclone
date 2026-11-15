@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newPaymentCode, amountOf, codeFromTx, extendUntil, decidePayment, qrUrl } from "../src/lib/payment.js";
+import { newPaymentCode, amountOf, codeFromTx, extendUntil, decidePayment, qrUrl , renewState } from "../src/lib/payment.js";
 
 const NOW = new Date("2026-11-15T10:00:00+07:00").getTime();
 const order = { id: "o1", code: "ONTAAB12CD34", tier: "plus", months: 1, amount: 29000, kind: "project", targetId: "p1", status: "pending" };
@@ -50,4 +50,20 @@ test("ảnh VietQR theo tài liệu SePay", () => {
   const u = qrUrl({ acc: "0123456789", bank: "MBBank", amount: 29000, code: "ONTAAB12CD34" });
   assert.match(u, /^https:\/\/vietqr\.app\/img\?/);
   assert.match(u, /acc=0123456789/); assert.match(u, /amount=29000/); assert.match(u, /des=ONTAAB12CD34/);
+});
+
+test("nhắc gia hạn: còn ≤3 ngày, hết hạn trong 7 ngày; Free hoặc còn lâu thì không nhắc", () => {
+  const T = "2026-11-15";
+  assert.deepEqual(renewState({ tier: "plus", until: "2026-11-17" }, T), { kind: "soon", left: 2 });
+  assert.deepEqual(renewState({ tier: "pro", until: "2026-11-15" }, T), { kind: "soon", left: 0 });
+  assert.equal(renewState({ tier: "plus", until: "2026-11-19" }, T), null);
+  assert.deepEqual(renewState({ tier: "plus", until: "2026-11-10" }, T), { kind: "expired", left: -5 });
+  assert.equal(renewState({ tier: "plus", until: "2026-11-01" }, T), null);
+  assert.equal(renewState({ tier: "free" }, T), null);
+  assert.equal(renewState(null, T), null);
+});
+test("đơn Work: gói ghi loại workspace để thành viên đọc được", () => {
+  const order = { id: "o1", code: "ONTAABCD2345", kind: "work", targetId: "w1", tier: "plus", months: 1, amount: 29000, status: "pending" };
+  const d = decidePayment({ tx: { id: 9, transferType: "in", code: "ONTAABCD2345", transferAmount: 29000 }, order, current: null, now: Date.UTC(2026, 10, 15) });
+  assert.equal(d.billing.kind, "workspace");
 });

@@ -22,7 +22,8 @@ import {
 import { firebaseConfig } from "./config.js";
 import { fileToBase64, splitChunks, base64ToBlob } from "../lib/fileStore.js";
 import { inviteCode, nowIso } from "../lib/utils.js";
-import { untilMsOf } from "../lib/plans.js";
+import { untilMsOf, billingWorkspaceId } from "../lib/plans.js";
+import { decidePayment } from "../lib/payment.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -498,6 +499,18 @@ export const backend = {
   // ---------- Thanh toán SePay: đơn do nhóm trưởng tạo, webhook máy chủ đổi trạng thái ----------
   async createOrder(order) { const ref = await guard(addDoc(collection(fs, "orders"), { ...order, createdAt: nowIso() })); return ref.id; },
   watchOrder(id, cb, onError) { return onSnapshot(doc(fs, "orders", id), snap => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null), onError || (() => cb(null))); },
+  async listMyOrders(userId) { const snap = await guard(getDocs(query(collection(fs, "orders"), where("by", "==", userId), limit(50)))); return snap.docs.map(withId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); },
+  async adminActivateOrder(admin, order, note) {
+    const bid = billingWorkspaceId(order.kind, order.targetId);
+    const cur = await guard(getDoc(doc(fs, "billing", bid)));
+    const d = decidePayment({ tx: { id: "admin", transferType: "in", code: order.code, transferAmount: order.amount }, order: { ...order, status: "pending" }, current: cur.exists() ? cur.data() : null });
+    if (d.action !== "activate") throw new Error(d.reason || "Không bật được gói cho đơn này.");
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, "billing", bid), { ...d.billing, source: "admin", updatedBy: admin.id });
+    batch.update(doc(fs, "orders", order.id), { status: "paid", paidAt: nowIso(), paidAmount: order.amount, txId: "admin", manualBy: admin.id, note: note || "" });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: bid, targetEmail: order.groupName || "", action: `set_${d.billing.tier}`, detail: `Bật tay cho đơn ${order.code} (${order.months} tháng) – hạn tới ${d.billing.until}${note ? ` · ${note}` : ""}`, at: nowIso() });
+    await guard(batch.commit());
+  },
   async adminListOrders() { const snap = await guard(getDocs(query(collection(fs, "orders"), orderBy("createdAt", "desc"), limit(200)))); return snap.docs.map(withId); },
   async adminListPayments() { const snap = await guard(getDocs(query(collection(fs, "payments"), orderBy("at", "desc"), limit(200)))); return snap.docs.map(withId); },
   async adminListLogs() {

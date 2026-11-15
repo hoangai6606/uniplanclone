@@ -485,6 +485,17 @@ export const backend = {
     } else if (d.action === "underpaid") Object.assign(order, { status: "underpaid", note: d.reason });
     persist(); return d;
   },
+  async listMyOrders(userId) { ensureAdmin(); return clone(Object.values(db.orders).filter(o => o.by === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
+  async adminActivateOrder(admin, order, note) {
+    ensureAdmin(); if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
+    const bid = `${order.kind === "project" ? "project" : "workspace"}_${order.targetId}`;
+    const d = decidePayment({ tx: { id: "admin", transferType: "in", code: order.code, transferAmount: order.amount }, order: { ...order, status: "pending" }, current: db.billing[bid] || null });
+    if (d.action !== "activate") throw new Error(d.reason || "Không bật được gói cho đơn này.");
+    db.billing[bid] = { ...d.billing, source: "admin", updatedBy: admin.id };
+    Object.assign(db.orders[order.id], { status: "paid", paidAt: nowIso(), paidAmount: order.amount, txId: "admin", manualBy: admin.id, note: note || "" });
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: bid, targetEmail: order.groupName || "", action: `set_${d.billing.tier}`, detail: `Bật tay cho đơn ${order.code}`, at: nowIso() });
+    persist();
+  },
   async adminListOrders() { ensureAdmin(); return clone(Object.values(db.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
   async adminListPayments() { ensureAdmin(); return clone(db.payments); },
   async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); },

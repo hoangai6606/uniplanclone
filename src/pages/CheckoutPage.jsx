@@ -29,17 +29,19 @@ export default function CheckoutPage({ query = {} }) {
   // Chỉ nhóm trưởng / chủ workspace mới mua gói cho nhóm (máy chủ cũng kiểm tra)
   const groups = useMemo(() => [
     ...projects.filter(p => p.leaderId === user.id).map(p => ({ kind: "project", id: p.id, name: p.name, space: "Education" })),
-    ...works.filter(w => w.ownerId === user.id).map(w => ({ kind: "workspace", id: w.id, name: w.name, space: "Work" }))
+    ...works.filter(w => w.ownerId === user.id).map(w => ({ kind: "work", id: w.id, name: w.name, space: "Work" }))
   ], [projects, works, user.id]);
 
   const [gid, setGid] = useState(query.group || "");
   const [tier, setTier] = useState(query.tier === "pro" ? "pro" : "plus");
+  useEffect(() => { if (query.group && !gid) setGid(query.group); }, [query.group]); // eslint-disable-line react-hooks/exhaustive-deps
   const [months, setMonths] = useState(1);
   const [orderId, setOrderId] = useState("");
   const [order, setOrder] = useState(null);
   const [busy, setBusy] = useState(false);
   const group = groups.find(g => g.id === gid) || (groups.length === 1 ? groups[0] : null);
 
+  useEffect(() => { if (query.order) setOrderId(query.order); }, [query.order]);
   useEffect(() => {
     if (!orderId) return undefined;
     return backend.watchOrder(orderId, setOrder, () => setOrder(o => o));

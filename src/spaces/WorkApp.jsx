@@ -8,6 +8,7 @@ import WorkProject from "./WorkProject.jsx";
 import { setSpace } from "../lib/spaces.js";
 import { tierOf } from "../lib/plans.js";
 import "./work.css";
+import { RenewNotice } from "../components/BillingBits.jsx";
 import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments } from "./WorkTools.jsx";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
@@ -269,12 +270,13 @@ export default function WorkApp() {
           <span className="wx-crown">👑</span>
           <b>ONTA Pro</b>
           <p>Nâng cao hiệu quả vận hành cho toàn bộ đội ngũ</p>
-          <button onClick={() => navigate("/bang-gia")}>{tier.id === "free" ? "Nâng cấp ngay" : `Đang dùng ${tier.name}`} <Ic n="arrow" size={16} /></button>
+          <button onClick={() => navigate(isOwner ? `/thanh-toan?tier=pro&group=${w.ws.id}` : "/bang-gia")}>{tier.id === "free" ? "Nâng cấp ngay" : `Đang dùng ${tier.name}`} <Ic n="arrow" size={16} /></button>
           <svg className="wx-pro-art" viewBox="0 0 80 70" aria-hidden="true"><rect x="6" y="40" width="14" height="30" rx="3" /><rect x="28" y="26" width="14" height="44" rx="3" /><rect x="50" y="8" width="14" height="62" rx="3" /></svg>
         </div>
       </aside>
 
       <main className="wx-main">
+        {isOwner && <div className="wx-renew"><RenewNotice groups={[{ kind: "work", id: w.ws.id, name: w.ws.name }]} /></div>}
         <header className="wx-top">
           <div className="wx-search wx-pop-root">
             <Ic n="search" size={20} />

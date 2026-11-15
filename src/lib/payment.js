@@ -6,6 +6,16 @@ export const PRICES = { plus: 29000, pro: 79000 };
 export const MONTH_OPTIONS = [1, 3, 6];
 export const CODE_PREFIX = "ONTA";
 const DAY = 86400000;
+const dayNum = d => Math.round(new Date(`${d}T00:00:00Z`).getTime() / DAY);
+
+/** Nhắc gia hạn: còn ≤ 3 ngày ("soon") hoặc đã hết hạn trong 7 ngày qua ("expired"). today dạng YYYY-MM-DD (giờ VN). */
+export function renewState(sub, today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)) {
+  if (!sub || (sub.tier !== "plus" && sub.tier !== "pro") || !sub.until) return null;
+  const left = dayNum(sub.until) - dayNum(today);
+  if (left >= 0 && left <= 3) return { kind: "soon", left };
+  if (left < 0 && left >= -7) return { kind: "expired", left };
+  return null;
+}
 
 /** Mã thanh toán: ONTA + 8 ký tự chữ hoa/số (SePay cấu hình: tiền tố ONTA, 6–8 ký tự, "Số và chữ"). */
 export function newPaymentCode(rand = Math.random) {
@@ -49,7 +59,7 @@ export function decidePayment({ tx, order, current, now = Date.now() }) {
   const ext = extendUntil(current?.tier === order.tier || keepPro ? current : null, order.months, now);
   return {
     action: "activate", code,
-    billing: { tier: keepPro ? "pro" : order.tier, until: ext.until, untilMs: ext.untilMs, kind: order.kind, targetId: order.targetId, source: "sepay", orderId: order.id, updatedAt: new Date(now).toISOString() },
+    billing: { tier: keepPro ? "pro" : order.tier, until: ext.until, untilMs: ext.untilMs, kind: order.kind === "project" ? "project" : "workspace", targetId: order.targetId, source: "sepay", orderId: order.id, updatedAt: new Date(now).toISOString() },
     order: { status: "paid", paidAt: new Date(now).toISOString(), paidAmount: Number(tx.transferAmount), txId: tx.id }
   };
 }
