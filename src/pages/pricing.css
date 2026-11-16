@@ -94,3 +94,4 @@
 .pz-pick { margin-top: 36px; } .pz-compare, .pz-faq { margin-top: 40px; }
 .pz-note { margin-top: 14px; }
 .pz-foot-in > div:first-child { align-items: flex-start; }
+.pz-hero-art img { width: 100%; max-width: 440px; height: auto; }

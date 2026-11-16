@@ -429,15 +429,7 @@ export function PricingPage() {
           <div className="pz-facts"><span><PzIc n="group" /> Giá theo nhóm</span><i>•</i><span><PzIc n="layers" /> Dùng chung quyền</span><i>•</i><span><PzIc n="shield" /> Dữ liệu an toàn</span></div>
           <div className="pz-hero-a"><button className="pz-btn dark" onClick={scrollTo("pz-plans")}>Khám phá các gói →</button><button className="pz-btn outline" onClick={scrollTo("pz-compare")}><PzIc n="bars" size={18} /> So sánh chi tiết</button></div>
         </div>
-        <div className="pz-hero-art" aria-hidden="true">
-          <div className="pz-screen">
-            <div className="pz-screen-bar"><i /><i /><i /></div>
-            {[["Mở đầu", "Đã duyệt", "ok"], ["Thực trạng", "Chờ duyệt", "wait"], ["Giải pháp", "Đang viết", "doing"], ["Kết luận", "Đã duyệt", "ok"]].map(([t, s, k]) => (
-              <div key={t} className={`pz-line ${k}`}><b>{k === "ok" ? "✓" : ""}</b><span>{t}</span><em>{s}</em></div>
-            ))}
-          </div>
-          <span className="pz-doc">W</span>
-        </div>
+        <div className="pz-hero-art" aria-hidden="true"><img src="/art/pricing-hero.png" alt="" /></div>
       </section>
 
       <section className="pg-wrap pz-plans" id="pz-plans">
