@@ -4,7 +4,8 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face, Sheet } from "../spaces/shared.jsx";
-import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } from "../lib/plans.js";
+import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS, OWNER_UIDS } from "../lib/plans.js";
+import { excludeUsers } from "../lib/journey.js";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
@@ -217,6 +218,7 @@ export default function AdminPage() {
   const [days, setDays] = useState(30);
   const [journey, setJourney] = useState(null);
   const [gEvents, setGEvents] = useState([]);
+  const [hideAdmin, setHideAdmin] = useState(true);
   const [data, setData] = useState(null);
   const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
@@ -262,8 +264,11 @@ export default function AdminPage() {
   }
 
   const go = t => { setQ(""); navigate(`/admin?tab=${t}`, { replace: true }); };
-  const ev = journey || [];
-  const extra = data ? { activeGroups: activity(gEvents, Date.now()).activeGroups7, mrr: business(data.groups, data.plans, effectivePlan, undefined, new Date().toISOString().slice(0, 10)).mrr } : {};
+  // Mặc định không đếm hoạt động của admin (chủ sở hữu + người đang xem) để báo cáo chỉ phản ánh người dùng thật
+  const adminIds = [...OWNER_UIDS, user.id];
+  const ev = hideAdmin ? excludeUsers(journey || [], adminIds) : journey || [];
+  const gEv = hideAdmin ? gEvents.filter(e => !adminIds.includes(e.uid)) : gEvents;
+  const extra = data ? { activeGroups: activity(gEv, Date.now()).activeGroups7, mrr: business(data.groups, data.plans, effectivePlan, undefined, new Date().toISOString().slice(0, 10)).mrr } : {};
   const since = ev.length ? ev.reduce((m, e) => (e.at < m ? e.at : m), ev[0].at) : "";
   const loading = !data || !users || journey === null;
   const groupsTable = (
@@ -305,15 +310,16 @@ export default function AdminPage() {
       </aside>
       <main className="cc-main">
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
+        <label className="cc-hideadmin"><input type="checkbox" checked={hideAdmin} onChange={e => setHideAdmin(e.target.checked)} /> Không tính hoạt động của admin vào số liệu</label>
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && <OverviewSection events={ev} users={users} extra={extra} days={days} setDays={setDays} since={since} />}
             {tab === "journey" && <JourneySection events={ev} users={users} days={days} setDays={setDays} />}
-            {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEvents} days={days} setDays={setDays} />}
+            {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
             {tab === "users" && <UsersSection users={users} groups={data.groups} plans={data.plans} events={ev} me={user} />}
             {tab === "spaces" && (
-              <SpacesSection groups={data.groups} plans={data.plans} groupEvents={gEvents}>
+              <SpacesSection groups={data.groups} plans={data.plans} groupEvents={gEv}>
                 <h2 className="cc-h2">Danh sách nhóm & gói</h2>
                 {groupsTable}
                 <h2 className="cc-h2">Chỉ số làm việc nhóm (Education)</h2>

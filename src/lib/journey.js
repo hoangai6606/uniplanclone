@@ -188,3 +188,10 @@ export function behavior(events) {
     errSessions, errNoDone
   };
 }
+
+/** Bỏ hoạt động của admin (cả các phiên ẩn danh đã gắn với tài khoản admin) để số liệu chỉ phản ánh người dùng thật. */
+export function excludeUsers(events, uids) {
+  const ids = new Set(uids);
+  const sids = new Set(events.filter(e => e.uid && ids.has(e.uid) && e.sid).map(e => e.sid));
+  return events.filter(e => !(e.uid && ids.has(e.uid)) && !(e.sid && sids.has(e.sid)));
+}

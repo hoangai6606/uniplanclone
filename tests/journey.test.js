@@ -56,3 +56,9 @@ test("cảnh báo và phân tích hành vi", () => {
   assert.equal(weeklyRetention([], 3).length, 3);
   assert.equal(eventLabel({ e: "signup_fail", err: "auth/weak-password" }), "Đăng ký thất bại (auth/weak-password)");
 });
+
+test("loại hoạt động của admin, kể cả phần ẩn danh trước khi đăng nhập", async () => {
+  const { excludeUsers } = await import("../src/lib/journey.js");
+  const ev = [{ e: "visit", sid: "x", at: "1" }, { e: "login_ok", sid: "x", uid: "ADMIN", at: "2" }, { e: "visit", sid: "y", at: "3" }, { e: "group_create", sid: "y", uid: "U", at: "4" }];
+  assert.deepEqual(excludeUsers(ev, ["ADMIN"]).map(e => e.sid), ["y", "y"]);
+});

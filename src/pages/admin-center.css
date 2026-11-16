@@ -61,3 +61,4 @@
   .cc-kpis, .cc-grid3, .cc-grid2 { grid-template-columns: 1fr; } .cc-main { padding: 16px; }
 }
 .cc-danger { border-color: #fecaca; background: #fff7f7; } .cc-danger h3 { color: #b91c1c; }
+.cc-hideadmin { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; color: #64748b; font-size: 13px; }

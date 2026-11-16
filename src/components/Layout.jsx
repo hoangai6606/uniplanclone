@@ -162,7 +162,7 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      {!teacherOnly && (
+      {!teacherOnly && projects.some(p => p.leaderId === user.id) && (
         <div className="e-pro">
           <i aria-hidden="true">👑</i>
           <b>Nâng cấp Pro</b>
