@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, UserMenu, TierBadge, useGroupPlan, useWorkspace, WorkspaceGate, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
+import { SpaceSwitcher, UserMenu, TierBadge, useGroupPlan, useWorkspace, WorkspaceGate, WsGuard, WsRequestBanner, Sheet, Face, todayISO, addDaysISO, shortDate } from "./shared.jsx";
 import { Meals, Stars } from "./FamilyTools.jsx";
 import FamilyToday from "./FamilyToday.jsx";
 import { ChoreForm, ChoresPage, CalendarPage, MembersPanel } from "./FamilyChores.jsx";
@@ -84,6 +84,7 @@ export default function FamilyApp() {
       )}
 
       <main className="fx-main">
+        {tab !== "settings" && <WsRequestBanner w={f} onOpen={() => go("settings")} />}
         {tab === "today" && <FamilyToday f={f} chores={todayChores} today={today} onAdd={() => setAdding(true)} go={go} />}
         {tab !== "today" && <h1 className="fx-title">{TABS.find(t => t[0] === tab)[2]}</h1>}
 
@@ -133,6 +134,7 @@ export default function FamilyApp() {
               })}
             </div>
             <button className="f-btn soft" onClick={() => { const n = window.prompt("Tên nhà mới:"); if (n?.trim()) f.create(n); }}>+ Tạo nhà khác</button>
+            <WsGuard w={f} type="family" />
           </section>
         )}
       </main>

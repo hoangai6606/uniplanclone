@@ -414,15 +414,58 @@ export const backend = {
   async joinWorkspace(user, rawCode) {
     const code = String(rawCode).trim().toUpperCase();
     const inv = await guard(getDoc(doc(fs, "wsInvites", code)));
-    if (!inv.exists()) throw new Error("Mã mời không đúng.");
+    if (!inv.exists()) throw new Error("Mã mời không đúng hoặc đã được đổi.");
     const { workspaceId } = inv.data();
     try {
       await updateDoc(doc(fs, "workspaces", workspaceId), { memberIds: arrayUnion(user.id), [`members.${user.id}`]: { name: user.name, email: user.email, role: "member" }, lastJoinCode: code });
+      return { id: workspaceId };
     } catch (e) {
-      if (e?.code === "permission-denied") throw new Error("Không thể tham gia – có thể bạn đã ở trong không gian này.");
+      if (e?.code !== "permission-denied") throw friendly(e);
+    }
+    const reqRef = doc(fs, "workspaces", workspaceId, "joinRequests", user.id);
+    const old = await getDoc(reqRef).catch(() => null);
+    if (old?.exists()) throw new Error("Bạn đã gửi yêu cầu, đang chờ chủ không gian duyệt.");
+    try {
+      await setDoc(reqRef, { name: user.name, email: user.email, code, at: nowIso() });
+    } catch (e) {
+      if (e?.code === "permission-denied") throw new Error(JOIN_ERR.denied);
       throw friendly(e);
     }
-    return workspaceId;
+    return { id: workspaceId, pending: true, code };
+  },
+  async checkWsJoinRequest(user, wsId) {
+    const r = await getDoc(doc(fs, "workspaces", wsId, "joinRequests", user.id)).catch(() => null);
+    if (r?.exists()) return "pending";
+    const w = await getDoc(doc(fs, "workspaces", wsId)).catch(() => null);
+    return w?.exists() && (w.data().memberIds || []).includes(user.id) ? "member" : "gone";
+  },
+  async cancelWsJoinRequest(user, wsId) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "joinRequests", user.id))); },
+  watchWsJoinRequests(wsId, cb, onError) {
+    return onSnapshot(collection(fs, "workspaces", wsId, "joinRequests"),
+      snap => cb(snap.docs.map(d => ({ uid: d.id, ...d.data() })).sort((x, y) => (x.at || "").localeCompare(y.at || ""))), onError);
+  },
+  async approveWsJoin(wsId, req) {
+    const batch = writeBatch(fs);
+    batch.update(doc(fs, "workspaces", wsId), { memberIds: arrayUnion(req.uid), [`members.${req.uid}`]: { name: req.name, email: req.email, role: "member" }, updatedAt: nowIso() });
+    batch.delete(doc(fs, "workspaces", wsId, "joinRequests", req.uid));
+    await guard(batch.commit());
+  },
+  async rejectWsJoin(wsId, uid) { await guard(deleteDoc(doc(fs, "workspaces", wsId, "joinRequests", uid))); },
+  async removeWsMember(wsId, uid) {
+    await guard(updateDoc(doc(fs, "workspaces", wsId), { memberIds: arrayRemove(uid), [`members.${uid}`]: deleteField(), updatedAt: nowIso() }));
+  },
+  async regenerateWsCode(wsId) {
+    const snap = await getDoc(doc(fs, "workspaces", wsId));
+    const old = snap.data()?.inviteCode;
+    let code = "";
+    for (let i = 0; i < 6 && !code; i++) { const c = inviteCode(); if (!(await getDoc(doc(fs, "wsInvites", c))).exists()) code = c; }
+    if (!code) throw new Error("Không tạo được mã mời, vui lòng thử lại.");
+    const batch = writeBatch(fs);
+    batch.update(doc(fs, "workspaces", wsId), { inviteCode: code, updatedAt: nowIso() });
+    batch.set(doc(fs, "wsInvites", code), { workspaceId: wsId });
+    if (old) batch.delete(doc(fs, "wsInvites", old));
+    await guard(batch.commit());
+    return code;
   },
 
   async updateWorkspace(id, patch) { await guard(updateDoc(doc(fs, "workspaces", id), { ...patch, updatedAt: nowIso() })); },

@@ -326,6 +326,7 @@ service cloud.firestore {
     // ---------- Không gian Work / Family ----------
     function wsPath(wid) { return /databases/$(database)/documents/workspaces/$(wid); }
     function isWsMember(wid) { return signedIn() && request.auth.uid in get(wsPath(wid)).data.memberIds; }
+    function isWsOwner(wid) { return signedIn() && get(wsPath(wid)).data.ownerId == request.auth.uid; }
 
     match /wsInvites/{code} {
       allow get: if signedIn();
@@ -343,7 +344,16 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
       allow update: if signedIn() && (
         resource.data.ownerId == request.auth.uid
+        // Thành viên tự rời
+        || (request.auth.uid in resource.data.memberIds
+            && request.auth.uid != resource.data.ownerId
+            && onlyChanged(["memberIds", "members", "updatedAt"])
+            && !(request.auth.uid in request.resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1)
+        // Vào thẳng bằng mã: CHỈ khi chủ để chế độ "open" và không khoá. Mặc định phải gửi joinRequests chờ duyệt.
         || (!(request.auth.uid in resource.data.memberIds)
+            && resource.data.get("joinMode", "approve") == "open"
+            && resource.data.get("locked", false) != true
             && onlyChanged(["memberIds", "members", "lastJoinCode"])
             && request.resource.data.memberIds.hasAll(resource.data.memberIds)
             && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
@@ -355,6 +365,22 @@ service cloud.firestore {
 
       match /items/{iid} {
         allow read, write: if isWsMember(wid);
+      }
+
+      // Yêu cầu vào Work / Family: người có mã gửi yêu cầu, chỉ chủ xem & duyệt.
+      match /joinRequests/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || isWsOwner(wid));
+        allow list: if isWsOwner(wid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(["name", "email", "code", "at"])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.code is string
+          && get(/databases/$(database)/documents/wsInvites/$(request.resource.data.code)).data.workspaceId == wid
+          && !(request.auth.uid in get(wsPath(wid)).data.memberIds)
+          && get(wsPath(wid)).data.get("locked", false) != true;
+        allow update: if false;
+        allow delete: if signedIn() && (request.auth.uid == uid || isWsOwner(wid));
       }
     }
 

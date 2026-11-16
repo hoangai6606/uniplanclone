@@ -382,3 +382,14 @@
 .wq-hist { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.7; } .wq-hist small { margin-left: 8px; color: var(--wx-mute); }
 @media (max-width: 900px) { .wr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wr-grid { grid-template-columns: 1fr; } .wr-two { grid-template-columns: 1fr; } .wr-load-n { width: 120px; } .wr-bars { gap: 4px; } }
 .wr-trend .wr-bars { height: 220px; } .wr-trend .wr-ask { margin: 16px 0 0; } .wr-bar i { flex: 0 0 auto; } .wr-bar em, .wr-bar small, .wr-bar span { flex: none; }
+
+/* Danh sách thành viên workspace (tab Thành viên) */
+.w-team { display: grid; margin-top: 18px; background: #fff; border: 1px solid #e3ebe9; border-radius: 16px; overflow: hidden; }
+.w-member { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #edf2f1; }
+.w-member:last-child { border-bottom: 0; }
+.w-member .sp-face { flex: none; }
+.w-member > span:not(.sp-face) { flex: 1; min-width: 0; }
+.w-member > span:not(.sp-face) b, .w-member > span:not(.sp-face) small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-member em { font-style: normal; font-size: 13px; white-space: nowrap; }
+.w-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 14px 16px; border: 1px solid #e3ebe9; border-radius: 16px; }
+.w-invite b { font-size: 20px; letter-spacing: .2em; }

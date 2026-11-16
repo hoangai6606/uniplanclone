@@ -460,12 +460,41 @@ export const backend = {
   },
   async joinWorkspace(user, rawCode) {
     ensureWs();
-    const id = db.wsInvites[String(rawCode).trim().toUpperCase()];
+    const code = String(rawCode).trim().toUpperCase();
+    const id = db.wsInvites[code];
     const w = id && db.workspaces[id];
-    if (!w) throw new Error("Mã mời không đúng.");
-    if (w.memberIds.includes(user.id)) throw new Error("Bạn đã ở trong không gian này.");
+    const reqs = ((db.wsJoinRequests ||= {})[id] ||= {});
+    const d = decideJoin(w, user.id, w && { projectId: id, role: "member" }, reqs[user.id]);
+    if (d.kind === "error") throw new Error(d.msg.replace(/nhóm trưởng/g, "chủ không gian").replace(/Nhóm/g, "Không gian").replace(/nhóm/g, "không gian"));
+    if (d.kind === "request") { reqs[user.id] = { name: user.name, email: user.email, code, at: nowIso() }; persist(); return { id, pending: true, code }; }
     w.memberIds.push(user.id); w.members[user.id] = { name: user.name, email: user.email, role: "member" };
-    persist(); return id;
+    persist(); return { id };
+  },
+  async checkWsJoinRequest(user, wsId) {
+    if (db.wsJoinRequests?.[wsId]?.[user.id]) return "pending";
+    return db.workspaces?.[wsId]?.memberIds.includes(user.id) ? "member" : "gone";
+  },
+  async cancelWsJoinRequest(user, wsId) { if (db.wsJoinRequests?.[wsId]) delete db.wsJoinRequests[wsId][user.id]; persist(); },
+  watchWsJoinRequests(wsId, cb) {
+    return subscribe(() => clone(Object.entries(db.wsJoinRequests?.[wsId] || {}).map(([uid, r]) => ({ uid, ...r })).sort((a, b) => a.at.localeCompare(b.at))), cb);
+  },
+  async approveWsJoin(wsId, req) {
+    const w = db.workspaces[wsId];
+    if (!w.memberIds.includes(req.uid)) w.memberIds.push(req.uid);
+    w.members[req.uid] = { name: req.name, email: req.email, role: "member" };
+    delete db.wsJoinRequests[wsId][req.uid]; persist();
+  },
+  async rejectWsJoin(wsId, uid) { if (db.wsJoinRequests?.[wsId]) delete db.wsJoinRequests[wsId][uid]; persist(); },
+  async removeWsMember(wsId, uid) {
+    const w = db.workspaces[wsId];
+    if (w.ownerId === uid) throw new Error("Không thể xoá chủ không gian.");
+    w.memberIds = w.memberIds.filter(x => x !== uid); delete w.members[uid]; persist();
+  },
+  async regenerateWsCode(wsId) {
+    const w = db.workspaces[wsId];
+    delete db.wsInvites[w.inviteCode];
+    let code; do { code = inviteCode(); } while (db.wsInvites[code] || db.invites[code]);
+    w.inviteCode = code; db.wsInvites[code] = wsId; persist(); return code;
   },
   async updateWorkspace(id, patch) { ensureWs(); Object.assign(db.workspaces[id], clone(patch)); persist(); },
   watchItems(wsId, cb) { ensureWs(); return subscribe(() => clone(Object.values(db.wsItems[wsId] || {})), cb); },

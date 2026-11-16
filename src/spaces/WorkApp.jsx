@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
-import { SpaceSwitcher, UserMenu, useGroupPlan, useWorkspace, WorkspaceGate, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
+import { SpaceSwitcher, UserMenu, useGroupPlan, useWorkspace, WorkspaceGate, WsGuard, WsRequestBanner, Sheet, Face, daysFrom, shortDate, todayISO } from "./shared.jsx";
 import WorkHome, { Ic, isLate, isBlocked, approverOf } from "./WorkHome.jsx";
 import WorkProject from "./WorkProject.jsx";
 import { setSpace } from "../lib/spaces.js";
@@ -272,6 +272,7 @@ export default function WorkApp() {
       </aside>
 
       <main className="wx-main">
+        {view !== "settings" && view !== "team" && <WsRequestBanner w={w} onOpen={() => go("team")} />}
         {isOwner && <div className="wx-renew"><RenewNotice groups={[{ kind: "work", id: w.ws.id, name: w.ws.name }]} /></div>}
         <header className="wx-top">
           <div className="wx-search wx-pop-root">
@@ -366,12 +367,13 @@ export default function WorkApp() {
                   <p className="wx-mute">Workspace có {w.members.length} thành viên. Thành viên và tài liệu của từng dự án nằm trong trang dự án (Dự án & Quy trình → chọn dự án).</p>
                   <button className="wx-btn line" onClick={() => go("team")}>Xem thành viên workspace</button>
                   <h2>Mời thành viên</h2>
-                  <p className="wx-mute">Mã mời: <b className="wx-code">{w.ws.inviteCode}</b> – người được mời đăng nhập ONTA Work rồi nhập mã này.</p>
+                  <p className="wx-mute">Mã mời: <b className="wx-code">{w.ws.inviteCode}</b> – người được mời đăng nhập ONTA Work, nhập mã rồi chờ bạn đồng ý (xem mục Bảo vệ workspace bên dưới).</p>
                   <button className="wx-btn line" onClick={w.copyInvite}>Sao chép lời mời</button>
                   <h2>Gói đang dùng</h2>
                   <p className="wx-mute">ONTA {tier.name}. Gói gắn theo workspace, mọi thành viên dùng chung.</p>
                   <button className="wx-btn line" onClick={() => navigate("/bang-gia")}>Xem bảng giá</button>
                 </section>
+                <WsGuard w={w} type="work" />
               </div>
             )}
             {view === "standup" && <Standup w={w} />}
@@ -379,7 +381,8 @@ export default function WorkApp() {
             {view === "team" && (
               <div className="w-page">
                 <div className="w-page-h"><span /><button className="w-btn primary" onClick={w.copyInvite}>Sao chép lời mời</button></div>
-                <div className="w-invite"><small>Mã mời</small><b>{w.ws.inviteCode}</b><span>Người được mời đăng nhập ONTA Work rồi nhập mã này.</span></div>
+                <div className="w-invite"><small>Mã mời</small><b>{w.ws.inviteCode}</b><span>Người được mời đăng nhập ONTA Work, nhập mã này rồi chờ chủ workspace đồng ý.</span></div>
+                <WsGuard w={w} type="work" />
                 <div className="w-team">
                   {w.members.map(m => {
                     const open = all.filter(i => i.assigneeId === m.id && i.status !== "done");
