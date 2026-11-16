@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { formatDateTime } from "../lib/date.js";
 import { downloadFile } from "../lib/utils.js";
-import { effectivePlan, tierOf } from "../lib/plans.js";
+import { effectivePlan, tierOf, OWNER_UIDS } from "../lib/plans.js";
 import { FUNNELS, funnel, worstStep, overview, dailySeries, weeklyRetention, alerts, behavior, timelineOf, eventLabel, subjectsOf } from "../lib/journey.js";
 import { FEEDBACK_TYPES } from "../components/Feedback.jsx";
 
@@ -330,7 +330,36 @@ export function SettingsSection({ children }) {
         <p className="cc-note">Tài khoản admin được thêm trong Firebase Console (collection <code>admins</code>) – không ai tự cấp quyền từ web. Hiện tại mọi admin có cùng quyền; tách vai trò Support / Analyst / Operations sẽ làm khi có thêm người vận hành.</p>
       </section>
       {children}
+      <PurgeCard />
     </>
+  );
+}
+
+/** Làm trắng dữ liệu (chỉ chủ sở hữu): xoá mọi dữ liệu và tài khoản, giữ tài khoản chủ sở hữu + cấu hình. */
+function PurgeCard() {
+  const { backend, user, notify } = useApp();
+  const [txt, setTxt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null);
+  const owner = OWNER_UIDS.includes(user.id);
+  const run = async () => {
+    if (!window.confirm("Xoá vĩnh viễn toàn bộ dữ liệu và mọi tài khoản (trừ tài khoản của bạn)? Không thể hoàn tác.")) return;
+    setBusy(true);
+    try { const r = await backend.adminUserAction("purge", "", { confirm: txt.trim() }); setDone(r); notify("Đã làm trắng dữ liệu", "success"); setTimeout(() => location.reload(), 2500); }
+    catch (e) { notify(e.message, "error"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="cc-card cc-danger">
+      <h3>Làm trắng dữ liệu – trước khi cho người dùng thật trải nghiệm</h3>
+      <p className="cc-note"><b>Sẽ xoá vĩnh viễn:</b> mọi tài khoản đăng nhập (trừ tài khoản của bạn), nhóm, việc, bài viết, tài liệu, workspace Work/Family, gói đã cấp, đơn và giao dịch thanh toán, chỉ số, hành trình, góp ý, nhật ký.<br /><b>Giữ lại:</b> tài khoản {user.email} (vẫn là admin) và cấu hình hệ thống (thông báo bảo trì, email hỗ trợ).</p>
+      {!owner ? <p className="cc-note">Chỉ tài khoản chủ sở hữu ONTA mới thực hiện được.</p> : done ? <p className="cc-ok">Đã xoá {done.accounts} tài khoản và {done.collections} nhóm dữ liệu. Trang sẽ tải lại.</p> : (
+        <div className="cc-actions">
+          <input className="cc-input sm" value={txt} onChange={e => setTxt(e.target.value)} placeholder="Gõ LAM TRANG để xác nhận" aria-label="Câu xác nhận" />
+          <button className="ad-btn danger" disabled={busy || txt.trim() !== "LAM TRANG"} onClick={run}>{busy ? "Đang xoá…" : "Làm trắng dữ liệu"}</button>
+        </div>
+      )}
+    </section>
   );
 }
 

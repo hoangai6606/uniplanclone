@@ -470,6 +470,7 @@ export const backend = {
   },
   async adminUserAction(action, id) {
     ensureAdmin(); db.authState ||= {};
+    if (action === "purge") throw new Error("Làm trắng dữ liệu chỉ chạy trên web thật – bản demo tự nạp lại dữ liệu mẫu.");
     if (action === "list") return { users: Object.values(db.users).map(u => ({ uid: u.id, disabled: Boolean(db.authState[u.id]?.disabled), lastSignIn: db.authState[u.id]?.lastSignIn || "", created: u.createdAt || "" })) };
     if (action === "disable" || action === "enable") db.authState[id] = { ...(db.authState[id] || {}), disabled: action === "disable" };
     db.adminLogs.unshift({ id: uid("log"), adminId: "demo", adminEmail: "admin (demo)", targetId: id, targetEmail: db.users[id]?.email || "", action: `user_${action}`, detail: { disable: "Vô hiệu hoá tài khoản", enable: "Mở lại tài khoản", revoke: "Thu hồi mọi phiên đăng nhập" }[action] || action, at: nowIso() });

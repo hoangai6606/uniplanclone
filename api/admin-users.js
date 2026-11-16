@@ -32,6 +32,33 @@ export default async function handler(req, res) {
 
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
     const { action, uid } = body;
+    // Làm trắng dữ liệu trước khi cho người dùng thật trải nghiệm: CHỈ chủ sở hữu, phải gõ đúng câu xác nhận.
+    // Xoá mọi dữ liệu + mọi tài khoản đăng nhập, GIỮ: tài khoản của chủ sở hữu (hồ sơ, quyền admin) và cấu hình hệ thống.
+    if (action === "purge") {
+      if (!OWNER_UIDS.includes(caller.uid)) return res.status(403).json({ error: "Chỉ chủ sở hữu ONTA được làm trắng dữ liệu" });
+      if (body.confirm !== "LAM TRANG") return res.status(400).json({ error: "Câu xác nhận chưa đúng" });
+      const KEEP = new Set(["config"]);
+      const done = { collections: 0, accounts: 0 };
+      for (const col of await db.listCollections()) {
+        if (KEEP.has(col.id)) continue;
+        if (col.id === "users" || col.id === "admins") {
+          const snap = await col.get();
+          for (const d of snap.docs) if (d.id !== caller.uid) await db.recursiveDelete(d.ref);
+        } else {
+          await db.recursiveDelete(col);
+        }
+        done.collections++;
+      }
+      let page;
+      do {
+        const r = await auth.listUsers(1000, page);
+        const ids = r.users.map(u => u.uid).filter(id => id !== caller.uid);
+        if (ids.length) { const out = await auth.deleteUsers(ids); done.accounts += out.successCount; }
+        page = r.pageToken;
+      } while (page);
+      await db.collection("adminLogs").add({ adminId: caller.uid, adminEmail: caller.email || "", targetId: "all", targetEmail: "Toàn bộ dữ liệu", action: "purge", detail: `Làm trắng dữ liệu: ${done.collections} nhóm dữ liệu, ${done.accounts} tài khoản đã xoá; giữ tài khoản chủ sở hữu và cấu hình`, at: new Date().toISOString() });
+      return res.status(200).json({ ok: true, ...done });
+    }
     if (action === "list") {
       const out = [];
       let page;

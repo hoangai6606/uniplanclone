@@ -60,3 +60,4 @@
   .cc-app { grid-template-columns: 1fr; } .cc-side { position: static; height: auto; } .cc-group { display: flex; flex-wrap: wrap; gap: 4px; } .cc-group > small { width: 100%; } .cc-group button { width: auto; } .cc-group button em { display: none; }
   .cc-kpis, .cc-grid3, .cc-grid2 { grid-template-columns: 1fr; } .cc-main { padding: 16px; }
 }
+.cc-danger { border-color: #fecaca; background: #fff7f7; } .cc-danger h3 { color: #b91c1c; }

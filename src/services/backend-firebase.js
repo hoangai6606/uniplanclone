@@ -495,9 +495,9 @@ export const backend = {
   // ---------- Admin Control Center: hành trình người dùng, góp ý, cấu hình vận hành ----------
   async logJourney(e) { await addDoc(collection(fs, "journey"), e); },
   /** Thao tác tài khoản qua máy chủ (Admin SDK): list | disable | enable | revoke. Máy chủ tự kiểm tra quyền admin. */
-  async adminUserAction(action, uid) {
+  async adminUserAction(action, uid, extra = {}) {
     const token = await auth.currentUser?.getIdToken();
-    const r = await fetch("/api/admin-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, uid }) });
+    const r = await fetch("/api/admin-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, uid, ...extra }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Máy chủ không xử lý được yêu cầu");
     return j;
