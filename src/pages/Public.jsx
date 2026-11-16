@@ -44,7 +44,7 @@ function Foot({ dark }) {
       <div className="pg-wrap pg-foot-in">
         <div>{dark ? <Logo height={30} light /> : <Logo height={30} />}<p>Một tài khoản cho việc học, việc làm và việc nhà.</p></div>
         <div><b>Không gian</b>{SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name} · {SPACES[id].vi}</a>)}</div>
-        <div><b>ONTA</b><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a></div>
+        <div><b>ONTA</b><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Chính sách bảo mật</a></div>
         <div><b>Tài khoản</b><a href="#/auth/education" onClick={go("/auth/education?tab=signin")}>Đăng nhập</a><a href="#/auth/education?tab=signup" onClick={go("/auth/education?tab=signup")}>Tạo tài khoản</a></div>
       </div>
       <div className="pg-wrap pg-copy">© 2026 ONTA · Dự án nhóm sinh viên</div>
@@ -503,7 +503,7 @@ export function PricingPage() {
         <div className="pg-wrap pz-foot-in">
           <div><Logo height={30} /><p>Làm việc nhóm rõ ràng hơn.<br />Hoàn thành công việc chủ động hơn.</p></div>
           <div><b>Sản phẩm</b>{SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name}</a>)}<a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a></div>
-          <div><b>Hỗ trợ</b><a href="#/demo" onClick={go("/demo")}>Hướng dẫn sử dụng</a><a href="#pz-faq" onClick={e => { e.preventDefault(); scrollTo("pz-faq")(); }}>Câu hỏi thường gặp</a></div>
+          <div><b>Hỗ trợ</b><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn sử dụng</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Chính sách bảo mật</a><a href="#/demo" onClick={go("/demo")}>Xem demo có dữ liệu mẫu</a><a href="#pz-faq" onClick={e => { e.preventDefault(); scrollTo("pz-faq")(); }}>Câu hỏi thường gặp</a></div>
           <div><b>Tài khoản</b><a href="#/auth/education" onClick={go("/auth/education?tab=signin")}>Đăng nhập</a><a href="#/auth/education?tab=signup" onClick={go("/auth/education?tab=signup")}>Tạo tài khoản</a></div>
         </div>
         <div className="pg-wrap pz-copy">© 2026 ONTA – Dự án phát triển bởi nhóm sinh viên.</div>

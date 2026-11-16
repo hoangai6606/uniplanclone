@@ -1,0 +1,16 @@
+.ip { min-height: 100vh; background: #f6f8ff; color: #0f1b3d; }
+.ip-top { display: flex; align-items: center; gap: 18px; max-width: 980px; margin: 0 auto; padding: 18px 16px; flex-wrap: wrap; }
+.ip-top nav { display: flex; gap: 14px; margin-left: auto; } .ip-top nav a { color: #475569; font-weight: 700; font-size: 14px; text-decoration: none; } .ip-top nav a:hover { color: #1f5bff; }
+.ip-btn { padding: 10px 18px; color: #fff; background: #0f1b4d; border: 0; border-radius: 10px; font-weight: 800; cursor: pointer; } .ip-btn.big { margin-top: 18px; padding: 14px 24px; font-size: 16px; }
+.ip-main { max-width: 760px; margin: 0 auto; padding: 18px 16px 50px; }
+.ip-main h1 { margin: 10px 0 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.02em; }
+.ip-sub { margin: 0 0 22px; color: #55607a; font-size: 16px; line-height: 1.6; }
+.ip-main section { margin-bottom: 14px; padding: 18px 20px; background: #fff; border: 1px solid #e3e8f4; border-radius: 16px; }
+.ip-main h2 { margin: 0 0 8px; font-size: 17px; } .ip-main p, .ip-main li { font-size: 15px; line-height: 1.65; color: #263049; } .ip-main ul, .ip-main section ol { margin: 6px 0; padding-left: 20px; }
+.ip-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.ip-steps li { counter-increment: s; position: relative; margin-bottom: 10px; padding: 14px 16px 14px 58px; background: #fff; border: 1px solid #e3e8f4; border-radius: 14px; display: flex; flex-direction: column; gap: 4px; }
+.ip-steps li::before { content: counter(s); position: absolute; left: 16px; top: 14px; display: grid; place-items: center; width: 28px; height: 28px; color: #fff; background: #1f5bff; border-radius: 50%; font-weight: 800; }
+.ip-steps b { font-size: 15.5px; } .ip-steps span { color: #475569; font-size: 14.5px; line-height: 1.55; }
+.ip-ask { margin-top: 16px; background: #eef4ff !important; border-color: #c9d8ff !important; }
+.ip-note { color: #64748b; font-size: 13.5px !important; } .ip-note a { color: #1f5bff; }
+.ip-foot { padding: 20px 16px 30px; color: #64748b; font-size: 12.5px; text-align: center; }

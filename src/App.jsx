@@ -8,6 +8,7 @@ import WorkApp from "./spaces/WorkApp.jsx";
 import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
+import { PrivacyPage, GuidePage } from "./pages/InfoPages.jsx";
 import { track as jt } from "./lib/tracker.js";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
@@ -111,6 +112,8 @@ export default function App() {
     if (path === "/" || path === "/welcome") el = <Welcome />;
     else if (path === "/bang-gia") el = <PricingPage />;
     else if (path === "/demo") el = <DemoGuide />;
+    else if (path === "/chinh-sach-bao-mat") el = <PrivacyPage />;
+    else if (path === "/huong-dan") el = <GuidePage />;
     else if (path === "/education" || path === "/work" || path === "/family") el = <SpaceIntro key={path} space={path.slice(1)} />;
     else if (authSpace && isSpace(authSpace)) el = <AuthPage key={authSpace} space={authSpace} />;
     else {
@@ -141,6 +144,8 @@ export default function App() {
   if (path === "/admin") return (<><AdminPage /><Toast /></>);
   if (path === "/bang-gia") return (<><PricingPage /><Toast /></>);
   if (path === "/demo") return (<><DemoGuide /><Toast /></>);
+  if (path === "/chinh-sach-bao-mat") return (<><PrivacyPage /><Toast /></>);
+  if (path === "/huong-dan") return (<><GuidePage /><Toast /></>);
   if (path === "/account") return (<><AccountPage /><Toast /></>);
   if (path === "/thanh-toan") return (<><CheckoutPage query={query} /><Toast /></>);
 
