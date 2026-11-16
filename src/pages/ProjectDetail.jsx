@@ -482,7 +482,7 @@ export default function ProjectDetail({ id }) {
         {tab === "tasks" && <Card><TaskSheet key={query.tab} project={project} tasks={tasks} role={role} initialView={query.tab === "gantt" ? "gantt" : "sheet"} /></Card>}
         {tab === "workspace" && <Workspace project={project} tasks={tasks} role={role} />}
         {tab === "handoffs" && <Handoffs project={project} tasks={tasks} role={role} />}
-        {tab === "rescue" && <><Coordination project={project} tasks={tasks} role={role} /><Rescue project={project} role={role} /></>}
+        {tab === "rescue" && <Rescue project={project} role={role} />}
         {SUBTABS[tab] && (
           <nav className="e-subnav" aria-label="Mục con">
             {SUBTABS[tab].map(([sub, label, tier]) => <button key={sub} className={view === sub ? "on" : ""} onClick={() => navigate(`/projects/${id}?tab=${sub}`, { replace: true })}>{label}<span className={`tab-tag ${tier.toLowerCase()}`}>{tier}</span></button>)}

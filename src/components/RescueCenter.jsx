@@ -12,6 +12,7 @@ import { RESCUE_STATES, caseCode, responseStatus, resultLabel, causeOf, loadByMe
 import { evidenceOf, sprintSuggestion } from "../lib/evidence.js";
 import { suggestReceivers } from "../lib/handover.js";
 import { EarlyWarnings, EvidenceBlock, useDrafts } from "./Evidence.jsx";
+import { RescueMissionCard } from "./RescueAssist.jsx";
 
 const ACTIVE = s => s && s !== "resolved";
 
@@ -156,7 +157,7 @@ export function RescueCenter({ project, forecast, header, diagExtra, rescueExtra
       {header}
       {sprintOn && <SprintPanel project={project} tasks={tasks} drafts={drafts} isLeader={isLeader} me={user.id} />}
       {!sprintOn && sprint && isLeader && (
-        <div className="ev-sprint rc-sprint">⏱ <b>{sprint.days === 0 ? "Hạn nộp là hôm nay" : `Còn ${sprint.days} ngày`}</b> và {sprint.count} việc chưa được duyệt đạt.
+        <div className="ev-sprint rc-sprint">⏱ <b>{sprint.byDeadline ? (sprint.days === 0 ? "Hạn nộp chung là hôm nay" : `Còn ${sprint.days} ngày tới hạn nộp chung`) : `${sprint.count} việc đến hạn trong ${sprint.days === 0 ? "hôm nay" : `${sprint.days} ngày tới`}`}</b>{sprint.byDeadline ? ` và ${sprint.count} việc chưa được duyệt đạt` : " mà chưa được duyệt đạt"}.
           <button className="btn btn-primary btn-small" onClick={() => actions.updateProject(project, { sprint: { on: true, at: new Date().toISOString(), by: user.id } }, "đã bật chế độ nước rút", "Đã bật chế độ nước rút cho cả nhóm")}>Bật chế độ nước rút</button>
         </div>
       )}
@@ -174,6 +175,7 @@ export function RescueCenter({ project, forecast, header, diagExtra, rescueExtra
       )}
       {tab === "rescue" && (
         <>
+          {isLeader && <RescueMissionCard project={project} tasks={tasks} drafts={drafts} />}
           <section className="rc-sec">
             <h3>Hồ sơ đang xử lý ({active.length})</h3>
             {active.length ? active.map(t => <CaseRow key={t.id} project={project} task={t} isLeader={isLeader} onHandover={setHandover} />)

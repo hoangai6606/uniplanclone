@@ -383,7 +383,7 @@ export function AppProvider({ children }) {
       rescue: async (project, task, kind, ...args) => {
         const now = nowIso();
         // Hồ sơ mới: cấp mã R-### và chụp minh chứng "trước khi cứu"
-        const meta = (kind === "open" || kind === "cause" || kind === "propose") && !task.rescue?.caseNo
+        const meta = ["open", "cause", "propose", "support"].includes(kind) && (!task.rescue?.caseNo || task.rescue.state === "resolved")
           ? { caseNo: RF.nextCaseNo(tasksRef.current[project.id] || []), before: await evidenceSnap(project, task) } : {};
         const fn = {
           open: () => RF.openRescue(task, user.id, now, meta),
@@ -391,7 +391,14 @@ export function AppProvider({ children }) {
           askPeer: (to, note) => RF.askPeer(task, to, note, user.id, now),
           answerPeer: (accept, note) => RF.answerPeer(task, user.id, accept, note, now),
           close: reason => RF.closeRescue(task, reason, user.id, now),
-          support: note => RF.giveSupport(task, note, user.id, now),
+          // Hỗ trợ (kể cả nhóm trưởng chủ động từ Rescue Mission khi chưa có hồ sơ); helperId: người được phân công hỗ trợ
+          support: (note, helperId) => {
+            const base = !task.rescue?.state || task.rescue.state === "resolved" ? { ...task, ...RF.openRescue({ ...task, rescue: null }, user.id, now, meta) } : task;
+            const out = RF.giveSupport(base, note, user.id, now);
+            if (helperId) out.rescue = { ...out.rescue, helpers: [...new Set([...(out.rescue.helpers || []), helperId])] };
+            return out;
+          },
+          assist: data => RF.saveAssist(task, data, user.id, now),
           newDate: date => RF.approveNewDate(task, date, user.id, now),
           propose: (to, note) => RF.proposeHandover(task, to, note, user.id, now),
           accept: () => RF.acceptHandover(task, user.id, now),
@@ -404,7 +411,7 @@ export function AppProvider({ children }) {
         // Hồ sơ mở bằng bàn giao trực tiếp cũng có mã và minh chứng "trước khi cứu"
         if (patch?.rescue && meta.caseNo && !patch.rescue.caseNo) patch = { ...patch, rescue: { ...patch.rescue, caseNo: meta.caseNo, before: patch.rescue.before || meta.before } };
         if (!patch) return;
-        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất", askPeer: "Đã gửi lời nhờ – chờ bạn ấy nhận", answerPeer: args[0] ? "Bạn đã nhận hỗ trợ" : "Đã báo lại", close: "Đã đóng hồ sơ" }[kind];
+        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất", askPeer: "Đã gửi lời nhờ – chờ bạn ấy nhận", assist: "Đã lưu kế hoạch vào hồ sơ", answerPeer: args[0] ? "Bạn đã nhận hỗ trợ" : "Đã báo lại", close: "Đã đóng hồ sơ" }[kind];
         await run(() => backend.updateTask(project.id, task.id, patch), ok);
         const name = id => memberName(project, id);
         const text = {
@@ -418,6 +425,7 @@ export function AppProvider({ children }) {
           resolve: `xác nhận đã giải quyết vấn đề của "${task.title}"`,
           cancel: `huỷ đề xuất tiếp nhận "${task.title}"`,
           askPeer: `nhờ ${name(args[0])} hỗ trợ "${task.title}"`,
+          assist: `lưu kế hoạch làm tiếp cho "${task.title}"`,
           answerPeer: args[0] ? `nhận hỗ trợ "${task.title}"` : `chưa nhận hỗ trợ "${task.title}"`,
           close: `đóng hồ sơ cứu "${task.title}": ${args[0] || ""}`
         }[kind];

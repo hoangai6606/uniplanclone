@@ -229,3 +229,9 @@ export function closeRescue(task, reason, by, now) {
 
 /** Nhãn kết quả hồ sơ đã kết thúc. */
 export const resultLabel = r => (r?.result === "verified" ? "Cứu thành công" : r?.result === "closed" ? "Đã đóng (không xác minh)" : r?.state === "resolved" ? "Đã giải quyết" : "");
+
+/** Rescue Assist (Plus): lưu kế hoạch làm tiếp vào hồ sơ – để nhóm trưởng xem; KHÔNG phải minh chứng. */
+export function saveAssist(task, assist, by, now) {
+  if (!ACTIVE(task.rescue?.state)) throw new Error("Chỉ lưu khi hồ sơ đang mở");
+  return withLog(task, { assist: { plan: (assist.plan || []).slice(0, 12), missing: (assist.missing || []).length, covered: (assist.covered || []).length, total: (assist.points || []).length, check: assist.check ? `${assist.check.score}/${assist.check.total}` : "", by, at: now } }, by, now, "Lưu kế hoạch Rescue Assist (không phải minh chứng)");
+}

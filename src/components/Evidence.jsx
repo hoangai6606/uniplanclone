@@ -84,7 +84,6 @@ export function EarlyWarnings({ project, forecast }) {
         {isLeader && <button className="btn btn-ghost btn-small" onClick={() => setCfgOpen(o => !o)}>{cfgOpen ? "Đóng" : "Mốc cảnh báo"}</button>}
       </div>
       {cfgOpen && <CfgEditor project={project} onClose={() => setCfgOpen(false)} />}
-      {sprint && <div className="ev-sprint">⏱ <b>{sprint.days === 0 ? "Hạn nộp là hôm nay" : `Còn ${sprint.days} ngày`}{sprint.byDeadline ? " tới hạn nộp chung" : ""}</b> và {sprint.count} việc chưa được duyệt đạt – nên tập trung vào những việc phải xong hoặc xác nhận trong hôm nay.</div>}
       {mine.length ? mine.slice(0, 8).map(s => (
         <div key={s.task.id + s.code} className={`ev-sig lv-${s.level}`}>
           <div className="ev-sig-h">

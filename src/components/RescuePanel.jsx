@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { HandoverSheet } from "./RescueCenter.jsx";
 import { EvidenceBlock } from "./Evidence.jsx";
+import { RescueAssistBox, SavedAssist } from "./RescueAssist.jsx";
+import { hoursToOutput } from "../lib/rescueAssist.js";
 import { canUse } from "../lib/plans.js";
 import { handoverBrief, suggestOutline } from "../lib/assistant.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -19,11 +21,12 @@ const snapText = s => (s ? `${s.label}${s.words ? ` · ${s.words.toLocaleString(
 function CaseBar({ project, task }) {
   const r = task.rescue || {};
   const rs = responseStatus(task);
-  if (!rs && !r.before && !r.after && r.peer?.status !== "pending") return null;
+  if (!rs && !r.before && !r.after && r.peer?.status !== "pending" && hoursToOutput(r) == null) return null;
   return (
     <div className="rs-case">
       {rs && <span className={`rs-due ${rs.overdue ? "late" : rs.hoursLeft < 4 ? "soon" : ""}`}>{rs.overdue ? `Nhóm trưởng đã quá hạn phản hồi ${hrs(rs.hoursLeft)}` : `Nhóm trưởng cần phản hồi trong ${hrs(rs.hoursLeft)} (trước ${formatDateTime(rs.by)})`}</span>}
       {r.peer?.status === "pending" && <span className="rs-due">Chờ {memberName(project, r.peer.to)} nhận hỗ trợ</span>}
+      {hoursToOutput(r) != null && <span className="rs-due">Từ lúc báo kẹt tới khi nộp đầu ra: {hoursToOutput(r) < 24 ? `${Math.max(1, Math.round(hoursToOutput(r)))} giờ` : `${(hoursToOutput(r) / 24).toFixed(1)} ngày`}</span>}
       {(r.before || r.after) && (
         <div className="rs-ba">
           {r.before && <p><small>Trước khi cứu</small>{snapText(r.before)}</p>}
@@ -191,6 +194,7 @@ function MemberView({ project, task, state, go, onHandoff, onCheckin, busy, run 
       {state === "handover_wait" && r.proposal && <p className="rs-wait">Nhóm trưởng đã đề xuất <b>{memberName(project, r.proposal.to)}</b> tiếp nhận – đang chờ người đó xác nhận.</p>}
       {(r.declines || []).length > 0 && state === "coord" && <p className="rs-mute">{memberName(project, r.declines.slice(-1)[0].by)} đã từ chối tiếp nhận: “{r.declines.slice(-1)[0].reason}”. Nhóm trưởng đang điều phối lại.</p>}
       <Packet project={project} h={r.handover} />
+      {["coord", "supported", "fixing"].includes(state) && <RescueAssistBox project={project} task={task} canSave />}
       <div className="rs-actions">
         {r.cause === "not_submitted" && <button className="btn btn-primary" onClick={onHandoff}>Nộp kết quả</button>}
         {["fixing", "supported"].includes(state) && r.cause !== "not_submitted" && <button className="btn btn-primary" onClick={onHandoff}>Nộp kết quả để xác minh</button>}
@@ -245,6 +249,7 @@ function LeaderView({ project, task, state, go, busy, run }) {
       {state === "verify_wait" && <p className="rs-wait">{owner} đã nộp kết quả – hãy <b>duyệt hoặc yêu cầu sửa</b> ở phần duyệt kết quả của việc này. Duyệt đạt mới là “Cứu thành công”.</p>}
       {state === "fixing" && r.fix && <p className="rs-mute">Đã yêu cầu sửa: “{r.fix.reason || "không ghi lý do"}”.</p>}
       {r.peer?.status === "accepted" && <p className="rs-mute">{memberName(project, r.peer.to)} đã nhận hỗ trợ theo lời nhờ của {owner}.</p>}
+      <SavedAssist project={project} assist={r.assist} />
 
       {!mode && (
         <div className="rs-actions">

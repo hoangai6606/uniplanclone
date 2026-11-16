@@ -23,7 +23,7 @@ export function suggestReceivers(task, tasks, people, today, dailyHours = 3) {
     const openHours = open.reduce((s, t) => s + (Number(t.hours) || 4), 0);
     const lateCount = open.filter(t => t.dueDate && t.dueDate < today && t.status !== "submitted").length;
     const helped = (task.rescue?.helpers || []).includes(p.id);
-    const capacity = left == null ? null : Math.max(0, left) * dailyHours - openHours;
+    const capacity = left == null ? null : Math.max(1, left) * dailyHours - openHours; // quá hạn: tính ít nhất 1 ngày làm gấp
     const reasons = [];
     // 1. Chuyên môn
     if (similar.length) reasons.push({ k: "skill", ok: true, text: `Đã hoàn thành ${similar.length} việc tương tự có minh chứng được duyệt (VD: “${similar[0].title}”)` });
@@ -33,7 +33,7 @@ export function suggestReceivers(task, tasks, people, today, dailyHours = 3) {
     if (helped) reasons.push({ k: "cont", ok: true, text: "Đã hỗ trợ chính việc này – nắm phần đang làm dở" });
     // 3. Thời gian
     if (lateCount) reasons.push({ k: "time", ok: false, text: `Đang có ${lateCount} việc quá hạn` });
-    else if (capacity != null && capacity < remaining) reasons.push({ k: "time", ok: false, text: `Đã có ~${openHours} giờ việc đang mở – có thể không đủ thời gian trước hạn` });
+    else if (capacity != null && capacity < remaining && openHours > 0) reasons.push({ k: "time", ok: false, text: `Đã có ~${openHours} giờ việc đang mở – có thể không đủ thời gian trước hạn` });
     else reasons.push({ k: "time", ok: true, text: open.length ? `Còn ${open.length} việc đang mở (~${openHours} giờ) – còn thời gian nhận thêm` : "Hiện không có việc đang mở" });
 
     const busy = reasons.some(r => r.k === "time" && r.ok === false);
