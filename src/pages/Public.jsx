@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { isPaymentEnabled } from "../services/config.js";
+import "./pricing.css";
 import { Avatar } from "../components/ui.jsx";
 import { Logo, Mark } from "../components/Brand.jsx";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
@@ -335,113 +336,181 @@ export function AuthPage({ space }) {
   );
 }
 
-/* ---------- Bảng giá (xem docs/GOI_DICH_VU.md) – chỉ ghi đúng trạng thái thật của từng tính năng ---------- */
+/* ---------- Bảng giá – theo thiết kế: hero · 3 thẻ gói · chọn gói nào · so sánh chi tiết · câu hỏi · chân trang ----------
+   Nội dung chỉ ghi đúng những gì dùng được hôm nay (chạy bằng quy tắc, chưa phải AI); phần cần AI ghi riêng. */
 const PRICING_FAQ = [
-  ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
-  ["Thanh toán thế nào?", "Nhóm trưởng bấm Nâng cấp, chọn nhóm, gói và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật cho cả nhóm, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp."],
-  ["Trợ lý ONTA có phải AI không?", "Hiện tại chưa. Trợ lý Plus/Pro (gợi ý dàn ý, khung bản nháp, tóm tắt, tự kiểm tra, đối chiếu yêu cầu đề bài, hồ sơ bàn giao, Hỏi ONTA) chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Khi tích hợp AI thật, ONTA sẽ công bố hạn mức sử dụng – không quảng cáo “không giới hạn”."],
-  ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
-  ["Tài liệu của nhóm có an toàn không?", "Chỉ tài liệu bạn chọn mới được xử lý, và chỉ thành viên trong nhóm xem được kết quả. Trước lần dùng AI đầu tiên, ONTA sẽ nói rõ tài liệu được gửi tới nhà cung cấp AI nào, để làm gì và lưu bao lâu; bạn xoá được tài liệu và kết quả."]
+  ["group", "ONTA tính phí theo người hay theo nhóm?", "Theo từng nhóm học tập. Khi nhóm trưởng nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền của gói – không phải mỗi người mua riêng. Gói nào cũng làm nhóm được; gói cao hơn giúp nhóm giải quyết việc khó hơn."],
+  ["card", "Thanh toán như thế nào?", "Nhóm trưởng bấm nâng cấp, chọn nhóm, gói và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật cho cả nhóm, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp."],
+  ["spark", "Trợ lý ONTA có phải trí tuệ nhân tạo không?", "Hiện tại chưa. Mọi tính năng ghi “Có ngay” chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Các mục ghi “Khi có AI” (tìm nguồn thật, đọc file PDF/Word, viết nháp có dấu vết nguồn) chưa dùng được; khi có, ONTA sẽ công bố hạn mức sử dụng."],
+  ["cal", "Hết hạn gói thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng miễn phí. Bài, nguồn, hồ sơ cứu tiến độ và nhật ký đóng góp không bị xoá chỉ vì ngừng trả tiền. Trước khi hết hạn 3 ngày, nhóm trưởng thấy lời nhắc gia hạn."],
+  ["shield", "Tài liệu của nhóm có an toàn không?", "Chỉ thành viên trong nhóm xem được bài và tài liệu của nhóm; quyền được kiểm tra trên máy chủ. Trước lần dùng AI đầu tiên (khi có), ONTA sẽ nói rõ tài liệu được gửi tới đâu, để làm gì và lưu bao lâu."]
 ];
 
 function StatusChip({ status }) {
   return <span className={`pr-chip s-${status}`}>{STATUS_LABEL[status]}</span>;
 }
-
-// Bán lợi ích, không liệt kê tính năng: mỗi gói 3 điều nhóm nhận được. Chi tiết tính năng nằm trong phần mở rộng.
-// Ba gói là ba mức hỗ trợ cùng MỘT hành trình bài nhóm (1 Tạo nhóm · 2 Phân công · 3 Thực hiện · 4 Cứu tiến độ · 5 Bàn giao & duyệt · 6 Hoàn thiện)
-const JOURNEY = { free: "Đủ cả hành trình: giao việc, làm, cứu tiến độ, bàn giao, duyệt – thao tác thủ công.", plus: "Dành cho người làm bài: viết phần của mình có nguồn, và tự cứu khi bị kẹt.", pro: "Dành cho nhóm trưởng: cứu nhiều phần cùng lúc, bàn giao đúng người, hoàn thiện bản nộp chung." };
-const BENEFITS = {
-  free: ["Giao việc rõ ai làm gì, hạn khi nào, đầu ra là gì; nộp – duyệt – sửa ở một nơi", "Cứu tiến độ: cảnh báo sớm có minh chứng, hồ sơ cứu có hạn phản hồi, bàn giao phải được người nhận đồng ý", "Nhật ký đóng góp có minh chứng, xuất báo cáo Word cho giảng viên"],
-  plus: ["Bị kẹt: thấy ngay phần bài còn thiếu ý nào và có kế hoạch làm tiếp theo từng ngày tới trước hạn", "Viết phần của mình có dàn ý theo đề tài, lưu nguồn, chèn trích dẫn APA; khung bản nháp chỉ dùng nguồn bạn đã lưu", "Tự kiểm tra 6 tiêu chí trước khi gửi duyệt; ôn thi cả nhóm và rà lỗi trình bày"],
-  pro: ["Nhiều phần cùng chậm: duyệt một phương án cứu, ONTA gửi việc tới từng người và theo dõi tới khi duyệt đạt", "Có người bỏ dở: ONTA đề xuất người nhận phù hợp và tự điền hồ sơ bàn giao – không mất phần đã làm", "Đối chiếu bài với từng yêu cầu đề bài, kiểm tra sẵn sàng nộp và xuất hồ sơ Word"]
-};
 const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
 function FeatureBox({ f }) {
   return (
     <div className={`pr-feat s-${f.status}`}>
       <div className="pr-feat-h"><b>{f.name}</b><StatusChip status={f.status} /></div>
+      {f.what && <p className="pz-what">{f.what}</p>}
       <ul>{f.bullets.map(([x, k]) => <li key={x} className={`k-${k}`}><span>{x}</span><em>{BULLET_TAG[k]}</em></li>)}</ul>
     </div>
   );
 }
+
+const PZ_ICON = {
+  group: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6m2 9c0-2-1-4-3-5",
+  layers: "M12 3 3 8l9 5 9-5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5",
+  shield: "M12 3 5 6v6c0 4 3 7.5 7 9 4-1.5 7-5 7-9V6l-7-3Zm-3 9 2 2 4-4",
+  bars: "M5 20V10m7 10V4m7 16v-7",
+  card: "M3 6h18v12H3V6Zm0 4h18M7 15h4",
+  spark: "M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18",
+  cal: "M4 6h16v14H4V6Zm0 4h16M8 3v4m8-4v4",
+  book: "M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2V5Zm16 0a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2V5Z",
+  trophy: "M8 4h8v5a4 4 0 0 1-8 0V4Zm-4 1h4v3a3 3 0 0 1-3-3Zm16 0h-4v3a3 3 0 0 0 3-3ZM12 13v4m-4 3h8",
+  folder: "M3 6h6l2 2h10v11H3V6Z",
+  chev: "m6 9 6 6 6-6"
+};
+const PzIc = ({ n, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PZ_ICON[n]} /></svg>;
+
+const CARDS = [
+  { id: "free", badge: "★ Miễn phí", lead: "Giữ nhóm đi đúng tiến độ.",
+    checks: ["Phân công công việc & người phụ trách", "Theo dõi tiến độ, cảnh báo sớm có minh chứng", "Báo khó khăn, hồ sơ cứu tiến độ (Rescue)", "Bàn giao có xác nhận, duyệt và yêu cầu sửa", "Ghi nhận minh chứng và nhật ký đóng góp"],
+    fit: "Nhóm cần quản lý bài tập, deadline và trách nhiệm của mỗi người." },
+  { id: "plus", badge: "Hỗ trợ làm bài", lead: "Bàn làm bài thông minh – không biết bắt đầu từ đâu? ONTA hỗ trợ từng bước.",
+    checks: ["Gợi ý dàn ý theo đề tài và loại phần", "Lưu nguồn, chèn trích dẫn APA", "Khung bản nháp chỉ từ nguồn bạn đã lưu", "Tự kiểm tra 6 tiêu chí trước khi gửi duyệt", "Bị kẹt: kế hoạch làm tiếp từng ngày (Rescue Assist)"],
+    fit: "Thành viên được giao phần khó, chưa biết bắt đầu, cần dàn ý và nguồn để viết." },
+  { id: "pro", badge: "Cho đồ án nhóm", lead: "Hoàn thiện bài nhóm – từ những phần việc riêng lẻ đến bản nộp cuối cùng.",
+    checks: ["Đối chiếu bài với yêu cầu đề bài và rubric", "Phát hiện phần còn thiếu, giao việc bổ sung đúng người", "Đề xuất người nhận bàn giao khi có người bỏ dở", "Cứu nhiều phần cùng lúc (Rescue Mission)", "Kiểm tra sẵn sàng nộp, xuất Word từ phần đã duyệt"],
+    fit: "Nhóm trưởng cần kiểm soát yêu cầu, xử lý phần bỏ dở và chuẩn bị bản nộp cuối." }
+];
+
+// Bảng so sánh: [nhóm, [tên, gói thấp nhất có]]
+const COMPARE = [
+  ["folder", "Quản lý nhóm & tiến độ", [
+    ["Tạo nhóm và mời thành viên", "free"], ["Phân công công việc & người phụ trách", "free"], ["Theo dõi tiến độ, cảnh báo sớm có minh chứng", "free"],
+    ["Báo khó khăn, hồ sơ cứu tiến độ có hạn phản hồi", "free"], ["Bàn giao có xác nhận, duyệt và yêu cầu sửa", "free"], ["Nhật ký đóng góp có minh chứng, xuất báo cáo Word", "free"]]],
+  ["book", "Hỗ trợ làm bài (Bàn làm bài)", [
+    ["Gợi ý dàn ý theo đề tài và chia nhỏ phần bài", "plus"], ["Lưu nguồn tài liệu, chèn trích dẫn APA", "plus"], ["Khung bản nháp ghép từ nguồn đã lưu – không bịa nguồn", "plus"],
+    ["Tự kiểm tra trước khi gửi duyệt (độ dài, chỗ trống, dàn ý, trích dẫn, câu dài)", "plus"], ["Bị kẹt: kế hoạch làm tiếp từng ngày (Rescue Assist)", "plus"], ["Ôn thi cả nhóm, rà lỗi trình bày, thư viện tài liệu nhóm", "plus"]]],
+  ["trophy", "Hoàn thiện & nộp bài nhóm", [
+    ["Đối chiếu yêu cầu đề bài và rubric", "pro"], ["Phát hiện phần còn thiếu, giao việc bổ sung đúng người", "pro"], ["Đề xuất người nhận bàn giao, tự điền hồ sơ bàn giao", "pro"],
+    ["Cứu nhiều phần cùng lúc (Rescue Mission)", "pro"], ["Góp ý của giảng viên thành việc sửa cho đúng người", "pro"], ["Kiểm tra sẵn sàng nộp, xuất Word từ nội dung đã duyệt", "pro"]]]
+];
+const RANK = { free: 0, plus: 1, pro: 2 };
 
 export function PricingPage() {
   const { user, backend } = useApp();
   const canBuy = isPaymentEnabled || backend?.mode === "demo";
   const feats = publicFeatures();
   const [open, setOpen] = useState(0);
+  const [allFaq, setAllFaq] = useState(false);
+  const scrollTo = id => () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const start = user ? go(`/app/${getSpace()}`) : go("/auth/education?tab=signup");
-  const plans = [
-    { t: TIERS.free, cta: user ? "Đang dùng – miễn phí" : "Bắt đầu miễn phí", ok: true },
-    { t: TIERS.plus, lead: "Toàn bộ Free, thêm:", feats: feats.filter(f => f.tier === "plus"), hot: true },
-    { t: TIERS.pro, lead: "Toàn bộ Free và Plus, thêm:", feats: feats.filter(f => f.tier === "pro") }
-  ];
-  const rows = [
-    ["Education, Work, Family", "free"], ["Tạo nhóm, giao việc, nộp – duyệt, đóng góp", "free"], ["Cứu tiến độ đầy đủ", "free"], ["Pomodoro, kỳ thi, GPA", "free"],
-    ...feats.map(f => [f.name, f.tier, f.status, f.what])
-  ];
-  const has = (need, col) => TIERS[col].rank >= TIERS[need].rank;
+  const buy = tier => (user ? go(`/thanh-toan?tier=${tier}`) : go("/auth/education?tab=signup"));
+  const cta = id => id === "free"
+    ? <button className="pz-btn ghost" onClick={start}>{user ? "Vào ứng dụng →" : "Bắt đầu miễn phí →"}</button>
+    : canBuy ? <button className={`pz-btn ${id}`} onClick={buy(id)}>{user ? `Nâng cấp ${TIERS[id].name} →` : `Khám phá ${TIERS[id].name} →`}</button>
+      : <button className={`pz-btn ${id}`} disabled>Sắp mở thanh toán</button>;
+  const faqs = allFaq ? PRICING_FAQ : PRICING_FAQ.slice(0, 4);
+
   return (
-    <div className="pg pg-pricing">
+    <div className="pg pg-pricing pz">
       <TopBar space="pricing" />
-      <section className="pr-hero pg-wrap">
-        <span className="pg-eyebrow">BẢNG GIÁ</span>
-        <h1>Gói nào cũng làm nhóm được.</h1>
-        <p>Gói cao hơn giải quyết công việc phức tạp hơn – không phải được thêm người. Gói gắn theo từng nhóm, mọi thành viên dùng chung.</p>
-        <div className="home-cta"><button className="pg-btn ghost lg" onClick={go("/demo")}>🎬 Xem demo từng gói với dữ liệu mẫu</button></div>
-      </section>
 
-      <section className="pg-wrap pr-cards">
-        {plans.map(({ t, lead, feats: fs, cta, ok, hot }) => (
-          <div key={t.id} className={`pr-card ${t.id} ${hot ? "hot" : ""}`}>
-            <div className="pr-card-h"><b>ONTA {t.name}</b>{ok ? <span className="pr-tag free">Miễn phí</span> : hot ? <span className="pr-tag">Gói nâng cấp thứ nhất</span> : <span className="pr-tag pro">Cho đồ án nhóm</span>}</div>
-            <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>/nhóm/tháng</small></> : <>0đ<small>mãi mãi</small></>}</div>
-            <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
-            <p className="pr-journey">{JOURNEY[t.id]}</p>
-            <ul className="pr-benefits">{BENEFITS[t.id].map(x => <li key={x}>{x}</li>)}</ul>
-            {!ok && <p className="pr-status">Mọi mục ghi “Có ngay” đều dùng được hôm nay – chạy bằng quy tắc trên dữ liệu nhóm bạn nhập (chưa phải AI). Mục “Khi có AI” chưa dùng được.</p>}
-            <details className="pr-extra">
-              <summary>{ok ? "Xem tính năng" : `Xem tính năng và trạng thái (${fs.length})`}</summary>
-              {lead && <small className="pr-lead">{lead}</small>}
-              {t.items && <ul>{t.items.map(x => <li key={x}><span>{x}</span></li>)}</ul>}
-              {fs && fs.map(f => <FeatureBox key={f.id} f={f} />)}
-            </details>
-            {ok
-              ? <button className="pg-btn solid lg" onClick={start}>{cta} →</button>
-              : canBuy
-                ? <button className="pg-btn solid lg" onClick={go(user ? `/thanh-toan?tier=${t.id}` : "/auth/education?tab=signup")}>{user ? `Nâng cấp ${t.name}` : "Đăng ký để nâng cấp"} →</button>
-                : <button className="pg-btn ghost lg" disabled>Sắp mở thanh toán</button>}
-          </div>
-        ))}
-      </section>
-
-      <details className="pg-wrap pr-table-w pr-compare">
-        <summary><h2>So sánh chi tiết các gói</h2><span>Bấm để mở</span></summary>
-        <table className="pr-table">
-          <thead><tr><th>Năng lực</th><th>Free</th><th>Plus</th><th>Pro</th></tr></thead>
-          <tbody>
-            {rows.map(([name, need, st, what]) => (
-              <tr key={name}>
-                <td><b>{name}</b>{st && <StatusChip status={st} />}{what && <small>{what}</small>}</td>
-                {["free", "plus", "pro"].map(c => <td key={c} className="pr-cell">{has(need, c) ? "✓" : "—"}</td>)}
-              </tr>
+      <section className="pz-hero pg-wrap">
+        <div className="pz-hero-t">
+          <span className="pz-eyebrow">BẢNG GIÁ ONTA</span>
+          <h1>Mọi gói đều làm nhóm được.</h1>
+          <p className="pz-sub">Gói cao hơn giúp nhóm giải quyết những công việc khó hơn.</p>
+          <p className="pz-desc">Từ phân công nhiệm vụ, theo dõi tiến độ đến hỗ trợ làm bài và hoàn thiện bản nộp, ONTA đồng hành cùng nhóm trong từng giai đoạn.</p>
+          <div className="pz-facts"><span><PzIc n="group" /> Giá theo nhóm</span><i>•</i><span><PzIc n="layers" /> Dùng chung quyền</span><i>•</i><span><PzIc n="shield" /> Dữ liệu an toàn</span></div>
+          <div className="pz-hero-a"><button className="pz-btn dark" onClick={scrollTo("pz-plans")}>Khám phá các gói →</button><button className="pz-btn outline" onClick={scrollTo("pz-compare")}><PzIc n="bars" size={18} /> So sánh chi tiết</button></div>
+        </div>
+        <div className="pz-hero-art" aria-hidden="true">
+          <div className="pz-screen">
+            <div className="pz-screen-bar"><i /><i /><i /></div>
+            {[["Mở đầu", "Đã duyệt", "ok"], ["Thực trạng", "Chờ duyệt", "wait"], ["Giải pháp", "Đang viết", "doing"], ["Kết luận", "Đã duyệt", "ok"]].map(([t, s, k]) => (
+              <div key={t} className={`pz-line ${k}`}><b>{k === "ok" ? "✓" : ""}</b><span>{t}</span><em>{s}</em></div>
             ))}
-          </tbody>
-        </table>
-        <p className="pr-note">“Có ngay” = dùng được ở bản thử nghiệm hiện tại. “Đang làm” = đang xây, chưa dùng được. “Khi có AI” = phần tự động sẽ có khi ONTA tích hợp AI. “Sắp phát triển” và “Phát triển sau” = chưa dùng được. Giá trên là giá dự kiến; hạn mức xử lý AI sẽ công bố khi có AI.</p>
-      </details>
-
-      <section className="pg-wrap pr-faq">
-        <h2>Câu hỏi thường gặp</h2>
-        {PRICING_FAQ.map(([q, a], i) => (
-          <div key={q} className={`pg-faq ${open === i ? "on" : ""}`}>
-            <button onClick={() => setOpen(open === i ? -1 : i)}><b>{q}</b><span>{open === i ? "−" : "+"}</span></button>
-            {open === i && <p>{a}</p>}
           </div>
+          <span className="pz-doc">W</span>
+        </div>
+      </section>
+
+      <section className="pg-wrap pz-plans" id="pz-plans">
+        <h2>Chọn gói phù hợp với nhóm của bạn</h2>
+        <div className="pz-cards">
+          {CARDS.map(c => {
+            const t = TIERS[c.id];
+            return (
+              <div key={c.id} className={`pz-card ${c.id}`}>
+                <div className="pz-card-h"><b>ONTA {t.name}</b><span className={`pz-badge ${c.id}`}>{c.badge}</span></div>
+                <div className="pz-price">{t.price ? <>{formatVnd(t.price)}<small> /nhóm /tháng</small></> : <>0đ<small> /mãi mãi</small></>}</div>
+                <p className="pz-lead">{c.lead}</p>
+                <ul className="pz-checks">{c.checks.map(x => <li key={x}>{x}</li>)}</ul>
+                <div className="pz-fit"><b><PzIc n="group" size={16} /> Phù hợp khi:</b><p>{c.fit}</p></div>
+                {cta(c.id)}
+              </div>
+            );
+          })}
+        </div>
+        <p className="pz-note">Mọi mục trong thẻ đều dùng được hôm nay, chạy bằng quy tắc trên dữ liệu nhóm bạn nhập (chưa phải AI).</p>
+      </section>
+
+      <section className="pg-wrap pz-pick">
+        <h2>Nhóm bạn nên<br />chọn gói nào?</h2>
+        {[["group", "Chỉ cần quản lý bài nhóm?", "free"], ["book", "Cần hỗ trợ viết phần bài, lưu nguồn?", "plus"], ["trophy", "Cần hoàn thiện và nộp bài nhóm chuyên nghiệp?", "pro"]].map(([ic, q, id]) => (
+          <div key={id} className={`pz-pick-c ${id}`}><span className="pz-pick-ic"><PzIc n={ic} size={28} /></span><p>{q}</p>
+            <button className={`pz-pill ${id}`} onClick={id === "free" ? start : canBuy ? buy(id) : scrollTo("pz-plans")}>Chọn {TIERS[id].name}</button></div>
         ))}
       </section>
-      <Foot />
+
+      <section className="pg-wrap pz-compare" id="pz-compare">
+        <h2>So sánh chi tiết các gói</h2>
+        <div className="pz-table-w">
+          <table className="pz-table">
+            <thead><tr><th>Tính năng</th>{["free", "plus", "pro"].map(id => <th key={id} className={id}><b>{TIERS[id].name}</b><small>{TIERS[id].price ? `${formatVnd(TIERS[id].price)}/nhóm` : "0đ"}</small></th>)}</tr></thead>
+            <tbody>
+              {COMPARE.map(([ic, group, rows]) => [
+                <tr key={group} className="pz-group"><td colSpan={4}><PzIc n={ic} size={18} /> {group}</td></tr>,
+                ...rows.map(([name, need]) => (
+                  <tr key={name}><td>{name}</td>{["free", "plus", "pro"].map(id => <td key={id} className={`pz-cell ${id}`}>{RANK[id] >= RANK[need] ? <span className="pz-yes" aria-label="Có">✓</span> : <span className="pz-no" aria-label="Không">–</span>}</td>)}</tr>
+                ))
+              ])}
+            </tbody>
+          </table>
+        </div>
+        <details className="pz-more">
+          <summary>Xem chi tiết và trạng thái từng tính năng trả phí ({feats.length})</summary>
+          <p className="pz-what">“Có ngay” = dùng được hôm nay. “Khi có AI” = chưa dùng được, sẽ có khi ONTA tích hợp AI.</p>
+          <div className="pz-more-g">{feats.map(f => <div key={f.id}><small className={`pz-badge ${f.tier}`}>{TIERS[f.tier].name}</small><FeatureBox f={f} /></div>)}</div>
+        </details>
+      </section>
+
+      <section className="pg-wrap pz-faq" id="pz-faq">
+        <div className="pz-faq-h"><h2>Câu hỏi thường gặp</h2>{PRICING_FAQ.length > 4 && <button className="pz-link" onClick={() => setAllFaq(a => !a)}>{allFaq ? "Thu gọn" : "Xem tất cả câu hỏi →"}</button>}</div>
+        <div className="pz-faq-g">
+          {faqs.map(([ic, q, a], i) => (
+            <div key={q} className={`pz-q ${open === i ? "on" : ""}`}>
+              <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}><span className="pz-q-ic"><PzIc n={ic} /></span><b>{q}</b><PzIc n="chev" size={18} /></button>
+              {open === i && <p>{a}</p>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="pz-foot">
+        <div className="pg-wrap pz-foot-in">
+          <div><Logo height={30} /><p>Làm việc nhóm rõ ràng hơn.<br />Hoàn thành công việc chủ động hơn.</p></div>
+          <div><b>Sản phẩm</b>{SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name}</a>)}<a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a></div>
+          <div><b>Hỗ trợ</b><a href="#/demo" onClick={go("/demo")}>Hướng dẫn sử dụng</a><a href="#pz-faq" onClick={e => { e.preventDefault(); scrollTo("pz-faq")(); }}>Câu hỏi thường gặp</a></div>
+          <div><b>Tài khoản</b><a href="#/auth/education" onClick={go("/auth/education?tab=signin")}>Đăng nhập</a><a href="#/auth/education?tab=signup" onClick={go("/auth/education?tab=signup")}>Tạo tài khoản</a></div>
+        </div>
+        <div className="pg-wrap pz-copy">© 2026 ONTA – Dự án phát triển bởi nhóm sinh viên.</div>
+      </footer>
     </div>
   );
 }
