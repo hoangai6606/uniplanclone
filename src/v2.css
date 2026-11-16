@@ -1313,3 +1313,4 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .mt-gap p { margin: 6px 0 0; } .mt-note { grid-column: 1 / -1; }
 @media (max-width: 640px) { .mt-step { grid-template-columns: minmax(0, 1fr); } }
 .notif-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .notif-head button { border: 0; background: none; color: #2453d6; font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 2px 4px; }
+.pr-card .pr-extra > ul li { flex-wrap: nowrap; align-items: flex-start; line-height: 1.5; } .pr-card .pr-extra > ul li span { flex: 1; }

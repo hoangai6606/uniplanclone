@@ -350,11 +350,11 @@ function StatusChip({ status }) {
 
 // Bán lợi ích, không liệt kê tính năng: mỗi gói 3 điều nhóm nhận được. Chi tiết tính năng nằm trong phần mở rộng.
 // Ba gói là ba mức hỗ trợ cùng MỘT hành trình bài nhóm (1 Tạo nhóm · 2 Phân công · 3 Thực hiện · 4 Cứu tiến độ · 5 Bàn giao & duyệt · 6 Hoàn thiện)
-const JOURNEY = { free: "Bước 1–5: quản lý, thực hiện, cứu tiến độ, bàn giao và duyệt bằng công cụ cơ bản.", plus: "Nâng cấp bước 3 – ngay trong nhiệm vụ được giao.", pro: "Nâng cấp bước 4–6 – trong dự án của cả nhóm." };
+const JOURNEY = { free: "Đủ cả hành trình: giao việc, làm, cứu tiến độ, bàn giao, duyệt – thao tác thủ công.", plus: "Dành cho người làm bài: viết phần của mình có nguồn, và tự cứu khi bị kẹt.", pro: "Dành cho nhóm trưởng: cứu nhiều phần cùng lúc, bàn giao đúng người, hoàn thiện bản nộp chung." };
 const BENEFITS = {
-  free: ["Giao việc rõ ai làm gì, hạn khi nào, cần bàn giao gì", "Gặp khó khăn thì báo ngay trong nhiệm vụ – nhóm trưởng hỗ trợ hoặc chuyển người có xác nhận", "Nộp, duyệt, sửa bài ở một nơi và giữ đóng góp từng người"],
-  plus: ["Trợ lý trong phần bài: gợi ý dàn ý theo đề tài, lưu nguồn và trích dẫn APA", "Khung bản nháp ghép từ đúng nguồn bạn đã lưu – không bịa nguồn", "Tóm tắt và tự kiểm tra trước khi gửi duyệt; Hỏi ONTA về bài nhóm"],
-  pro: ["Đối chiếu yêu cầu đề bài với từng phần – chỉ ra phần còn thiếu", "Hồ sơ bàn giao tự tổng hợp khi có người bỏ dở", "Kiểm tra trước khi nộp và xuất Word chỉ phần đã duyệt"]
+  free: ["Giao việc rõ ai làm gì, hạn khi nào, đầu ra là gì; nộp – duyệt – sửa ở một nơi", "Cứu tiến độ: cảnh báo sớm có minh chứng, hồ sơ cứu có hạn phản hồi, bàn giao phải được người nhận đồng ý", "Nhật ký đóng góp có minh chứng, xuất báo cáo Word cho giảng viên"],
+  plus: ["Bị kẹt: thấy ngay phần bài còn thiếu ý nào và có kế hoạch làm tiếp theo từng ngày tới trước hạn", "Viết phần của mình có dàn ý theo đề tài, lưu nguồn, chèn trích dẫn APA; khung bản nháp chỉ dùng nguồn bạn đã lưu", "Tự kiểm tra 6 tiêu chí trước khi gửi duyệt; ôn thi cả nhóm và rà lỗi trình bày"],
+  pro: ["Nhiều phần cùng chậm: duyệt một phương án cứu, ONTA gửi việc tới từng người và theo dõi tới khi duyệt đạt", "Có người bỏ dở: ONTA đề xuất người nhận phù hợp và tự điền hồ sơ bàn giao – không mất phần đã làm", "Đối chiếu bài với từng yêu cầu đề bài, kiểm tra sẵn sàng nộp và xuất hồ sơ Word"]
 };
 const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
 function FeatureBox({ f }) {
@@ -400,7 +400,7 @@ export function PricingPage() {
             <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
             <p className="pr-journey">{JOURNEY[t.id]}</p>
             <ul className="pr-benefits">{BENEFITS[t.id].map(x => <li key={x}>{x}</li>)}</ul>
-            {!ok && <p className="pr-status">Trợ lý chạy bằng quy tắc trên dữ liệu nhóm (chưa phải AI). Xem trạng thái từng phần bên dưới.</p>}
+            {!ok && <p className="pr-status">Mọi mục ghi “Có ngay” đều dùng được hôm nay – chạy bằng quy tắc trên dữ liệu nhóm bạn nhập (chưa phải AI). Mục “Khi có AI” chưa dùng được.</p>}
             <details className="pr-extra">
               <summary>{ok ? "Xem tính năng" : `Xem tính năng và trạng thái (${fs.length})`}</summary>
               {lead && <small className="pr-lead">{lead}</small>}

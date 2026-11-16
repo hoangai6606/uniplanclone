@@ -17,7 +17,8 @@ export const TIERS = {
       "Quản lý bài tập cá nhân và nhóm, lịch và deadline",
       "Tạo nhóm, giao việc có đầu ra, nộp minh chứng – nhóm trưởng duyệt",
       "Theo dõi đóng góp từng người, in bảng đóng góp",
-      "Cứu tiến độ đầy đủ: dự báo ngày về đích, chia lại việc, cắt bớt phạm vi, thư xin gia hạn",
+      "Cứu tiến độ đầy đủ: cảnh báo sớm có minh chứng, hồ sơ cứu, bàn giao có xác nhận, chia lại việc, cắt bớt phạm vi, thư xin gia hạn",
+      "Nhật ký đóng góp có minh chứng, phản hồi ghi công, xuất báo cáo Word",
       "Pomodoro, đếm ngược kỳ thi, lên lịch ôn, tính GPA và mục tiêu điểm",
       "Không gian Work và Family"
     ]
@@ -25,7 +26,7 @@ export const TIERS = {
   plus: {
     id: "plus", name: "Plus", rank: 1, price: 29000, tagline: "Nhận việc khó, có công cụ để bắt đầu và làm ra bài.",
     audience: "Thành viên nhận phần bài khó, chưa biết bắt đầu từ đâu hoặc chưa có nguồn.",
-    value: "Mở đúng phần bài bạn được giao. ONTA giúp bạn tìm nguồn, chuẩn bị nội dung và hoàn thiện để nộp."
+    value: "Mở đúng phần bài bạn được giao: có dàn ý, lưu nguồn và trích dẫn, tự kiểm tra trước khi nộp; khi kẹt có kế hoạch làm tiếp từng ngày."
   },
   pro: {
     id: "pro", name: "Pro", rank: 2, price: 79000, tagline: "Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung.",
@@ -40,30 +41,38 @@ export const STATUS_LABEL = { live: "Đang hoạt động", beta: "Thử nghiệ
 // Mỗi dòng mô tả: [nội dung, "now" = dùng được ngay | "soon" = đang làm | "ai" = khi có AI]
 // extra: công cụ kèm theo, không phải giá trị chính của gói (docs/GOI_DICH_VU.md)
 export const FEATURES = [
-  { id: "work_desk", tier: "plus", order: 1, status: "beta", name: "Bàn làm bài",
-    what: "Viết phần bài ngay trong nhiệm vụ, lưu nguồn, chèn trích dẫn, tự kiểm tra rồi nộp theo quy trình nộp – duyệt.",
-    bullets: [["Viết bài và lưu nguồn ngay trong nhiệm vụ", "now"], ["Chèn trích dẫn, biết thông tin nào đến từ nguồn nào", "now"], ["Kiểm tra phần của tôi: Sẵn sàng gửi duyệt, Cần bổ sung hoặc Cần người kiểm tra", "now"], ["Hiểu phần bài trong bối cảnh đề tài", "ai"], ["Tìm nguồn thật, trích thông tin kèm vị trí trong tài liệu", "ai"], ["Tạo bản nháp có dấu vết nguồn", "ai"]] },
-  { id: "study_engine", tier: "plus", order: 5, status: "beta", extra: true, name: "Exam Mission – Ôn thi thông minh",
-    what: "Cả nhóm góp chung ngân hàng câu hỏi có nguồn; mỗi người làm bài chẩn đoán, có sổ lỗi sai riêng, luyện lại đúng điểm yếu và tự lên lịch ôn chủ đề yếu.",
-    bullets: [["Ngân hàng câu hỏi chung của nhóm, mỗi câu kèm nguồn tài liệu", "now"], ["Bài chẩn đoán – tìm chủ đề chưa vững của từng người", "now"], ["Dán ghi chú / tài liệu, đánh dấu từ khoá → tự tạo câu hỏi điền khuyết", "now"], ["Giải thích lỗi sai theo nguồn, luyện lại đúng câu đã sai", "now"], ["Chủ đề yếu → nhiệm vụ ôn trước ngày thi, Lịch, Pomodoro", "now"], ["Tải tài liệu, ONTA tự tạo câu hỏi kèm đoạn trích căn cứ", "ai"]] },
-  { id: "group_delivery", tier: "pro", order: 2, status: "beta", name: "Hoàn thiện bài nhóm",
-    what: "Tiếp nhận phần bị bỏ dở, biến góp ý của giảng viên thành việc sửa, ghép bài và lập bảng lỗi cuối.",
-    bullets: [["Bàn giao cứu bài: đóng gói bản nháp, nguồn, phần còn thiếu cho người tiếp nhận", "now"], ["Góp ý của giảng viên thành việc sửa cho đúng người", "now"], ["Ghép các phần ra Word, đánh số lại trích dẫn, kèm bảng lỗi cuối", "now"], ["Nhận xét trước khi nhóm trưởng duyệt: chỉ đúng chỗ dang dở, thiếu nguồn, lệch phạm vi", "now"], ["Đọc hiểu chất lượng nội dung, phát hiện số liệu mâu thuẫn giữa các phần", "ai"]] },
-  { id: "requirement_checker", tier: "pro", order: 3, status: "beta", name: "Requirement Checker – Kiểm tra yêu cầu bài tập",
-    what: "Tách đề bài/rubric thành checklist, gắn yêu cầu với việc và bài nộp; yêu cầu còn thiếu thành việc bổ sung cho đúng người → nộp → nhóm trưởng duyệt → kiểm tra lại.",
-    bullets: [["Dán đề bài, rubric – hoặc mở thẳng từ đề tài của giảng viên – tách thành checklist", "now"], ["Gắn từng yêu cầu với việc và bài nộp làm bằng chứng", "now"], ["Yêu cầu còn thiếu → việc bổ sung cho đúng thành viên → duyệt → kiểm tra lại", "now"], ["Bảng đối chiếu sao chép được để đưa vào báo cáo", "now"], ["Đọc bài làm, tự đối chiếu và phát hiện số liệu mâu thuẫn", "ai"]] },
-  { id: "document_repair", tier: "plus", order: 6, status: "beta", extra: true, name: "Document Repair – Sửa và cải thiện tài liệu",
-    what: "Rà bài trước khi nộp: đánh dấu đoạn cần sửa, giải thích lý do, chấp nhận hoặc bỏ qua từng đề xuất, giữ bản gốc.",
-    bullets: [["Rà khoảng trắng, dấu câu, viết tắt, lặp từ, chữ đầu câu", "now"], ["Chỉ ra câu quá dài, văn nói, thiếu dấu đóng, câu trùng khi ghép bài", "now"], ["Chấp nhận/bỏ qua từng đề xuất, giữ bản gốc", "now"], ["Viết lại diễn đạt, phát hiện nội dung thiếu rõ ràng", "ai"]] },
-  { id: "library", tier: "plus", order: 7, status: "beta", extra: true, name: "Learning Library – Thư viện học tập",
-    what: "Cả nhóm góp tài liệu vào một nơi; đặt câu hỏi, ONTA chỉ ra đúng đoạn và nguồn; nói rõ khi không tìm thấy bằng chứng.",
-    bullets: [["Tài liệu chung của nhóm, sắp theo chủ đề, kèm nguồn", "now"], ["Hỏi bằng câu thường, gõ không dấu cũng được – chỉ ra đúng đoạn trong tài liệu", "now"], ["Nói rõ khi không tìm thấy, không đoán", "now"], ["Tóm tắt câu trả lời từ các đoạn tìm được; đọc file PDF, Word", "ai"]] },
-  { id: "project_studio", tier: "pro", order: 4, status: "beta", name: "Project Studio – Phòng hoàn thiện đồ án",
-    what: "Kiểm tra sẵn sàng nộp (việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp), dàn ý báo cáo từ các phần đã duyệt và xuất hồ sơ đồ án ra Word.",
-    bullets: [["Kiểm tra sẵn sàng nộp – mục chưa ổn chỉ thẳng tới việc và người cần xử lý", "now"], ["Sắp dàn ý báo cáo từ các phần đã duyệt", "now"], ["Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp", "now"], ["Phát hiện trùng lặp, chưa nhất quán giữa các phần", "ai"], ["Tạo slide PowerPoint chỉnh sửa được", "ai"]] },
-  { id: "change_control", tier: "pro", order: 8, status: "beta", extra: true, name: "Change Control – Kiểm soát thay đổi",
-    what: "Sổ số liệu chung của nhóm: khi một số đổi, ONTA tìm các phần còn dùng số cũ, giao việc cập nhật đúng người và lưu lịch sử phiên bản.",
-    bullets: [["Sổ số liệu chung: giá trị, nguồn, phần nào đang dùng", "now"], ["Số đổi → tìm việc, bài nộp, tài liệu trong ONTA còn số cũ", "now"], ["Giao việc cập nhật đúng người, theo dõi tới khi xong", "now"], ["Lịch sử phiên bản: ai đổi, khi nào, vì sao", "now"], ["Đọc file báo cáo, slide để tìm chỗ bị ảnh hưởng", "ai"]] }
+  // ===================== PLUS – cho thành viên làm phần bài của mình =====================
+  { id: "rescue_assist", tier: "plus", order: 1, status: "live", name: "Cứu phần bài đang kẹt (Rescue Assist)",
+    what: "Dùng khi bạn bấm “Gặp khó khăn” ở một việc. Ngay trong hồ sơ cứu, ONTA chỉ ra phần bài còn thiếu gì và lên lịch làm tiếp cho bạn.",
+    bullets: [["Thấy dàn ý phần của mình: ý nào đã có trong bản nháp (✓), ý nào còn thiếu", "now"], ["Nhận kế hoạch làm tiếp có ngày cụ thể tới trước hạn, theo đúng lý do bạn kẹt (thiếu nguồn, bị yêu cầu sửa…)", "now"], ["Biết ý nào chưa có nguồn phù hợp; tự kiểm tra 6 tiêu chí trước khi nộp", "now"], ["Lưu kế hoạch vào hồ sơ để nhóm trưởng theo dõi; đo được bạn mất bao lâu từ lúc báo kẹt tới lúc nộp", "now"]] },
+  { id: "work_desk", tier: "plus", order: 2, status: "beta", name: "Bàn làm bài – viết phần của mình có nguồn",
+    what: "Mở từ việc được giao hoặc từ Tài liệu chung. Viết, lưu nguồn, chèn trích dẫn và tự kiểm tra ở cùng một chỗ.",
+    bullets: [["Bấm “Gợi ý dàn ý” → có dàn ý theo đề tài và loại phần (Mở đầu, Thực trạng, Giải pháp, Kết luận…)", "now"], ["Lưu nguồn (tên, tác giả, năm, đoạn trích) → chèn trích dẫn [1], tự tạo danh mục tài liệu tham khảo APA", "now"], ["Bấm “Khung bản nháp” → ghép đúng đoạn trích từ nguồn bạn đã lưu vào từng ý; ý chưa có nguồn để trống, không bịa nguồn", "now"], ["Tự kiểm tra: độ dài, chỗ còn trống, bám dàn ý, có trích dẫn, câu quá dài → “Sẵn sàng gửi duyệt” hoặc “Cần bổ sung”", "now"], ["Hỏi ONTA về bài nhóm (“Phần nào chưa xong?”, “Ai đang trễ?”) – trả lời từ dữ liệu nhóm", "now"], ["Đọc hiểu đề tài, tìm nguồn thật trên mạng, viết nháp có dấu vết nguồn", "ai"]] },
+  { id: "study_engine", tier: "plus", order: 6, status: "beta", extra: true, name: "Ôn thi cả nhóm (Exam Mission)",
+    what: "Cả nhóm góp câu hỏi chung, mỗi người làm bài chẩn đoán và ôn đúng phần mình còn yếu.",
+    bullets: [["Ngân hàng câu hỏi chung của nhóm, câu nào cũng ghi rõ lấy từ tài liệu nào", "now"], ["Dán ghi chú, đánh dấu từ khoá **như thế này** → tự tạo câu hỏi điền khuyết", "now"], ["Làm bài chẩn đoán → biết chủ đề nào mình chưa vững; làm sai thì xem giải thích theo nguồn và luyện lại đúng câu đó", "now"], ["Chủ đề yếu tự thành việc ôn trước ngày thi, hiện trong Lịch và Pomodoro", "now"], ["Tải file tài liệu, ONTA tự tạo câu hỏi kèm đoạn trích căn cứ", "ai"]] },
+  { id: "document_repair", tier: "plus", order: 7, status: "beta", extra: true, name: "Rà lỗi trình bày trước khi nộp",
+    what: "Dán bài vào, ONTA đánh dấu từng chỗ nên sửa và nói lý do; bạn tự chọn sửa hay bỏ qua, bản gốc được giữ.",
+    bullets: [["Bắt lỗi khoảng trắng, dấu câu, viết tắt, lặp từ, quên viết hoa đầu câu", "now"], ["Chỉ ra câu quá dài, văn nói, thiếu dấu đóng ngoặc, câu bị trùng khi ghép bài", "now"], ["Chấp nhận / bỏ qua từng đề xuất, giữ nguyên bản gốc", "now"], ["Viết lại câu diễn đạt chưa rõ", "ai"]] },
+  { id: "library", tier: "plus", order: 8, status: "beta", extra: true, name: "Thư viện tài liệu nhóm – hỏi là tìm đúng đoạn",
+    what: "Cả nhóm góp tài liệu vào một chỗ; gõ câu hỏi bằng lời thường, ONTA chỉ ra đúng đoạn và nguồn.",
+    bullets: [["Tài liệu chung của nhóm, sắp theo chủ đề, ghi rõ nguồn", "now"], ["Hỏi bằng câu thường, gõ không dấu cũng được – ONTA chỉ ra đúng đoạn trong tài liệu", "now"], ["Không tìm thấy thì nói rõ là không có, không đoán", "now"], ["Tóm tắt câu trả lời từ nhiều đoạn; đọc trực tiếp file PDF, Word", "ai"]] },
+  // ===================== PRO – cho nhóm trưởng đưa cả nhóm tới bản nộp cuối =====================
+  { id: "rescue_mission", tier: "pro", order: 3, status: "live", name: "Cứu nhiều phần cùng lúc (Rescue Mission)",
+    what: "Dùng khi bài nộp chung đang nguy cơ vì nhiều phần cùng chậm. Nhóm trưởng duyệt một phương án, ONTA gửi việc tới từng người và theo dõi tới khi xong.",
+    bullets: [["ONTA gom các việc nguy cơ cao, hồ sơ cứu đang mở và việc đang chặn việc khác", "now"], ["Mỗi việc có phương án kèm lý do: giữ người làm + hỗ trợ / bàn giao cho ai / tạm gác / duyệt ngay", "now"], ["Nhóm trưởng sửa và duyệt một lần → ONTA gửi yêu cầu; bàn giao chỉ có hiệu lực khi người nhận đồng ý", "now"], ["Theo dõi Mission #M-001: x/y việc đã xong; chỉ kết thúc khi từng việc được duyệt đạt, tạm gác hoặc đóng có lý do", "now"]] },
+  { id: "group_delivery", tier: "pro", order: 4, status: "beta", name: "Bàn giao và hoàn thiện bài nhóm",
+    what: "Khi có người bỏ dở hoặc bài bị góp ý, Pro giúp chọn đúng người nhận, không mất phần đã làm và sửa đúng chỗ.",
+    bullets: [["Đề xuất người nhận bàn giao phù hợp: từng làm việc tương tự đã được duyệt, còn thời gian, đã hỗ trợ chính việc này (chỉ là đánh giá, không bảo đảm)", "now"], ["Tự điền hồ sơ bàn giao từ bài đang viết: phần đã xong, ý còn thiếu, yêu cầu chưa đáp ứng", "now"], ["Dán góp ý của giảng viên → thành việc sửa giao cho đúng người", "now"], ["Ghép các phần ra file Word, đánh số lại trích dẫn, kèm bảng lỗi cuối", "now"], ["Nhận xét trước khi nhóm trưởng duyệt: chỉ đúng chỗ còn dang dở, thiếu nguồn, lệch phạm vi", "now"], ["Đọc hiểu nội dung, phát hiện số liệu mâu thuẫn giữa các phần", "ai"]] },
+  { id: "requirement_checker", tier: "pro", order: 5, status: "beta", name: "Kiểm tra bài có đáp ứng đề bài",
+    what: "Dán đề bài / rubric, ONTA tách thành từng yêu cầu và cho biết yêu cầu nào đã có bằng chứng trong bài, yêu cầu nào còn thiếu.",
+    bullets: [["Dán đề bài, rubric (hoặc mở thẳng đề tài giảng viên đăng) → tách thành danh sách yêu cầu sửa được", "now"], ["Gắn mỗi yêu cầu với việc và bài nộp làm bằng chứng", "now"], ["Yêu cầu còn thiếu → tạo việc bổ sung cho đúng người → nộp → nhóm trưởng duyệt → kiểm tra lại", "now"], ["Bảng đối chiếu yêu cầu – bằng chứng, sao chép được để đưa vào báo cáo", "now"], ["Đọc bài làm và tự đối chiếu với từng yêu cầu", "ai"]] },
+  { id: "project_studio", tier: "pro", order: 9, status: "beta", name: "Kiểm tra sẵn sàng nộp và xuất hồ sơ đồ án",
+    what: "Trước ngày nộp, một trang cho biết bài đã đủ điều kiện nộp chưa và xuất hồ sơ hoàn chỉnh.",
+    bullets: [["Kiểm tra sẵn sàng nộp: việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp – mục nào chưa ổn chỉ thẳng tới việc và người cần xử lý", "now"], ["Sắp dàn ý báo cáo từ các phần đã duyệt", "now"], ["Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp", "now"], ["Phát hiện trùng lặp, chưa nhất quán giữa các phần; tạo slide PowerPoint", "ai"]] },
+  { id: "change_control", tier: "pro", order: 10, status: "beta", extra: true, name: "Sổ số liệu chung – đổi một số, biết chỗ cần sửa",
+    what: "Ghi các số liệu nhóm dùng chung; khi một số thay đổi, ONTA tìm chỗ còn dùng số cũ và giao việc cập nhật.",
+    bullets: [["Sổ số liệu chung: giá trị, nguồn, phần nào đang dùng", "now"], ["Đổi một số → tìm việc, bài nộp, tài liệu trong ONTA còn dùng số cũ", "now"], ["Giao việc cập nhật đúng người, theo dõi tới khi xong; lưu ai đổi, khi nào, vì sao", "now"], ["Đọc file báo cáo, slide để tìm chỗ bị ảnh hưởng", "ai"]] }
 ];
 export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden").sort((a, b) => a.order - b.order);
 

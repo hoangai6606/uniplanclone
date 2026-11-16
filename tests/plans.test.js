@@ -33,7 +33,7 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
 });
 
 test("thứ tự công bố đúng như đã chốt; Change Control dành cho Pro", () => {
-  assert.deepEqual(publicFeatures().map(f => f.id), ["work_desk", "group_delivery", "requirement_checker", "project_studio", "study_engine", "document_repair", "library", "change_control"]);
+  assert.deepEqual(publicFeatures().map(f => f.id), ["rescue_assist", "work_desk", "rescue_mission", "group_delivery", "requirement_checker", "study_engine", "document_repair", "library", "project_studio", "change_control"]);
   assert.deepEqual(publicFeatures().filter(f => f.extra).map(f => f.id), ["study_engine", "document_repair", "library", "change_control"]);
   assert.equal(canUse("group_delivery", { tier: "pro" }), true);
   assert.equal(canUse("group_delivery", { tier: "plus" }), false);
