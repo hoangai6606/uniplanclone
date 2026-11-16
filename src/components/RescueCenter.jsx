@@ -13,6 +13,7 @@ import { evidenceOf, sprintSuggestion } from "../lib/evidence.js";
 import { suggestReceivers } from "../lib/handover.js";
 import { EarlyWarnings, EvidenceBlock, useDrafts } from "./Evidence.jsx";
 import { RescueMissionCard } from "./RescueAssist.jsx";
+import { CreditLog, RescueMetrics } from "./RescueCredit.jsx";
 
 const ACTIVE = s => s && s !== "resolved";
 
@@ -196,6 +197,8 @@ export function RescueCenter({ project, forecast, header, diagExtra, rescueExtra
             {closed.length ? closed.slice(0, 12).map(t => <CaseRow key={t.id} project={project} task={t} isLeader={isLeader} onHandover={setHandover} />)
               : <p className="ev-mute">Chưa có hồ sơ nào kết thúc. Hồ sơ chỉ là “Cứu thành công” khi đầu ra được duyệt đạt.</p>}
           </section>
+          <RescueMetrics tasks={tasks} />
+          <CreditLog project={project} tasks={tasks} isLeader={isLeader} />
         </>
       )}
       {handover && <HandoverSheet project={project} task={handover} onClose={() => setHandover(null)} />}

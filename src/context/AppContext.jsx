@@ -496,6 +496,17 @@ export function AppProvider({ children }) {
         await run(() => backend.updateTask(project.id, task.id, { reviews, status: "submitted" }), "Đã huỷ yêu cầu sửa");
         log(project.id, `đã huỷ yêu cầu sửa "${task.title}"`);
       },
+      // Rescue 3.0 – phản hồi ghi công: thành viên báo ghi nhận chưa đúng; nhóm trưởng xem xét (lưu như bình luận đặc biệt)
+      creditDispute: async (project, task, text, role) => {
+        const comments = [...(task.comments || []), { id: uid("cm"), by: user.id, text: text.trim(), at: nowIso(), kind: "credit", role: role || "", status: "open" }];
+        await run(() => backend.updateTask(project.id, task.id, { comments }), "Đã gửi phản hồi – nhóm trưởng sẽ xem xét");
+        log(project.id, `phản hồi ghi công cho "${task.title}"`);
+      },
+      resolveDispute: async (project, task, commentId, resolution) => {
+        const comments = (task.comments || []).map(c => (c.id === commentId ? { ...c, status: "resolved", resolution: resolution.trim(), resolvedBy: user.id, resolvedAt: nowIso() } : c));
+        await run(() => backend.updateTask(project.id, task.id, { comments }), "Đã ghi kết quả xem xét");
+        log(project.id, `xem xét phản hồi ghi công của "${task.title}"`);
+      },
       addTaskComment: async (project, task, text) => {
         const comments = [...(task.comments || []), { id: uid("cm"), by: user.id, text, at: nowIso() }];
         await run(() => backend.updateTask(project.id, task.id, { comments }));
