@@ -479,8 +479,8 @@ export const backend = {
   async adminListGroups() {
     const [projects, workspaces, billing] = await Promise.all(["projects", "workspaces", "billing"].map(c => guard(getDocs(collection(fs, c)))));
     const groups = [
-      ...projects.docs.map(d => { const p = d.data(); return { bid: `project_${d.id}`, kind: "project", id: d.id, name: p.name, ownerName: p.members?.[p.leaderId]?.name || "", memberCount: (p.memberIds || []).length, createdAt: p.createdAt }; }),
-      ...workspaces.docs.map(d => { const w = d.data(); return { bid: `workspace_${d.id}`, kind: w.type, id: d.id, name: w.name, ownerName: w.members?.[w.ownerId]?.name || "", memberCount: (w.memberIds || []).length, createdAt: w.createdAt }; })
+      ...projects.docs.map(d => { const p = d.data(); return { bid: `project_${d.id}`, kind: "project", id: d.id, name: p.name, ownerName: p.members?.[p.leaderId]?.name || "", memberCount: (p.memberIds || []).length, memberIds: p.memberIds || [], createdAt: p.createdAt, updatedAt: p.updatedAt || "" }; }),
+      ...workspaces.docs.map(d => { const w = d.data(); return { bid: `workspace_${d.id}`, kind: w.type, id: d.id, name: w.name, ownerName: w.members?.[w.ownerId]?.name || "", memberCount: (w.memberIds || []).length, memberIds: w.memberIds || [], createdAt: w.createdAt, updatedAt: w.updatedAt || "" }; })
     ];
     return { groups, plans: Object.fromEntries(billing.docs.map(d => [d.id, d.data()])) };
   },
@@ -492,6 +492,31 @@ export const backend = {
   },
   // Đo lường theo nhóm: events/{id} chỉ có loại hành động, mã nhóm, người làm, thời điểm. Chỉ admin đọc.
   async logEvent(e) { await addDoc(collection(fs, "events"), e); },
+  // ---------- Admin Control Center: hành trình người dùng, góp ý, cấu hình vận hành ----------
+  async logJourney(e) { await addDoc(collection(fs, "journey"), e); },
+  /** Thao tác tài khoản qua máy chủ (Admin SDK): list | disable | enable | revoke. Máy chủ tự kiểm tra quyền admin. */
+  async adminUserAction(action, uid) {
+    const token = await auth.currentUser?.getIdToken();
+    const r = await fetch("/api/admin-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, uid }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Máy chủ không xử lý được yêu cầu");
+    return j;
+  },
+  async adminListJourney(sinceIso, max = 20000) {
+    const snap = await guard(getDocs(query(collection(fs, "journey"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(max))));
+    return snap.docs.map(withId);
+  },
+  async sendFeedback(f) { await guard(addDoc(collection(fs, "feedback"), { ...f, status: "open", at: nowIso() })); },
+  async adminListFeedback() { const snap = await guard(getDocs(query(collection(fs, "feedback"), orderBy("at", "desc"), limit(500)))); return snap.docs.map(withId); },
+  async adminUpdateFeedback(id, patch) { await guard(updateDoc(doc(fs, "feedback", id), patch)); },
+  watchAppConfig(cb) { return onSnapshot(doc(fs, "config", "app"), snap => cb(snap.exists() ? snap.data() : {}), () => cb({})); },
+  async adminSetAppConfig(admin, patch, detail) {
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, "config", "app"), { ...patch, updatedAt: nowIso(), updatedBy: admin.id }, { merge: true });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, at: nowIso() });
+    await guard(batch.commit());
+  },
+  async adminLog(admin, action, target, detail) { await guard(addDoc(collection(fs, "adminLogs"), { adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, at: nowIso() })); },
   async adminListEvents(sinceIso) {
     const snap = await guard(getDocs(query(collection(fs, "events"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(5000))));
     return snap.docs.map(withId);

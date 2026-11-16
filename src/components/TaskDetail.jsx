@@ -193,9 +193,9 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
         <div className="td-secondary">
           {canWork && task.status !== "submitted" && <button className="btn btn-soft btn-small" onClick={() => { setPanel(panel === "checkin" ? null : "checkin"); setError(""); }}>Cập nhật tiến độ</button>}
           {canHandoff && task.status === "todo" && <button className="btn btn-outline btn-small" onClick={() => { setPanel("handoff"); setError(""); }}>Nộp kết quả luôn</button>}
-          {canWork && !["submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={openRescue}>Gặp khó khăn</button>}
+          {canWork && !["submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" data-track="task_stuck" onClick={openRescue}>Gặp khó khăn</button>}
           {canStart && task.status === "changes" && <button className="btn btn-outline btn-small" disabled={busy} onClick={() => setStatus("doing", "bắt đầu sửa")}>Bắt đầu sửa</button>}
-          {isLeader && task.assigneeId && task.assigneeId !== "all" && !["submitted", "approved"].includes(task.status) && !task.rescue?.proposal && !["verify_wait"].includes(task.rescue?.state) && <button className="btn btn-outline btn-small" onClick={() => setHandover(true)}>Bàn giao công việc</button>}
+          {isLeader && task.assigneeId && task.assigneeId !== "all" && !["submitted", "approved"].includes(task.status) && !task.rescue?.proposal && !["verify_wait"].includes(task.rescue?.state) && <button className="btn btn-outline btn-small" data-track="task_handover" onClick={() => setHandover(true)}>Bàn giao công việc</button>}
         </div>
       )}
 

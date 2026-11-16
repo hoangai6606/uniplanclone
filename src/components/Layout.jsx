@@ -13,6 +13,7 @@ import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
 import { RenewNotice } from "./BillingBits.jsx";
+import { FeedbackForm } from "./Feedback.jsx";
 import { Glyph } from "./Glyph.jsx";
 import { useViewMode } from "../lib/viewMode.js";
 
@@ -166,7 +167,7 @@ function Sidebar() {
           <i aria-hidden="true">👑</i>
           <b>Nâng cấp Pro</b>
           <span>Hoàn thiện bài nhóm, hỗ trợ bàn giao và ghép bản nộp chung.</span>
-          <button onClick={() => navigate("/thanh-toan?tier=pro")}>Nâng cấp ngay →</button>
+          <button data-track="sidebar_upgrade" onClick={() => navigate("/thanh-toan?tier=pro")}>Nâng cấp ngay →</button>
         </div>
       )}
       <button className={`e-theme ${path === "/account" ? "on" : ""}`} onClick={() => navigate("/account")}><Icon name="gear" /><b>Cài đặt</b></button>
@@ -328,6 +329,7 @@ function SearchPalette({ onClose }) {
 // Trợ giúp: hành trình một bài nhóm trên ONTA, nói ngắn
 function HelpButton() {
   const [open, setOpen] = useState(false);
+  const [fb, setFb] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
     const close = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -348,6 +350,7 @@ function HelpButton() {
             <li><b>Bàn giao</b> – bấm “Nộp kết quả”, dán link hoặc chọn file.</li>
             <li><b>Duyệt</b> – nhóm trưởng duyệt hoặc yêu cầu sửa kèm nhận xét.</li>
           </ol>
+          {fb ? <FeedbackForm onDone={() => { setFb(false); setOpen(false); }} /> : <button className="btn btn-soft btn-small fb-open" data-track="help_feedback" onClick={() => setFb(true)}>Góp ý / báo lỗi cho ONTA</button>}
         </div>
       )}
     </div>

@@ -8,6 +8,19 @@ import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } f
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
+import { OverviewSection, JourneySection, BehaviorSection, UsersSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
+import { activity, business } from "../lib/metrics.js";
+import "./admin-center.css";
+
+// Menu Admin Control Center: 10 mục, 4 nhóm
+const MENU = [
+  ["PHÂN TÍCH NỀN TẢNG", [["overview", "01", "Tổng quan", "Chỉ số và cảnh báo chính"], ["journey", "02", "Hành trình người dùng", "Phễu chuyển đổi và điểm bỏ dở"], ["behavior", "03", "Phân tích hành vi", "Trang, nút bấm, nguồn, lỗi"], ["users", "04", "Người dùng", "Tài khoản và lịch sử hoạt động"]]],
+  ["HOẠT ĐỘNG KINH DOANH", [["spaces", "05", "Không gian làm việc", "Education, Work và Family"], ["billing", "06", "Gói dịch vụ & doanh thu", "Đăng ký gói, thanh toán, MRR"]]],
+  ["QUẢN TRỊ HỆ THỐNG", [["monitor", "07", "Giám sát hệ thống", "Lỗi, dịch vụ, thay đổi quyền"], ["settings", "08", "Cài đặt & vận hành", "Bảo trì, email, phân quyền"]]],
+  ["CHẤT LƯỢNG & BÁO CÁO", [["support", "09", "Phản hồi & hỗ trợ", "Góp ý, báo lỗi, yêu cầu hỗ trợ"], ["reports", "10", "Báo cáo & nhật ký", "Xuất dữ liệu, nhật ký admin"]]]
+];
+const TABS = MENU.flatMap(([, items]) => items.map(i => i[0]));
+const OLD = { groups: "spaces", metrics: "spaces", nudges: "settings", logs: "reports", payments: "billing" };
 import { isPaymentEnabled } from "../services/config.js";
 
 const ORDER_LABEL = { pending: "Chờ chuyển khoản", paid: "Đã thanh toán", underpaid: "Chuyển thiếu" };
@@ -200,7 +213,10 @@ function OwnerVerify({ back }) {
 export default function AdminPage() {
   const { backend, user, isAdmin, notify, mode } = useApp();
   const { query } = useRoute();
-  const tab = ["groups", "metrics", "users", "nudges", "logs", "payments"].includes(query.tab) ? query.tab : "groups";
+  const tab = TABS.includes(query.tab) ? query.tab : OLD[query.tab] || "overview";
+  const [days, setDays] = useState(30);
+  const [journey, setJourney] = useState(null);
+  const [gEvents, setGEvents] = useState([]);
   const [data, setData] = useState(null);
   const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
@@ -214,6 +230,9 @@ export default function AdminPage() {
     try {
       const [g, u, l] = await Promise.all([backend.adminListGroups(), backend.adminListUsers(), backend.adminListLogs()]);
       setData(g); setUsers(u); setLogs(l);
+      const since = new Date(Date.now() - 180 * 86400000).toISOString();
+      backend.adminListJourney?.(since).then(setJourney, () => setJourney([]));
+      backend.adminListEvents?.(new Date(Date.now() - 90 * 86400000).toISOString()).then(setGEvents, () => setGEvents([]));
     } catch (e) { setError(e?.message || "Không tải được dữ liệu."); }
   }, [backend]);
   useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
@@ -243,96 +262,97 @@ export default function AdminPage() {
   }
 
   const go = t => { setQ(""); navigate(`/admin?tab=${t}`, { replace: true }); };
-  const newWeek = (users || []).filter(u => u.createdAt && daysUntil(u.createdAt.slice(0, 10)) >= -6).length;
+  const ev = journey || [];
+  const extra = data ? { activeGroups: activity(gEvents, Date.now()).activeGroups7, mrr: business(data.groups, data.plans, effectivePlan, undefined, new Date().toISOString().slice(0, 10)).mrr } : {};
+  const since = ev.length ? ev.reduce((m, e) => (e.at < m ? e.at : m), ev[0].at) : "";
+  const loading = !data || !users || journey === null;
+  const groupsTable = (
+    <>
+      <div className="ad-tools">
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên nhóm hoặc trưởng nhóm…" />
+        <div className="ad-seg">{[["all", "Tất cả"], ["pro", "Pro"], ["plus", "Plus"], ["free", "Free"]].map(([id, t]) => <button key={id} className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{t}</button>)}</div>
+        <button className="ad-btn ghost" onClick={load}>↻ Làm mới</button>
+      </div>
+      <div className="ad-table-w">
+        <table className="ad-table">
+          <thead><tr><th>Nhóm / workspace</th><th>Loại</th><th>Thành viên</th><th>Gói</th><th /></tr></thead>
+          <tbody>
+            {groups.map(g => { const [ic, kn] = KIND[g.kind] || KIND.project; return (
+              <tr key={g.bid}>
+                <td><div className="ad-user"><span className="ad-kind">{ic}</span><span><b>{g.name || "(chưa đặt tên)"}</b><small>{g.ownerName ? `Trưởng nhóm / chủ: ${g.ownerName}` : "—"}</small></span></div></td>
+                <td>{kn}</td><td>{g.memberCount}</td><td><PlanBadge sub={data.plans[g.bid]} /></td>
+                <td className="ad-act"><button className="ad-btn ghost" onClick={() => setEditing(g)}>Quản lý gói</button></td>
+              </tr>
+            ); })}
+            {data && !groups.length && <tr><td colSpan={5} className="ad-empty">{data.groups.length ? "Không có nhóm khớp bộ lọc." : "Chưa có nhóm nào."}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
   return (
-    <div className="ad-app">
-      <header className="ad-top">
-        <div className="ad-brand"><Mark size={30} /><b>ONTA</b><span>Admin</span></div>
-        <nav>{[["groups", "Nhóm & gói"], ["metrics", "Chỉ số"], ["users", "Người dùng"], ["nudges", "Hệ thống email"], ["logs", "Nhật ký"], ["payments", "Thanh toán"]].map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}>{t}</button>)}</nav>
-        <div className="ad-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>Về ứng dụng</button></div>
-      </header>
-
-      <main className="ad-main">
-        {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu mẫu, chỉ nằm trên trình duyệt này.</div>}
+    <div className="cc-app">
+      <aside className="cc-side">
+        <div className="cc-brand"><span className="cc-shield">🛡</span><div><b>ONTA Admin</b><small>Control Center</small></div></div>
+        <nav>
+          {MENU.map(([group, items]) => (
+            <div key={group} className="cc-group"><small>{group}</small>
+              {items.map(([id, n, t, d]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}><i>{n}</i><span><b>{t}</b><em>{d}</em></span></button>)}
+            </div>
+          ))}
+        </nav>
+        <div className="cc-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>← Về ứng dụng</button></div>
+      </aside>
+      <main className="cc-main">
+        {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
-
-        {tab === "groups" && (
+        {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
-            <div className="ad-kpis">
-              {[["Tổng nhóm / workspace", stats?.total], ["Đang dùng Plus", stats?.plus], ["Đang dùng Pro", stats?.pro], ["Hết hạn trong ≤ 7 ngày", stats?.expiring]].map(([t, v], i) => (
-                <div key={t} className={i === 3 && v ? "warn" : ""}><small>{t}</small><b>{v ?? <span className="ad-skel" />}</b></div>
-              ))}
-            </div>
-            <div className="ad-tools">
-              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên nhóm hoặc trưởng nhóm…" />
-              <div className="ad-seg">{[["all", "Tất cả"], ["pro", "Pro"], ["plus", "Plus"], ["free", "Free"]].map(([id, t]) => <button key={id} className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{t}</button>)}</div>
-              <button className="ad-btn ghost" onClick={load}>↻ Làm mới</button>
-            </div>
-            <div className="ad-table-w">
-              <table className="ad-table">
-                <thead><tr><th>Nhóm / workspace</th><th>Loại</th><th>Thành viên</th><th>Gói</th><th /></tr></thead>
-                <tbody>
-                  {!data && Array.from({ length: 4 }, (_, i) => <tr key={i}><td colSpan={5}><span className="ad-skel wide" /></td></tr>)}
-                  {groups.map(g => { const [ic, kn] = KIND[g.kind] || KIND.project; return (
-                    <tr key={g.bid}>
-                      <td><div className="ad-user"><span className="ad-kind">{ic}</span><span><b>{g.name || "(chưa đặt tên)"}</b><small>{g.ownerName ? `Trưởng nhóm / chủ: ${g.ownerName}` : "—"}</small></span></div></td>
-                      <td>{kn}</td>
-                      <td>{g.memberCount}</td>
-                      <td><PlanBadge sub={data.plans[g.bid]} /></td>
-                      <td className="ad-act"><button className="ad-btn ghost" onClick={() => setEditing(g)}>Quản lý gói</button></td>
-                    </tr>
-                  ); })}
-                  {data && !groups.length && <tr><td colSpan={5} className="ad-empty">{data.groups.length ? "Không có nhóm khớp bộ lọc." : "Chưa có nhóm nào."}</td></tr>}
-                </tbody>
-              </table>
-            </div>
-            <p className="ad-foot-note">Gói gắn theo từng nhóm (billingWorkspaceId); mọi thành viên trong nhóm dùng chung quyền. Tính năng trả phí đang phát triển – cấp gói lúc này chỉ để thử nghiệm.</p>
-          </>
-        )}
-
-        {tab === "users" && (
-          <>
-            <div className="ad-kpis two">
-              <div><small>Tổng người dùng</small><b>{users ? users.length : <span className="ad-skel" />}</b></div>
-              <div><small>Mới trong 7 ngày</small><b>{users ? newWeek : <span className="ad-skel" />}</b></div>
-            </div>
-            <div className="ad-tools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên hoặc email…" /><button className="ad-btn ghost" onClick={load}>↻ Làm mới</button></div>
-            <div className="ad-table-w">
-              <table className="ad-table">
-                <thead><tr><th>Người dùng</th><th>Ngày tham gia</th></tr></thead>
-                <tbody>
-                  {!users && <tr><td colSpan={2}><span className="ad-skel wide" /></td></tr>}
-                  {userRows.map(u => (
-                    <tr key={u.id}>
-                      <td><div className="ad-user"><Face id={u.id} name={u.name || u.email || "?"} size={32} /><span><b>{u.name || "(chưa có tên)"}{u.id === user.id ? " · bạn" : ""}</b><small>{u.email}</small></span></div></td>
-                      <td>{u.createdAt ? formatDate(u.createdAt.slice(0, 10)) : "—"}</td>
-                    </tr>
+            {tab === "overview" && <OverviewSection events={ev} users={users} extra={extra} days={days} setDays={setDays} since={since} />}
+            {tab === "journey" && <JourneySection events={ev} users={users} days={days} setDays={setDays} />}
+            {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEvents} days={days} setDays={setDays} />}
+            {tab === "users" && <UsersSection users={users} groups={data.groups} plans={data.plans} events={ev} me={user} />}
+            {tab === "spaces" && (
+              <SpacesSection groups={data.groups} plans={data.plans} groupEvents={gEvents}>
+                <h2 className="cc-h2">Danh sách nhóm & gói</h2>
+                {groupsTable}
+                <h2 className="cc-h2">Chỉ số làm việc nhóm (Education)</h2>
+                <MetricsAdmin groups={data.groups} plans={data.plans} users={users} />
+              </SpacesSection>
+            )}
+            {tab === "billing" && (
+              <>
+                <div className="cc-h"><div><h1>Gói dịch vụ & doanh thu</h1><p>Gói tính theo nhóm / workspace. Plus 29.000đ, Pro 79.000đ mỗi nhóm mỗi tháng.</p></div></div>
+                <div className="ad-kpis">
+                  {[["Tổng nhóm / workspace", stats?.total], ["Đang dùng Plus", stats?.plus], ["Đang dùng Pro", stats?.pro], ["Hết hạn trong ≤ 7 ngày", stats?.expiring]].map(([t, v], i) => (
+                    <div key={t} className={i === 3 && v ? "warn" : ""}><small>{t}</small><b>{v ?? "—"}</b></div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+                <PaymentsAdmin />
+                <h2 className="cc-h2">Cấp / thu hồi gói thủ công</h2>
+                {groupsTable}
+              </>
+            )}
+            {tab === "monitor" && <MonitorSection events={ev} logs={logs} />}
+            {tab === "settings" && <SettingsSection><h2 className="cc-h2">Hệ thống email nhắc việc</h2><NudgeAdmin /></SettingsSection>}
+            {tab === "support" && <SupportSection events={ev} users={users} />}
+            {tab === "reports" && (
+              <ReportsSection events={ev} users={users} groups={data.groups} plans={data.plans}>
+                <h2 className="cc-h2">Nhật ký thao tác admin</h2>
+                <div className="ad-logs">
+                  {logs?.map(l => (
+                    <div key={l.id} className="ad-log">
+                      <span className={`ad-dot ${l.action}`} />
+                      <div><b>{ACTION_LABEL[l.action] || l.detail || l.action}</b> cho <b>{l.targetEmail || l.targetId}</b><p>{l.detail}</p></div>
+                      <small>{l.adminEmail}<br />{formatDateTime(l.at)}</small>
+                    </div>
+                  ))}
+                  {logs && !logs.length && <div className="ad-empty">Chưa có thao tác nào.</div>}
+                </div>
+              </ReportsSection>
+            )}
           </>
         )}
-
-        {tab === "metrics" && <MetricsAdmin groups={data?.groups} plans={data?.plans} users={users || []} />}
-
-        {tab === "nudges" && <NudgeAdmin />}
-
-        {tab === "logs" && (
-          <div className="ad-logs">
-            {!logs && <span className="ad-skel wide" />}
-            {logs?.map(l => (
-              <div key={l.id} className="ad-log">
-                <span className={`ad-dot ${l.action}`} />
-                <div><b>{ACTION_LABEL[l.action] || l.action}</b> cho <b>{l.targetEmail || l.targetId}</b><p>{l.detail}</p></div>
-                <small>{l.adminEmail}<br />{formatDateTime(l.at)}</small>
-              </div>
-            ))}
-            {logs && !logs.length && <div className="ad-empty">Chưa có thao tác nào. Mọi lần cấp hoặc thu hồi gói sẽ được ghi lại ở đây.</div>}
-          </div>
-        )}
-
-        {tab === "payments" && <PaymentsAdmin />}
       </main>
 
       {editing && (

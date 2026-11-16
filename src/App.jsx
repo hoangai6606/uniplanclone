@@ -8,6 +8,7 @@ import WorkApp from "./spaces/WorkApp.jsx";
 import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
+import { track as jt } from "./lib/tracker.js";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -34,12 +35,23 @@ function useOnline() {
   return online;
 }
 
+// Thông báo bảo trì do Admin bật (Cài đặt & vận hành) – hiện ở mọi trang
+function MaintenanceBanner() {
+  const { backend } = useApp();
+  const [cfg, setCfg] = useState(null);
+  const [hide, setHide] = useState(false);
+  useEffect(() => backend?.watchAppConfig?.(setCfg), [backend]);
+  if (!cfg?.maintenance?.on || hide) return null;
+  return <div className="mt-banner" role="status">🛠 {cfg.maintenance.message || "ONTA đang bảo trì, một số thao tác có thể chưa lưu được."}<button aria-label="Ẩn thông báo" onClick={() => setHide(true)}>×</button></div>;
+}
+
 function Toast() {
   const { toast, saveState } = useApp();
   const online = useOnline();
   const status = !online ? "Mất kết nối. Thay đổi mới chưa được lưu, nội dung đang nhập vẫn được giữ." : saveState === "slow" ? "Mạng chậm, đang chờ lưu…" : saveState === "saving" ? "Đang lưu…" : "";
   return (
     <>
+      <MaintenanceBanner />
       {status && <div className={`save-status ${!online ? "off" : saveState}`} role="status">{status}</div>}
       {toast && (
         <div key={toast.key} className={`toast show toast-${toast.type}`} role="status">
@@ -85,6 +97,9 @@ function resolve(path, user) {
 export default function App() {
   const { backend, backendError, user } = useApp();
   const { path, query } = useRoute();
+  // Admin Control Center: ghi lượt mở trang (đã bỏ mã định danh) và lần vào trang chính đầu tiên của phiên
+  useEffect(() => { if (backend) jt("page", { path }); }, [path, backend]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!(user && (path === "/" || path.startsWith("/app/") || path === "/dashboard"))) return undefined; const t = setTimeout(() => jt("dashboard", { onceKey: "session" }), 1200); return () => clearTimeout(t); }, [user, path]);
 
   if (backendError) return <Splash text={`Không khởi động được: ${backendError.message}`} />;
   if (!backend || user === undefined) return <Splash />;

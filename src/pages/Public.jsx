@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { isPaymentEnabled } from "../services/config.js";
 import "./pricing.css";
+import { track as jt } from "../lib/tracker.js";
 import { Avatar } from "../components/ui.jsx";
 import { Logo, Mark } from "../components/Brand.jsx";
 import heroStudy from "../assets/illustrations/hero-study.jpg";
@@ -28,8 +29,8 @@ function TopBar({ space, dark }) {
         </nav>
         <div className="pg-bar-cta">
           {user ? <button className="pg-btn solid" onClick={go("/app/" + getSpace())}>Vào ứng dụng →</button> : <>
-          <button className="pg-btn ghost" onClick={go(`/auth/${space || "education"}?tab=signin`)}>Đăng nhập</button>
-          <button className="pg-btn solid" onClick={go(space ? `/auth/${space}?tab=signup` : "/auth/education?tab=signup")}>Bắt đầu miễn phí</button>
+          <button className="pg-btn ghost" data-track="top_login" onClick={go(`/auth/${space || "education"}?tab=signin`)}>Đăng nhập</button>
+          <button className="pg-btn solid" data-track="top_signup" onClick={go(space ? `/auth/${space}?tab=signup` : "/auth/education?tab=signup")}>Bắt đầu miễn phí</button>
           </>}
         </div>
       </div>
@@ -105,7 +106,7 @@ export function Welcome() {
           <h1>Mọi kế hoạch.<br /><span>Một nơi duy nhất.</span></h1>
           <p>Học nhóm không chạy deadline, team làm việc không rơi việc, cả nhà không quên việc nhà. Mỗi không gian một cách làm – cùng chung một tài khoản.</p>
           <div className="home-cta">
-            <button className="pg-btn glow lg" onClick={go("/auth/education?tab=signup")}>Bắt đầu miễn phí →</button>
+            <button className="pg-btn glow lg" data-track="hero_signup" onClick={go("/auth/education?tab=signup")}>Bắt đầu miễn phí →</button>
             <a className="pg-btn outline lg" href="#chon" onClick={e => { e.preventDefault(); document.getElementById("chon")?.scrollIntoView({ behavior: "smooth" }); }}>Chọn không gian</a>
           </div>
         </div>
@@ -247,6 +248,7 @@ export function AuthPage({ space }) {
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   useEffect(() => { setSpace(space); }, [space]);
   const submit = fn => async e => { e.preventDefault(); setBusy(true); try { await fn(); } catch { /* toast */ } finally { setBusy(false); } };
+  useEffect(() => { if (tab === "signup") jt("signup_open", { onceKey: "signup" }); else if (tab === "signin") jt("login_open", { onceKey: "signin" }); }, [tab]);
   const pw = (id, auto) => (
     <div className="au-pw">
       <input id={id} type={showPw ? "text" : "password"} autoComplete={auto} required minLength={auto === "new-password" ? 6 : undefined} value={form.password} onChange={set("password")} placeholder="••••••••" />
@@ -405,16 +407,17 @@ const RANK = { free: 0, plus: 1, pro: 2 };
 
 export function PricingPage() {
   const { user, backend } = useApp();
+  useEffect(() => { jt("pricing_view"); }, []);
   const canBuy = isPaymentEnabled || backend?.mode === "demo";
   const feats = publicFeatures();
   const [open, setOpen] = useState(0);
   const [allFaq, setAllFaq] = useState(false);
   const scrollTo = id => () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const start = user ? go(`/app/${getSpace()}`) : go("/auth/education?tab=signup");
-  const buy = tier => (user ? go(`/thanh-toan?tier=${tier}`) : go("/auth/education?tab=signup"));
+  const buy = tier => e => { jt("plan_pick", { meta: tier }); return (user ? go(`/thanh-toan?tier=${tier}`) : go("/auth/education?tab=signup"))(e); };
   const cta = id => id === "free"
-    ? <button className="pz-btn ghost" onClick={start}>{user ? "Vào ứng dụng →" : "Bắt đầu miễn phí →"}</button>
-    : canBuy ? <button className={`pz-btn ${id}`} onClick={buy(id)}>{user ? `Nâng cấp ${TIERS[id].name} →` : `Khám phá ${TIERS[id].name} →`}</button>
+    ? <button className="pz-btn ghost" data-track="pricing_free" onClick={start}>{user ? "Vào ứng dụng →" : "Bắt đầu miễn phí →"}</button>
+    : canBuy ? <button className={`pz-btn ${id}`} data-track={`pricing_${id}`} onClick={buy(id)}>{user ? `Nâng cấp ${TIERS[id].name} →` : `Khám phá ${TIERS[id].name} →`}</button>
       : <button className={`pz-btn ${id}`} disabled>Sắp mở thanh toán</button>;
   const faqs = allFaq ? PRICING_FAQ : PRICING_FAQ.slice(0, 4);
 
@@ -429,7 +432,7 @@ export function PricingPage() {
           <p className="pz-sub">Gói cao hơn giúp nhóm giải quyết những công việc khó hơn.</p>
           <p className="pz-desc">Từ phân công nhiệm vụ, theo dõi tiến độ đến hỗ trợ làm bài và hoàn thiện bản nộp, ONTA đồng hành cùng nhóm trong từng giai đoạn.</p>
           <div className="pz-facts"><span><PzIc n="group" /> Giá theo nhóm</span><i>•</i><span><PzIc n="layers" /> Dùng chung quyền</span><i>•</i><span><PzIc n="shield" /> Dữ liệu an toàn</span></div>
-          <div className="pz-hero-a"><button className="pz-btn dark" onClick={scrollTo("pz-plans")}>Khám phá các gói →</button><button className="pz-btn outline" onClick={scrollTo("pz-compare")}><PzIc n="bars" size={18} /> So sánh chi tiết</button></div>
+          <div className="pz-hero-a"><button className="pz-btn dark" data-track="pricing_explore" onClick={scrollTo("pz-plans")}>Khám phá các gói →</button><button className="pz-btn outline" data-track="pricing_compare" onClick={scrollTo("pz-compare")}><PzIc n="bars" size={18} /> So sánh chi tiết</button></div>
         </div>
         <div className="pz-hero-art" aria-hidden="true"><img src="/art/pricing-hero.png" alt="" /></div>
       </section>
@@ -458,7 +461,7 @@ export function PricingPage() {
         <h2>Nhóm bạn nên<br />chọn gói nào?</h2>
         {[["group", "Chỉ cần quản lý bài nhóm?", "free"], ["book", "Cần hỗ trợ viết phần bài, lưu nguồn?", "plus"], ["trophy", "Cần hoàn thiện và nộp bài nhóm chuyên nghiệp?", "pro"]].map(([ic, q, id]) => (
           <div key={id} className={`pz-pick-c ${id}`}><span className="pz-pick-ic"><PzIc n={ic} size={28} /></span><p>{q}</p>
-            <button className={`pz-pill ${id}`} onClick={id === "free" ? start : canBuy ? buy(id) : scrollTo("pz-plans")}>Chọn {TIERS[id].name}</button></div>
+            <button className={`pz-pill ${id}`} data-track={`pick_${id}`} onClick={id === "free" ? start : canBuy ? buy(id) : scrollTo("pz-plans")}>Chọn {TIERS[id].name}</button></div>
         ))}
       </section>
 

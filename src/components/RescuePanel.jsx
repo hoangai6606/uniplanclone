@@ -6,6 +6,7 @@ import { HandoverSheet } from "./RescueCenter.jsx";
 import { EvidenceBlock } from "./Evidence.jsx";
 import { RescueAssistBox, SavedAssist } from "./RescueAssist.jsx";
 import { hoursToOutput } from "../lib/rescueAssist.js";
+import { track as jt } from "../lib/tracker.js";
 import { canUse } from "../lib/plans.js";
 import { handoverBrief, suggestOutline } from "../lib/assistant.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -365,6 +366,7 @@ export default function RescuePanel({ project, task, onHandoff, onCheckin, force
   const views = [isOwner && ["member", "Thành viên"], isLeader && ["leader", "Nhóm trưởng"], isReceiver && ["receiver", "Người tiếp nhận"], isPeer && ["peer", "Người được nhờ"]].filter(Boolean);
   const cur = views.some(v => v[0] === view) ? view : views[0][0];
   const st = RESCUE_STATES[state];
+  jt("rescue_detail", { onceKey: task.id });
   return (
     <section className="rs" aria-label="ONTA Rescue">
       <div className="rs-h">

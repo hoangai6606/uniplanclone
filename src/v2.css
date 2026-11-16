@@ -1314,3 +1314,9 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 @media (max-width: 640px) { .mt-step { grid-template-columns: minmax(0, 1fr); } }
 .notif-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .notif-head button { border: 0; background: none; color: #2453d6; font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 2px 4px; }
 .pr-card .pr-extra > ul li { flex-wrap: nowrap; align-items: flex-start; line-height: 1.5; } .pr-card .pr-extra > ul li span { flex: 1; }
+.fb-open { width: 100%; margin-top: 10px; }
+.fb-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.fb-types { display: flex; flex-wrap: wrap; gap: 6px; } .fb-types button { padding: 5px 10px; border: 1px solid #dfe3ee; border-radius: 999px; background: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; } .fb-types button.on { color: #fff; background: #2453d6; border-color: #2453d6; }
+.fb-form textarea { padding: 8px 10px; border: 1px solid #d6dae5; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
+.fb-form small { color: #64748b; font-size: 12px; }
+.mt-banner { position: fixed; top: 0; left: 50%; z-index: 120; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(720px, calc(100% - 24px)); padding: 9px 14px; color: #78350f; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 0 0 12px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.08); } .mt-banner button { border: 0; background: none; font-size: 18px; color: inherit; cursor: pointer; }

@@ -4,6 +4,7 @@ import { isAssignedTo, roleOf, isDone, isOverdue, memberName } from "../lib/task
 import { activeKey, lateHours } from "../lib/metrics.js";
 import * as RF from "../lib/rescueFlow.js";
 import { evidenceOf } from "../lib/evidence.js";
+import { track as jt, setSink, setTrackedUser, installTracker } from "../lib/tracker.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
@@ -35,6 +36,9 @@ export function AppProvider({ children }) {
   useEffect(() => {
     loadBackend().then(setBackend).catch(err => setBackendError(err));
   }, []);
+  // Admin Control Center: ghi hành trình (khách và người dùng) vào Firestore "journey" – không ghi nội dung riêng tư
+  useEffect(() => { if (backend?.logJourney) { setSink(e => backend.logJourney(e)); installTracker(); } }, [backend]);
+  useEffect(() => { setTrackedUser(user?.id || ""); }, [user?.id]);
 
   useEffect(() => {
     if (!backend) return undefined;
@@ -172,6 +176,7 @@ export function AppProvider({ children }) {
       return result;
     } catch (err) {
       notify(err?.message || "Đã có lỗi xảy ra.", "error", attempt);
+      jt("fs_error", { err: String(err?.code || err?.name || "error").slice(0, 60) });
       throw err;
     } finally {
       clearTimeout(slow);
@@ -229,8 +234,8 @@ export function AppProvider({ children }) {
     });
     const api = {
       // Xác thực
-      signIn: (email, pw) => run(() => backend.signIn(email, pw)),
-      signUp: (name, email, pw) => run(() => backend.signUp(name, email, pw), "Đã tạo tài khoản. Chào mừng bạn đến ONTA!"),
+      signIn: async (email, pw) => { try { const r = await run(() => backend.signIn(email, pw)); jt("login_ok"); return r; } catch (e) { jt("login_fail", { err: String(e?.code || "error").slice(0, 60) }); throw e; } },
+      signUp: async (name, email, pw) => { try { const r = await run(() => backend.signUp(name, email, pw), "Đã tạo tài khoản. Chào mừng bạn đến ONTA!"); jt("signup_ok"); return r; } catch (e) { jt("signup_fail", { err: String(e?.code || "error").slice(0, 60) }); throw e; } },
       signInDemo: id => run(() => backend.signInDemo(id)),
       signOut: () => run(() => backend.signOut()),
       resetPassword: email => run(() => backend.resetPassword(email), "Đã gửi email đặt lại mật khẩu."),
@@ -238,8 +243,10 @@ export function AppProvider({ children }) {
 
       // Nhóm
       createProject: async (input, drafts) => {
-        const id = await run(() => backend.createProject(user, input, drafts), "Đã tạo nhóm mới");
+        let id;
+        try { id = await run(() => backend.createProject(user, input, drafts), "Đã tạo nhóm mới"); } catch (e) { jt("group_fail", { meta: "create", err: String(e?.code || "error").slice(0, 60) }); throw e; }
         track(id, "group_created");
+        jt("group_create", { space: "education" });
         return id;
       },
       markActive,
@@ -273,7 +280,9 @@ export function AppProvider({ children }) {
         if (backend.mode === "firebase") backend.callNudgeServer("group", { projectId: project.id, action: "restored" }).catch(() => {});
       },
       joinByCode: async code => {
-        const res = await run(() => backend.joinByCode(user, code));
+        let res;
+        try { res = await run(() => backend.joinByCode(user, code)); } catch (e) { jt("group_fail", { meta: "join", err: String(e?.code || e?.message || "error").slice(0, 60) }); throw e; }
+        jt("group_join", { space: "education" });
         notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
         log(res.projectId, res.role === "teacher" ? "đã tham gia với vai trò giảng viên" : "đã tham gia nhóm");
         if (res.role !== "teacher") track(res.projectId, "member_joined");
@@ -299,6 +308,7 @@ export function AppProvider({ children }) {
       // Công việc
       createTask: async (project, task) => {
         const id = await run(() => backend.createTask(project.id, task), "Đã giao việc");
+        jt("task_create", { space: "education" });
         log(project.id, `đã giao "${task.title}" cho ${memberName(project, task.assigneeId)}`);
         track(project.id, "task_assigned", { tid: id });
         return id;
@@ -413,6 +423,7 @@ export function AppProvider({ children }) {
         if (!patch) return;
         const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất", askPeer: "Đã gửi lời nhờ – chờ bạn ấy nhận", assist: "Đã lưu kế hoạch vào hồ sơ", answerPeer: args[0] ? "Bạn đã nhận hỗ trợ" : "Đã báo lại", close: "Đã đóng hồ sơ" }[kind];
         await run(() => backend.updateTask(project.id, task.id, patch), ok);
+        if (["support", "newDate", "propose", "askPeer", "close"].includes(kind)) jt("rescue_option", { meta: kind });
         const name = id => memberName(project, id);
         const text = {
           open: `mở Rescue cho "${task.title}"`,
@@ -517,7 +528,7 @@ export function AppProvider({ children }) {
         const status = decision === "approved" ? "approved" : "changes";
         const rescuePatch = task.rescue?.state && task.rescue.state !== "resolved"
           ? RF.verifyResult(task, decision, comment, user.id, nowIso(), decision === "approved" ? await evidenceSnap(project, { ...task, status }) : null) : null;
-        if (rescuePatch?.rescue?.result === "verified") track(project.id, "rescue_resolved", { tid: task.id });
+        if (rescuePatch?.rescue?.result === "verified") { track(project.id, "rescue_resolved", { tid: task.id }); jt("rescue_done"); }
         await run(() => backend.updateTask(project.id, task.id, { reviews, status, ...(rescuePatch || {}) }),
           decision === "approved" ? "Đã duyệt kết quả" : "Đã yêu cầu chỉnh sửa");
         log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);

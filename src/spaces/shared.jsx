@@ -1,5 +1,6 @@
 // Phần dùng chung cho các không gian: chuyển không gian (S01), đọc dữ liệu workspace, tạo / tham gia.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { track as jt } from "../lib/tracker.js";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { SPACES, SPACE_IDS, setSpace } from "../lib/spaces.js";
@@ -140,8 +141,8 @@ export function useWorkspace(type) {
   const run = async (fn, ok) => { try { const r = await fn(); if (ok) notify(ok, "success"); return r; } catch (e) { notify(e?.message || "Đã có lỗi xảy ra.", "error"); throw e; } };
   const members = ws ? Object.entries(ws.members || {}).map(([id, m]) => ({ id, ...m })) : [];
   const api = {
-    create: name => run(async () => { const id = await backend.createWorkspace(user, { type, name }); select(id); return id; }, "Đã tạo không gian"),
-    join: code => run(async () => { const id = await backend.joinWorkspace(user, code); select(id); return id; }, "Đã tham gia"),
+    create: name => run(async () => { const id = await backend.createWorkspace(user, { type, name }); select(id); jt("group_create", { space: type }); return id; }, "Đã tạo không gian"),
+    join: code => run(async () => { const id = await backend.joinWorkspace(user, code); select(id); jt("group_join", { space: type }); return id; }, "Đã tham gia"),
     rename: name => run(() => backend.updateWorkspace(ws.id, { name }), "Đã đổi tên"),
     add: (item, ok) => run(() => backend.addItem(ws.id, { ...item, by: user.id }), ok),
     update: (id, patch, ok) => run(() => backend.updateItem(ws.id, id, patch), ok),

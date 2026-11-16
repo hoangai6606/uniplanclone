@@ -456,8 +456,8 @@ export const backend = {
   async adminListGroups() {
     ensureAdmin(); ensureWs(); await delay();
     const groups = [
-      ...Object.values(db.projects).map(p => ({ bid: `project_${p.id}`, kind: "project", id: p.id, name: p.name, ownerName: p.members?.[p.leaderId]?.name || "", memberCount: (p.memberIds || []).length, createdAt: p.createdAt })),
-      ...Object.values(db.workspaces).map(w => ({ bid: `workspace_${w.id}`, kind: w.type, id: w.id, name: w.name, ownerName: w.members?.[w.ownerId]?.name || "", memberCount: (w.memberIds || []).length, createdAt: w.createdAt }))
+      ...Object.values(db.projects).map(p => ({ bid: `project_${p.id}`, kind: "project", id: p.id, name: p.name, ownerName: p.members?.[p.leaderId]?.name || "", memberCount: (p.memberIds || []).length, memberIds: p.memberIds || [], createdAt: p.createdAt, updatedAt: p.updatedAt || "" })),
+      ...Object.values(db.workspaces).map(w => ({ bid: `workspace_${w.id}`, kind: w.type, id: w.id, name: w.name, ownerName: w.members?.[w.ownerId]?.name || "", memberCount: (w.memberIds || []).length, memberIds: w.memberIds || [], createdAt: w.createdAt, updatedAt: w.updatedAt || "" }))
     ];
     return { groups, plans: clone(db.billing) };
   },
@@ -468,6 +468,21 @@ export const backend = {
     db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     persist();
   },
+  async adminUserAction(action, id) {
+    ensureAdmin(); db.authState ||= {};
+    if (action === "list") return { users: Object.values(db.users).map(u => ({ uid: u.id, disabled: Boolean(db.authState[u.id]?.disabled), lastSignIn: db.authState[u.id]?.lastSignIn || "", created: u.createdAt || "" })) };
+    if (action === "disable" || action === "enable") db.authState[id] = { ...(db.authState[id] || {}), disabled: action === "disable" };
+    db.adminLogs.unshift({ id: uid("log"), adminId: "demo", adminEmail: "admin (demo)", targetId: id, targetEmail: db.users[id]?.email || "", action: `user_${action}`, detail: { disable: "Vô hiệu hoá tài khoản", enable: "Mở lại tài khoản", revoke: "Thu hồi mọi phiên đăng nhập" }[action] || action, at: nowIso() });
+    persist(); return { ok: true };
+  },
+  async logJourney(e) { ensureAdmin(); db.journey.push(clone(e)); if (db.journey.length > 8000) db.journey.splice(0, db.journey.length - 8000); persist(); },
+  async adminListJourney(sinceIso) { ensureAdmin(); await delay(); return clone(db.journey.filter(e => e.at >= sinceIso)); },
+  async sendFeedback(f) { ensureAdmin(); db.feedback.unshift({ ...clone(f), id: uid("fb"), status: "open", at: nowIso() }); persist(); },
+  async adminListFeedback() { ensureAdmin(); return clone(db.feedback); },
+  async adminUpdateFeedback(id, patch) { ensureAdmin(); const f = db.feedback.find(x => x.id === id); if (f) Object.assign(f, clone(patch)); persist(); },
+  watchAppConfig(cb) { ensureAdmin(); return subscribe(() => clone(db.appConfig || {}), cb); },
+  async adminSetAppConfig(admin, patch, detail) { ensureAdmin(); db.appConfig = { ...(db.appConfig || {}), ...clone(patch), updatedAt: nowIso(), updatedBy: admin.id }; db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, at: nowIso() }); persist(); },
+  async adminLog(admin, action, target, detail) { ensureAdmin(); db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, at: nowIso() }); persist(); },
   async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
   // ---------- Thanh toán (demo): giả lập webhook SePay bằng đúng logic của máy chủ ----------
@@ -546,5 +561,5 @@ function paidGuard(pid, need) {
 function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
 
 function ensureAdmin() {
-  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= []; db.orders ||= {}; db.payments ||= [];
+  db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= []; db.orders ||= {}; db.payments ||= []; db.journey ||= []; db.feedback ||= [];
 }

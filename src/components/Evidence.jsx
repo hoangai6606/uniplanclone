@@ -1,5 +1,6 @@
 // Rescue 3.0 – Giai đoạn 1: hiển thị minh chứng (2 lớp) và phát hiện sớm. Lời lẽ trung tính: "chưa ghi nhận", không kết luận ai lười.
 import { useEffect, useMemo, useState } from "react";
+import { track as jt } from "../lib/tracker.js";
 import { useApp } from "../context/AppContext.jsx";
 import { memberName, roleOf } from "../lib/task.js";
 import { todayStr } from "../lib/date.js";
@@ -67,6 +68,7 @@ export function EarlyWarnings({ project, forecast }) {
   const all = useMemo(() => projectSignals(project, tasks, drafts, today), [project, tasks, drafts, today]);
   const mine = isLeader ? all : all.filter(s => s.task.assigneeId === user.id && s.to !== "reviewer");
   const conf = forecastConfidence(forecast, tasks, drafts, today);
+  useEffect(() => { if (mine.length) jt("rescue_alert", { onceKey: project.id }); }, [mine.length, project.id]);
   const sprint = sprintSuggestion(project, tasks, today);
   const [sent, setSent] = useState({});
 

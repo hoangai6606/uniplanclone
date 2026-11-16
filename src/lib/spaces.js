@@ -36,5 +36,6 @@ export function getSpace() {
 }
 export function setSpace(id) {
   if (!isSpace(id)) return;
+  try { if (localStorage.getItem(KEY) !== id || !sessionStorage.getItem("onta_space_picked")) { sessionStorage.setItem("onta_space_picked", "1"); import("./tracker.js").then(m => m.track("space_pick", { space: id })); } } catch { /* bỏ qua */ }
   try { localStorage.setItem(KEY, id); } catch { /* bỏ qua */ }
 }

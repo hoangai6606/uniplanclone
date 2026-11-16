@@ -11,6 +11,7 @@ import { TIERS, formatVnd } from "../lib/plans.js";
 import { MONTH_OPTIONS, amountOf, newPaymentCode, qrUrl } from "../lib/payment.js";
 import { payConfig, isPaymentEnabled } from "../services/config.js";
 import "./checkout.css";
+import { track as jt } from "../lib/tracker.js";
 
 const shortDate = d => (d ? d.split("-").reverse().join("/") : "");
 
@@ -47,6 +48,8 @@ export default function CheckoutPage({ query = {} }) {
     return backend.watchOrder(orderId, setOrder, () => setOrder(o => o));
   }, [backend, orderId]);
 
+  useEffect(() => { jt("checkout_start", { meta: query.tier || "" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (order?.status === "paid") jt("pay_ok", { meta: order.tier, onceKey: order.id }); }, [order?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const create = async () => {
     if (!group) return;
     setBusy(true);
@@ -54,6 +57,7 @@ export default function CheckoutPage({ query = {} }) {
       const o = { code: newPaymentCode(), kind: group.kind, targetId: group.id, groupName: group.name, tier, months, amount: amountOf(tier, months), status: "pending", by: user.id };
       const id = await backend.createOrder(o);
       setOrder({ ...o, id }); setOrderId(id);
+      jt("checkout_qr", { meta: `${tier}-${months}` });
     } catch (e) { notify(e?.message || "Không tạo được đơn thanh toán.", "error"); }
     finally { setBusy(false); }
   };
@@ -138,7 +142,7 @@ export default function CheckoutPage({ query = {} }) {
           <span>Tổng cộng<small>Còn hạn thì cộng nối tiếp, không mất ngày nào.</small></span>
           <b>{formatVnd(amountOf(tier, months))}</b>
         </div>
-        <button className="co-btn big" disabled={!group || busy} onClick={create}>{busy ? "Đang tạo…" : group ? "Tạo mã QR thanh toán" : "Chọn nhóm trước"}</button>
+        <button className="co-btn big" data-track="checkout_create_qr" disabled={!group || busy} onClick={create}>{busy ? "Đang tạo…" : group ? "Tạo mã QR thanh toán" : "Chọn nhóm trước"}</button>
       </div>
     );
   }
