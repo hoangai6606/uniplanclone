@@ -10,13 +10,14 @@ export const RESCUE_STATES = {
   coord: { label: "Chờ điều phối", meaning: "Cần nhóm trưởng quyết định", next: "Hỗ trợ, điều chỉnh hoặc chuyển giao", tone: "bad" },
   handover_wait: { label: "Chờ nhận bàn giao", meaning: "Đã đề xuất người thay thế", next: "Chờ người đó chấp nhận", tone: "info" },
   fixing: { label: "Đang khắc phục", meaning: "Đã có phương án được xác nhận", next: "Tiếp tục nhiệm vụ", tone: "ok" },
+  verify_wait: { label: "Chờ duyệt minh chứng", meaning: "Đã nộp kết quả sau khi cứu", next: "Người duyệt xác nhận đạt hoặc yêu cầu sửa", tone: "info" },
   resolved: { label: "Đã giải quyết", meaning: "Vấn đề đã được xử lý", next: "Trở lại quy trình bình thường", tone: "ok" }
 };
 
 /** 5 bước hiển thị trên thanh tiến trình của bảng Rescue. */
 export const RESCUE_STEPS = ["Cảnh báo", "Nguyên nhân", "Hướng xử lý", "Bàn giao", "Xác nhận"];
 export function stepOf(state) {
-  return { risk: 0, cause_wait: 1, coord: 2, supported: 2, fixing: 2, handover_wait: 3, resolved: 4 }[state] ?? 0;
+  return { risk: 0, cause_wait: 1, coord: 2, supported: 2, fixing: 2, handover_wait: 3, verify_wait: 4, resolved: 4 }[state] ?? 0;
 }
 
 /**
@@ -71,16 +72,16 @@ function withLog(task, patch, by, now, text) {
 }
 
 /** Thành viên mở Rescue: chờ xác nhận nguyên nhân. */
-export function openRescue(task, by, now) {
+export function openRescue(task, by, now, meta = {}) {
   if (ACTIVE(task.rescue?.state)) return null;
-  return withLog({ ...task, rescue: { openedAt: now } }, { state: "cause_wait", openedAt: now, cause: "", note: "" }, by, now, "Mở Rescue, chờ xác nhận nguyên nhân");
+  return withLog({ ...task, rescue: { openedAt: now } }, { state: "cause_wait", openedAt: now, cause: "", note: "", caseNo: meta.caseNo || 0, before: meta.before || null, result: null, closedAt: null, respondBy: null, respondedAt: null, peer: null }, by, now, meta.caseNo ? "Mở hồ sơ #" + caseCode(meta.caseNo) + ", chờ xác nhận nguyên nhân" : "Mở Rescue, chờ xác nhận nguyên nhân");
 }
 
 /**
  * Thành viên xác nhận nguyên nhân. data: { note, waitingOn (memberId), needDate, handover: { reason, done, draftUrl, missing } }
  * Không tự gia hạn deadline, không đổi người phụ trách.
  */
-export function setCause(task, causeId, data, by, now) {
+export function setCause(task, causeId, data, by, now, meta = {}) {
   const c = causeOf(causeId);
   if (!c) throw new Error("Nguyên nhân không hợp lệ");
   if (causeId === "cannot_continue" && !data?.handover?.reason?.trim()) throw new Error("Hãy nêu lý do không thể tiếp tục");
@@ -90,7 +91,12 @@ export function setCause(task, causeId, data, by, now) {
     waitingOn: causeId === "waiting" ? data?.waitingOn || "" : "",
     needDate: causeId === "no_time" ? data?.needDate || "" : "",
     handover: causeId === "cannot_continue" ? { reason: data.handover.reason.trim(), done: (data.handover.done || "").trim(), draftUrl: (data.handover.draftUrl || "").trim(), missing: (data.handover.missing || "").trim(), from: by, at: now } : null,
-    openedAt: task.rescue?.openedAt || now
+    openedAt: task.rescue?.openedAt || now,
+    caseNo: task.rescue?.caseNo || meta.caseNo || 0,
+    before: task.rescue?.before || meta.before || null,
+    // Cần nhóm trưởng: hạn phản hồi tối đa 24 giờ, sát hạn nộp thì ngắn hơn
+    respondBy: c.after === "coord" ? respondDeadline(now, task.dueDate) : null,
+    respondedAt: null
   };
   return withLog(task, patch, by, now, `Nguyên nhân: ${c.label}`);
 }
@@ -98,20 +104,20 @@ export function setCause(task, causeId, data, by, now) {
 /** Nhóm trưởng (hoặc thành viên khác) nhận hỗ trợ: Đang được hỗ trợ. */
 export function giveSupport(task, note, by, now) {
   if (!note?.trim()) throw new Error("Hãy ghi nội dung hỗ trợ");
-  return withLog(task, { state: "supported", support: { by, at: now, note: note.trim() }, supportedAt: task.rescue?.supportedAt || now }, by, now, `Hỗ trợ: ${note.trim()}`);
+  return withLog(task, { state: "supported", support: { by, at: now, note: note.trim() }, supportedAt: task.rescue?.supportedAt || now, respondedAt: task.rescue?.respondedAt || now }, by, now, `Hỗ trợ: ${note.trim()}`);
 }
 
 /** Nhóm trưởng đồng ý đổi hạn theo đề nghị (quyết định có chủ đích, không tự động). */
 export function approveNewDate(task, date, by, now) {
   if (!date) throw new Error("Chọn ngày hạn mới");
-  return { dueDate: date, ...withLog(task, { state: "fixing" }, by, now, `Nhóm trưởng đổi hạn sang ${date}`) };
+  return { dueDate: date, ...withLog(task, { state: "fixing", respondedAt: task.rescue?.respondedAt || now }, by, now, `Nhóm trưởng đổi hạn sang ${date}`) };
 }
 
 /** Nhóm trưởng đề xuất người tiếp nhận. Người phụ trách hiện tại KHÔNG đổi cho tới khi người đó chấp nhận. */
 export function proposeHandover(task, to, note, by, now) {
   if (!to) throw new Error("Chọn người tiếp nhận");
   if (to === task.assigneeId) throw new Error("Người tiếp nhận đang là người phụ trách");
-  return withLog(task, { state: "handover_wait", proposal: { to, by, at: now, note: (note || "").trim() } }, by, now, "Đề xuất người tiếp nhận");
+  return withLog(task, { state: "handover_wait", proposal: { to, by, at: now, note: (note || "").trim() }, respondedAt: task.rescue?.respondedAt || now }, by, now, "Đề xuất người tiếp nhận");
 }
 
 /**
@@ -137,7 +143,7 @@ export function declineHandover(task, reason, by, now) {
   const p = task.rescue?.proposal;
   if (!p || p.to !== by) throw new Error("Bạn không phải người được đề xuất tiếp nhận");
   if (!reason?.trim()) throw new Error("Hãy nêu lý do từ chối");
-  return withLog(task, { state: "coord", proposal: null, declines: [...(task.rescue.declines || []), { by, at: now, reason: reason.trim() }] }, by, now, `Từ chối tiếp nhận: ${reason.trim()}`);
+  return withLog(task, { state: "coord", proposal: null, declines: [...(task.rescue.declines || []), { by, at: now, reason: reason.trim() }], respondBy: respondDeadline(now, task.dueDate), respondedAt: null }, by, now, `Từ chối tiếp nhận: ${reason.trim()}`);
 }
 
 /** Xác nhận đã giải quyết. Không đánh dấu hoàn thành công việc. */
@@ -159,3 +165,67 @@ export function cancelProposal(task, by, now) {
   if (!task.rescue?.proposal) return null;
   return withLog(task, { state: "coord", proposal: null }, by, now, "Huỷ đề xuất người tiếp nhận");
 }
+
+// ================= Rescue 3.0 – Giai đoạn 2: khép vòng xử lý =================
+export const caseCode = n => `R-${String(n || 0).padStart(3, "0")}`;
+/** Mã hồ sơ kế tiếp trong nhóm. */
+export const nextCaseNo = tasks => Math.max(0, ...tasks.map(t => t.rescue?.caseNo || 0)) + 1;
+
+/** Hạn phản hồi của nhóm trưởng: tối đa 24 giờ, sát hạn nộp thì còn 1/4 thời gian còn lại (ít nhất 2 giờ). */
+export function respondDeadline(openedAt, dueDate) {
+  const open = Date.parse(openedAt);
+  const due = dueDate ? Date.parse(`${dueDate}T23:59:00+07:00`) : Infinity;
+  const hours = Math.max(2, Math.min(24, (due - open) / 3600000 / 4));
+  return new Date(open + hours * 3600000).toISOString();
+}
+
+/** Tình trạng phản hồi khi đang chờ điều phối: { by, hoursLeft, overdue } hoặc null. */
+export function responseStatus(task, now = Date.now()) {
+  const r = task.rescue;
+  if (!r || r.state !== "coord" || r.respondedAt || !r.respondBy) return null;
+  const hoursLeft = (Date.parse(r.respondBy) - now) / 3600000;
+  return { by: r.respondBy, hoursLeft, overdue: hoursLeft < 0 };
+}
+
+/** Thành viên nhờ một bạn cùng nhóm hỗ trợ (khi chờ điều phối). Chưa tính là đã có người nhận cho tới khi bạn đó đồng ý. */
+export function askPeer(task, to, note, by, now) {
+  const r = task.rescue || {};
+  if (r.state !== "coord") throw new Error("Chỉ nhờ hỗ trợ khi việc đang chờ điều phối");
+  if (!to || to === task.assigneeId) throw new Error("Chọn một bạn khác trong nhóm");
+  if (r.peer?.status === "pending") throw new Error("Đang chờ một bạn trả lời");
+  return withLog(task, { peer: { to, by, at: now, note: (note || "").trim(), status: "pending" } }, by, now, "Nhờ thành viên khác hỗ trợ");
+}
+
+/** Bạn được nhờ trả lời. Đồng ý → "Đang được hỗ trợ" (người phụ trách không đổi). */
+export function answerPeer(task, by, accept, note, now) {
+  const p = task.rescue?.peer;
+  if (!p || p.status !== "pending" || p.to !== by) throw new Error("Lời nhờ này không gửi cho bạn");
+  const n = (note || "").trim();
+  if (!accept) return withLog(task, { peer: { ...p, status: "declined", answeredAt: now, reason: n } }, by, now, n ? `Không nhận hỗ trợ: ${n}` : "Không nhận hỗ trợ");
+  const helpers = [...new Set([...(task.rescue.helpers || []), by])];
+  return withLog(task, { state: "supported", peer: { ...p, status: "accepted", answeredAt: now }, helpers, support: { by, at: now, note: n || "Nhận hỗ trợ" }, supportedAt: task.rescue.supportedAt || now, respondedAt: task.rescue.respondedAt || now }, by, now, "Nhận hỗ trợ");
+}
+
+/** Nộp kết quả khi hồ sơ đang mở: chuyển "Chờ duyệt", KHÔNG đóng hồ sơ. */
+export function submitForVerify(task, by, now, after = null) {
+  if (!ACTIVE(task.rescue?.state)) return null;
+  return withLog(task, { state: "verify_wait", proposal: null, submittedAt: now, after }, by, now, "Đã nộp kết quả – chờ duyệt minh chứng");
+}
+
+/** Kết quả duyệt: đạt → "Cứu thành công"; yêu cầu sửa → quay lại khắc phục kèm lý do. */
+export function verifyResult(task, decision, comment, by, now, after = null) {
+  if (!ACTIVE(task.rescue?.state)) return null;
+  const c = (comment || "").trim();
+  if (decision === "approved") return withLog(task, { state: "resolved", result: "verified", verifiedBy: by, closedAt: now, after: after || task.rescue.after || null }, by, now, "Duyệt đạt – cứu thành công");
+  return withLog(task, { state: "fixing", fix: { reason: c, by, at: now }, after: null }, by, now, c ? `Cần chỉnh sửa: ${c}` : "Cần chỉnh sửa");
+}
+
+/** Nhóm trưởng đóng hồ sơ không qua xác minh – bắt buộc ghi lý do, lưu lịch sử. */
+export function closeRescue(task, reason, by, now) {
+  if (!ACTIVE(task.rescue?.state)) return null;
+  if (!reason?.trim()) throw new Error("Hãy ghi lý do đóng hồ sơ");
+  return withLog(task, { state: "resolved", result: "closed", closeReason: reason.trim(), closedAt: now, proposal: null }, by, now, `Đóng hồ sơ: ${reason.trim()}`);
+}
+
+/** Nhãn kết quả hồ sơ đã kết thúc. */
+export const resultLabel = r => (r?.result === "verified" ? "Cứu thành công" : r?.result === "closed" ? "Đã đóng (không xác minh)" : r?.state === "resolved" ? "Đã giải quyết" : "");

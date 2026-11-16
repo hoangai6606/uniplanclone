@@ -3,6 +3,7 @@ import { loadBackend } from "../services/index.js";
 import { isAssignedTo, roleOf, isDone, isOverdue, memberName } from "../lib/task.js";
 import { activeKey, lateHours } from "../lib/metrics.js";
 import * as RF from "../lib/rescueFlow.js";
+import { evidenceOf } from "../lib/evidence.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
@@ -218,6 +219,14 @@ export function AppProvider({ children }) {
       log(project.id, `đề xuất ${memberName(project, to)} tiếp nhận "${task.title}"`);
       trackLate(project, task);
     };
+    // Minh chứng tại một thời điểm (đọc bản nháp một lần): số chữ, số lần nộp, số nguồn, kết luận
+    const evidenceSnap = (project, task) => new Promise(resolve => {
+      let done = false, unsub = null;
+      const finish = d => { if (done) return; done = true; try { unsub?.(); } catch { /* bỏ qua */ } const ev = evidenceOf(task, d, todayStr()); resolve({ words: ev.exec.words, submissions: ev.exec.submissions, sources: ev.exec.sources, label: ev.label, at: nowIso() }); };
+      try { unsub = backend.watchDraft ? backend.watchDraft(project.id, task.id, d => finish(d), () => finish(null)) : null; } catch { finish(null); }
+      if (!backend.watchDraft) finish(null);
+      setTimeout(() => finish(null), 2500);
+    });
     const api = {
       // Xác thực
       signIn: (email, pw) => run(() => backend.signIn(email, pw)),
@@ -344,12 +353,14 @@ export function AppProvider({ children }) {
         log(project.id, `đã xoá "${task.title}"`);
       },
       submitHandoff: async (project, task, { url, note, draft = false, file = null, snapshot = null }) => {
+        const nowS = nowIso();
         // snapshot: bản chụp nội dung phần bài trong tài liệu chung lúc gửi duyệt – người khác sửa tiếp cũng không đổi bản này
         const handoffs = [...(task.handoffs || []), { id: uid("h"), url: url || "", note: note || "", by: user.id, at: nowIso(), ...(draft ? { draft: true } : {}), ...(file ? { file } : {}), ...(snapshot ? { snapshot } : {}) }];
         // Nộp bài: vấn đề Rescue đang mở coi như đã xử lý (việc vẫn chờ duyệt, không tự hoàn thành)
-        const fixRescue = !draft && task.rescue?.state && task.rescue.state !== "resolved" ? RF.resolveRescue(task, user.id, nowIso(), "Đã nộp kết quả") : null;
-        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowIso(), ...(fixRescue || {}) }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
-        if (fixRescue) track(project.id, "rescue_resolved", { tid: task.id });
+        // Rescue 3.0: nộp bài khi hồ sơ đang mở → "Chờ duyệt minh chứng", KHÔNG đóng hồ sơ
+        const fixRescue = !draft && task.rescue?.state && task.rescue.state !== "resolved"
+          ? RF.submitForVerify(task, user.id, nowS, await evidenceSnap(project, { ...task, handoffs, status: "submitted" })) : null;
+        await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowS, ...(fixRescue || {}) }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
         log(project.id, `đã bàn giao "${task.title}"`);
         if (!draft) track(project.id, "handoff", { tid: task.id });
       },
@@ -371,9 +382,15 @@ export function AppProvider({ children }) {
       // ---------- Rescue 2.0: mọi bước lưu vào task.rescue, có nhật ký; không tự đổi người / deadline ----------
       rescue: async (project, task, kind, ...args) => {
         const now = nowIso();
+        // Hồ sơ mới: cấp mã R-### và chụp minh chứng "trước khi cứu"
+        const meta = (kind === "open" || kind === "cause") && !task.rescue?.caseNo
+          ? { caseNo: RF.nextCaseNo(tasksRef.current[project.id] || []), before: await evidenceSnap(project, task) } : {};
         const fn = {
-          open: () => RF.openRescue(task, user.id, now),
-          cause: (id, data) => RF.setCause(task, id, data, user.id, now),
+          open: () => RF.openRescue(task, user.id, now, meta),
+          cause: (id, data) => RF.setCause(task, id, data, user.id, now, meta),
+          askPeer: (to, note) => RF.askPeer(task, to, note, user.id, now),
+          answerPeer: (accept, note) => RF.answerPeer(task, user.id, accept, note, now),
+          close: reason => RF.closeRescue(task, reason, user.id, now),
           support: note => RF.giveSupport(task, note, user.id, now),
           newDate: date => RF.approveNewDate(task, date, user.id, now),
           propose: (to, note) => RF.proposeHandover(task, to, note, user.id, now),
@@ -385,7 +402,7 @@ export function AppProvider({ children }) {
         let patch;
         try { patch = fn(...args); } catch (e) { notify(e.message, "error"); throw e; }
         if (!patch) return;
-        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất" }[kind];
+        const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất", askPeer: "Đã gửi lời nhờ – chờ bạn ấy nhận", answerPeer: args[0] ? "Bạn đã nhận hỗ trợ" : "Đã báo lại", close: "Đã đóng hồ sơ" }[kind];
         await run(() => backend.updateTask(project.id, task.id, patch), ok);
         const name = id => memberName(project, id);
         const text = {
@@ -397,10 +414,13 @@ export function AppProvider({ children }) {
           accept: `đã nhận bàn giao "${task.title}" từ ${name(task.assigneeId)}`,
           decline: `từ chối tiếp nhận "${task.title}"`,
           resolve: `xác nhận đã giải quyết vấn đề của "${task.title}"`,
-          cancel: `huỷ đề xuất tiếp nhận "${task.title}"`
+          cancel: `huỷ đề xuất tiếp nhận "${task.title}"`,
+          askPeer: `nhờ ${name(args[0])} hỗ trợ "${task.title}"`,
+          answerPeer: args[0] ? `nhận hỗ trợ "${task.title}"` : `chưa nhận hỗ trợ "${task.title}"`,
+          close: `đóng hồ sơ cứu "${task.title}": ${args[0] || ""}`
         }[kind];
         log(project.id, text);
-        const ev = { open: "rescue_opened", cause: !task.rescue?.cause ? "rescue_opened" : null, support: "rescue_supported", accept: "handover_accepted", resolve: "rescue_resolved", newDate: "late_handled", propose: "late_handled" }[kind];
+        const ev = { open: "rescue_opened", cause: !task.rescue?.cause ? "rescue_opened" : null, support: "rescue_supported", answerPeer: args[0] ? "rescue_supported" : null, accept: "handover_accepted", newDate: "late_handled", propose: "late_handled" }[kind];
         if (ev === "late_handled") trackLate(project, task);
         else if (ev) track(project.id, ev, { tid: task.id });
       },
@@ -472,7 +492,12 @@ export function AppProvider({ children }) {
       },
       reviewTask: async (project, task, decision, comment) => {
         const reviews = [...(task.reviews || []), { id: uid("r"), decision, comment: comment || "", by: user.id, at: nowIso() }];
-        await run(() => backend.updateTask(project.id, task.id, { reviews, status: decision === "approved" ? "approved" : "changes" }),
+        // Rescue 3.0: chỉ duyệt đạt mới là "Cứu thành công"; yêu cầu sửa → quay lại khắc phục kèm lý do
+        const status = decision === "approved" ? "approved" : "changes";
+        const rescuePatch = task.rescue?.state && task.rescue.state !== "resolved"
+          ? RF.verifyResult(task, decision, comment, user.id, nowIso(), decision === "approved" ? await evidenceSnap(project, { ...task, status }) : null) : null;
+        if (rescuePatch?.rescue?.result === "verified") track(project.id, "rescue_resolved", { tid: task.id });
+        await run(() => backend.updateTask(project.id, task.id, { reviews, status, ...(rescuePatch || {}) }),
           decision === "approved" ? "Đã duyệt kết quả" : "Đã yêu cầu chỉnh sửa");
         log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);
         if (decision === "approved") track(project.id, "approved", { tid: task.id });

@@ -36,3 +36,11 @@ test("được duyệt và đã được hỗ trợ là mục 'để biết' (�
   assert.equal(list.length, 2); assert.ok(list.every(n => n.seenable && n.level === "low"));
   assert.equal(run("M", [{ ...ap, reviews: [{ id: "r1", decision: "approved", by: "L", at: ago(5) }] }]).length, 0);
 });
+
+test("Rescue 3.0: được nhờ hỗ trợ; nhóm trưởng quá hạn phản hồi", () => {
+  const t = { id: "t9", title: "Phân tích", assigneeId: "M", status: "doing", createdAt: ago(20), rescue: { state: "coord", cause: "materials", openedAt: ago(2), respondBy: ago(1), peer: { to: "N", by: "M", at: ago(0.5), status: "pending" } } };
+  assert.equal(run("N", [t])[0].id.startsWith("pr:"), true);
+  const t2 = { ...t, rescue: { ...t.rescue, peer: null } };
+  assert.ok(run("M", [t2]).some(n => n.id.startsWith("ro:")));
+  assert.ok(!run("M", [{ ...t2, rescue: { ...t2.rescue, respondedAt: ago(1.5) } }]).some(n => n.id.startsWith("ro:")));
+});

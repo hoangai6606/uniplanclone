@@ -25,6 +25,14 @@ export function eduNotices({ userId, projects, tasksByProject, now = Date.now() 
         const cause = CAUSES.find(c => c.id === r.cause)?.label;
         out.push({ id: `rc:${t.id}:${r.openedAt || ""}`, level: "high", title: `${memberName(p, t.assigneeId)} gặp khó khăn: "${t.title}"`, meta: `${p.name}${cause ? ` · ${cause}` : ""}`, go: `/projects/${p.id}?tab=rescue&task=${t.id}` });
       }
+      // Được bạn cùng nhóm nhờ hỗ trợ (Rescue 3.0) – cần nhận hoặc báo lại
+      if (r.state === "coord" && r.peer?.status === "pending" && r.peer.to === userId) {
+        out.push({ id: `pr:${t.id}:${r.peer.at}`, level: "high", title: `${memberName(p, r.peer.by)} nhờ bạn hỗ trợ "${t.title}"`, meta: `${p.name} · nhận hoặc báo lại`, go });
+      }
+      // Người làm: nhóm trưởng quá hạn phản hồi → được nhờ bạn khác
+      if (mine && r.state === "coord" && !r.respondedAt && r.respondBy && now > Date.parse(r.respondBy) && r.peer?.status !== "pending") {
+        out.push({ id: `ro:${t.id}:${r.respondBy}`, level: "medium", title: `Chưa có phản hồi cho "${t.title}" – bạn có thể nhờ bạn cùng nhóm`, meta: p.name, go });
+      }
       // Người làm: nhóm trưởng hỏi nguyên nhân
       if (mine && r.state === "cause_wait") {
         out.push({ id: `cw:${t.id}:${r.openedAt || ""}`, level: "medium", title: `Chọn lý do chậm để nhóm hỗ trợ: "${t.title}"`, meta: p.name, go });
