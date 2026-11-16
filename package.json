@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/risk.test.js tests/forecast.test.js tests/nudges.test.js tests/studyPlan.test.js tests/plans.test.js tests/paid.test.js tests/dailyNudge.test.js tests/docTools.test.js tests/taskFlow.test.js tests/trash.test.js tests/dissolve.test.js tests/workDesk.test.js tests/delivery.test.js tests/fileStore.test.js tests/metrics.test.js tests/rescueFlow.test.js tests/sharedDoc.test.js tests/assistant.test.js tests/payment.test.js tests/workReport.test.js tests/notices.test.js tests/familyFlow.test.js tests/evidence.test.js tests/rescueCase.test.js tests/handover.test.js tests/rescueAssist.test.js tests/rescueCredit.test.js tests/journey.test.js tests/joinGate.test.js tests/workTask.test.js",
+    "test": "node --test tests/risk.test.js tests/forecast.test.js tests/nudges.test.js tests/studyPlan.test.js tests/plans.test.js tests/paid.test.js tests/dailyNudge.test.js tests/docTools.test.js tests/taskFlow.test.js tests/trash.test.js tests/dissolve.test.js tests/workDesk.test.js tests/delivery.test.js tests/fileStore.test.js tests/metrics.test.js tests/rescueFlow.test.js tests/sharedDoc.test.js tests/assistant.test.js tests/payment.test.js tests/workReport.test.js tests/notices.test.js tests/familyFlow.test.js tests/evidence.test.js tests/rescueCase.test.js tests/handover.test.js tests/rescueAssist.test.js tests/rescueCredit.test.js tests/journey.test.js tests/joinGate.test.js tests/workTask.test.js tests/publicForm.test.js",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "deploy:functions": "firebase deploy --only functions"
   },

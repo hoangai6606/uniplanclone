@@ -468,6 +468,39 @@ export const backend = {
     return code;
   },
 
+  // ---------- Public Form (Work Plus) ----------
+  async createForm(ws, user, data) {
+    const ref = doc(collection(fs, "forms"));
+    const ts = nowIso();
+    const batch = writeBatch(fs);
+    batch.set(ref, { wsId: ws.id, wsName: ws.name || "", title: data.title, intro: data.intro || "", receiverId: data.receiverId || "", enabled: true, by: user.id, createdAt: ts, updatedAt: ts });
+    batch.update(doc(fs, "workspaces", ws.id), { forms: arrayUnion(ref.id), updatedAt: ts });
+    try { await batch.commit(); } catch (e) { if (e?.code === "permission-denied") throw new Error("Biểu mẫu công khai cần gói Work Plus còn hạn."); throw friendly(e); }
+    return ref.id;
+  },
+  async updateForm(fid, patch) {
+    try { await updateDoc(doc(fs, "forms", fid), { ...patch, updatedAt: nowIso() }); }
+    catch (e) { if (e?.code === "permission-denied") throw new Error("Không lưu được – bật biểu mẫu cần gói Work Plus còn hạn."); throw friendly(e); }
+  },
+  async deleteForm(ws, fid) {
+    const subs = await getDocs(collection(fs, "forms", fid, "subs")).catch(() => null);
+    const batch = writeBatch(fs);
+    (subs?.docs || []).forEach(d => batch.delete(d.ref));
+    batch.delete(doc(fs, "forms", fid));
+    batch.update(doc(fs, "workspaces", ws.id), { forms: arrayRemove(fid), updatedAt: nowIso() });
+    await guard(batch.commit());
+  },
+  watchForm(fid, cb, onError) { return onSnapshot(doc(fs, "forms", fid), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), onError); },
+  async getPublicForm(fid) { const s = await getDoc(doc(fs, "forms", fid)); return s.exists() ? { id: s.id, ...s.data() } : null; },
+  async submitPublicForm(fid, data) {
+    try { await addDoc(collection(fs, "forms", fid, "subs"), { ...data, at: nowIso() }); }
+    catch (e) { if (e?.code === "permission-denied") throw new Error("Biểu mẫu đang tạm dừng nhận yêu cầu, hoặc nội dung chưa hợp lệ."); throw friendly(e); }
+  },
+  watchFormSubs(fid, cb, onError) {
+    return onSnapshot(collection(fs, "forms", fid, "subs"), snap => cb(snap.docs.map(d => ({ id: d.id, formId: fid, ...d.data() })).sort((a, b) => (a.at < b.at ? 1 : -1))), onError);
+  },
+  async deleteFormSub(fid, sid) { await guard(deleteDoc(doc(fs, "forms", fid, "subs", sid))); },
+
   async updateWorkspace(id, patch) { await guard(updateDoc(doc(fs, "workspaces", id), { ...patch, updatedAt: nowIso() })); },
 
   watchItems(wsId, cb, onError) {

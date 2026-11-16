@@ -469,3 +469,20 @@
 }
 .sp-sheet-bg.w-theme .sp-sheet-h button { color: #4b5d5a; background: #eef4f3; }
 .sp-sheet-bg.w-theme .sp-sheet-h b { color: #0f2a27; }
+
+/* Public Form – quản lý biểu mẫu & hàng chờ */
+.wq-head-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.wq-pre { white-space: pre-wrap; }
+.wq-src { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: #e6f6f4; color: #0f7d71; font-size: 12px; font-weight: 700; }
+.wf { display: grid; gap: 12px; padding: 4px 22px 20px; }
+.wf-lock { display: grid; gap: 6px; justify-items: start; padding: 14px; border: 1px solid #b9e3dd; background: #f3fbfa; border-radius: 14px; }
+.wf-lock p { margin: 0; color: #3f5552; font-size: 14px; }
+.wf-row { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #e2ebe9; border-radius: 14px; }
+.wf-row b { display: block; font-size: 14.5px; }
+.wf-row small { display: block; color: #6b7f7c; font-size: 12.5px; }
+.wf-row code { display: block; margin-top: 4px; padding: 6px 9px; border-radius: 8px; background: #f2f7f6; font-size: 12px; color: #1f3d39; word-break: break-all; }
+.wf-act { display: flex; flex-wrap: wrap; gap: 6px; }
+.wf-act a.w-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.wf-new { display: grid; gap: 8px; padding: 14px; border: 1px dashed #b9cfcb; border-radius: 14px; }
+.wf-recv { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4b5d5a; }
+.wf-recv select { flex: 1; }

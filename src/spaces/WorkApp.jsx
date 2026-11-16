@@ -340,7 +340,7 @@ export default function WorkApp() {
 
         {view === "home" && <WorkHome w={w} onOpen={setOpen} go={go} newIssue={() => setOpen({})} newProject={() => setProjForm(newProjectDraft(w))} />}
 
-        {view === "requests" && <WorkRequests w={w} onOpen={setOpen} />}
+        {view === "requests" && <WorkRequests w={w} onOpen={setOpen} tier={tier.id} />}
         {view === "reports" && <WorkReports w={w} onOpen={setOpen} />}
 
         {!["home", "requests", "reports"].includes(view) && (

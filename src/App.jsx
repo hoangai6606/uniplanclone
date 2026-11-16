@@ -9,6 +9,7 @@ import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
 import { PrivacyPage, GuidePage } from "./pages/InfoPages.jsx";
+import PublicForm from "./pages/PublicForm.jsx";
 import { track as jt } from "./lib/tracker.js";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
@@ -104,6 +105,10 @@ export default function App() {
 
   if (backendError) return <Splash text={`Không khởi động được: ${backendError.message}`} />;
   if (!backend || user === undefined) return <Splash />;
+
+  // Biểu mẫu yêu cầu công khai (Work Plus): ai có link cũng gửi được, đăng nhập hay chưa
+  const formId = match("/f/:id", path)?.id;
+  if (formId) return (<><PublicForm id={formId} /><Toast /></>);
 
   if (!user) {
     // Trang công khai: P01 trang chủ, P02 giới thiệu, A01 đăng nhập

@@ -496,6 +496,29 @@ export const backend = {
     let code; do { code = inviteCode(); } while (db.wsInvites[code] || db.invites[code]);
     w.inviteCode = code; db.wsInvites[code] = wsId; persist(); return code;
   },
+  // ---------- Public Form (Work Plus) ----------
+  async createForm(ws, user, data) {
+    ensureWs(); db.forms ||= {}; db.formSubs ||= {};
+    const tier = db.billing?.[`workspace_${ws.id}`]?.tier;
+    if (!["plus", "pro"].includes(tier) || ((db.billing[`workspace_${ws.id}`].untilMs || untilMsOf(db.billing[`workspace_${ws.id}`].until) || 0) < Date.now())) throw new Error("Biểu mẫu công khai cần gói Work Plus còn hạn.");
+    const id = uid("f");
+    db.forms[id] = { id, wsId: ws.id, wsName: ws.name || "", title: data.title, intro: data.intro || "", receiverId: data.receiverId || "", enabled: true, by: user.id, createdAt: nowIso() };
+    const w = db.workspaces[ws.id]; w.forms = [...(w.forms || []), id];
+    persist(); return id;
+  },
+  async updateForm(fid, patch) { Object.assign(db.forms[fid], clone(patch), { updatedAt: nowIso() }); persist(); },
+  async deleteForm(ws, fid) { delete db.forms[fid]; delete db.formSubs?.[fid]; const w = db.workspaces[ws.id]; w.forms = (w.forms || []).filter(x => x !== fid); persist(); },
+  watchForm(fid, cb) { return subscribe(() => (db.forms?.[fid] ? clone(db.forms[fid]) : null), cb); },
+  async getPublicForm(fid) { await delay(); return db.forms?.[fid] ? clone(db.forms[fid]) : null; },
+  async submitPublicForm(fid, data) {
+    await delay();
+    const f = db.forms?.[fid];
+    if (!f || !f.enabled) throw new Error("Biểu mẫu đang tạm dừng nhận yêu cầu, hoặc nội dung chưa hợp lệ.");
+    const id = uid("s"); ((db.formSubs ||= {})[fid] ||= {})[id] = { ...clone(data), at: nowIso() }; persist();
+  },
+  watchFormSubs(fid, cb) { return subscribe(() => Object.entries(db.formSubs?.[fid] || {}).map(([id, s]) => ({ id, formId: fid, ...clone(s) })).sort((a, b) => (a.at < b.at ? 1 : -1)), cb); },
+  async deleteFormSub(fid, sid) { if (db.formSubs?.[fid]) delete db.formSubs[fid][sid]; persist(); },
+
   async updateWorkspace(id, patch) { ensureWs(); Object.assign(db.workspaces[id], clone(patch)); persist(); },
   watchItems(wsId, cb) { ensureWs(); return subscribe(() => clone(Object.values(db.wsItems[wsId] || {})), cb); },
   async addItem(wsId, item) { ensureWs(); const id = uid("i"); (db.wsItems[wsId] ||= {})[id] = { ...clone(item), id, createdAt: nowIso() }; persist(); return id; },
