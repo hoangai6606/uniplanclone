@@ -1,6 +1,6 @@
 // PHÒNG CỨU HỘ – giao diện của tính năng cứu tiến độ (dự báo, điểm nguy cơ, kế hoạch cứu, nhắc leo thang).
 import { useFocusing } from "../lib/focus.js";
-import { EarlyWarnings } from "./Evidence.jsx";
+import { RescueCenter } from "./RescueCenter.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty, Modal } from "./ui.jsx";
@@ -742,26 +742,31 @@ export function RescueRoom({ project }) {
     );
   }
 
+  // Rescue 3.0 – Phòng cứu tập trung: Chẩn đoán → Cứu việc → Xác minh
   return (
     <div className="rescue-room">
-      <ForecastStrip project={project} forecast={f} />
-      <EarlyWarnings project={project} forecast={f} />
-      {change && <div className="rr-result" role="status">Kết quả sau khi xử lý: về đích dự kiến <b>{formatShort(change.from)} → {formatShort(change.to)}</b>{f.onTrack ? ", nhóm đã kịp hạn." : "."}</div>}
-      {/* Nhóm đang trễ: đưa cách xử lý lên trước, ngay dưới vấn đề */}
-      {isLeader && !f.onTrack && <FasterRoute project={project} />}
-      {isLeader && !f.onTrack && <LatePlan project={project} />}
-      {!isLeader && <MyImpact project={project} />}
-      <TodayBoard project={project} />
-      {isLeader && f.onTrack && <FasterRoute project={project} />}
-      {isLeader && f.onTrack && <LatePlan project={project} />}
-      {isLeader && <DeferredList project={project} />}
-      {isLeader && (
-        <details className="room-more">
-          <summary><b>Phân tích thêm</b><span>Chỗ đang kẹt và ai đang quá tải</span></summary>
-          <Bottlenecks project={project} f={f} tasks={tasks} isLeader />
-          {f.members.length > 0 && <WorkloadHeatmap project={project} forecast={f} />}
-        </details>
-      )}
+      <RescueCenter project={project} forecast={f}
+        header={<>
+          <ForecastStrip project={project} forecast={f} />
+          {change && <div className="rr-result" role="status">Kết quả sau khi xử lý: về đích dự kiến <b>{formatShort(change.from)} → {formatShort(change.to)}</b>{f.onTrack ? ", nhóm đã kịp hạn." : "."}</div>}
+        </>}
+        diagExtra={<>
+          {!isLeader && <MyImpact project={project} />}
+          {isLeader && (
+            <details className="room-more">
+              <summary><b>Phân tích thêm</b><span>Chỗ đang kẹt và ai đang quá tải</span></summary>
+              <Bottlenecks project={project} f={f} tasks={tasks} isLeader />
+              {f.members.length > 0 && <WorkloadHeatmap project={project} forecast={f} />}
+            </details>
+          )}
+        </>}
+        rescueExtra={<>
+          {isLeader && <h3 className="rc-h3">Cứu cả nhóm</h3>}
+          {isLeader && <FasterRoute project={project} />}
+          {isLeader && <LatePlan project={project} />}
+          {isLeader && <DeferredList project={project} />}
+          <TodayBoard project={project} />
+        </>} />
     </div>
   );
 }

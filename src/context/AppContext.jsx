@@ -383,7 +383,7 @@ export function AppProvider({ children }) {
       rescue: async (project, task, kind, ...args) => {
         const now = nowIso();
         // Hồ sơ mới: cấp mã R-### và chụp minh chứng "trước khi cứu"
-        const meta = (kind === "open" || kind === "cause") && !task.rescue?.caseNo
+        const meta = (kind === "open" || kind === "cause" || kind === "propose") && !task.rescue?.caseNo
           ? { caseNo: RF.nextCaseNo(tasksRef.current[project.id] || []), before: await evidenceSnap(project, task) } : {};
         const fn = {
           open: () => RF.openRescue(task, user.id, now, meta),
@@ -401,6 +401,8 @@ export function AppProvider({ children }) {
         }[kind];
         let patch;
         try { patch = fn(...args); } catch (e) { notify(e.message, "error"); throw e; }
+        // Hồ sơ mở bằng bàn giao trực tiếp cũng có mã và minh chứng "trước khi cứu"
+        if (patch?.rescue && meta.caseNo && !patch.rescue.caseNo) patch = { ...patch, rescue: { ...patch.rescue, caseNo: meta.caseNo, before: patch.rescue.before || meta.before } };
         if (!patch) return;
         const ok = { open: null, cause: "Đã cập nhật nguyên nhân", support: "Đã gửi hỗ trợ", newDate: "Đã đổi hạn", propose: "Đã gửi đề xuất bàn giao, chờ người nhận xác nhận", accept: "Bạn đã nhận phần việc này", decline: "Đã từ chối, nhóm trưởng sẽ điều phối lại", resolve: "Đã xác nhận giải quyết", cancel: "Đã huỷ đề xuất", askPeer: "Đã gửi lời nhờ – chờ bạn ấy nhận", answerPeer: args[0] ? "Bạn đã nhận hỗ trợ" : "Đã báo lại", close: "Đã đóng hồ sơ" }[kind];
         await run(() => backend.updateTask(project.id, task.id, patch), ok);

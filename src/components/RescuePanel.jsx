@@ -2,6 +2,8 @@
 // Ba góc nhìn trên cùng dữ liệu: Thành viên (người phụ trách), Nhóm trưởng (điều phối), Người tiếp nhận (xác nhận bàn giao).
 import { useEffect, useState } from "react";
 import { useGroupPlan } from "../spaces/shared.jsx";
+import { HandoverSheet } from "./RescueCenter.jsx";
+import { EvidenceBlock } from "./Evidence.jsx";
 import { canUse } from "../lib/plans.js";
 import { handoverBrief, suggestOutline } from "../lib/assistant.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -249,11 +251,12 @@ function LeaderView({ project, task, state, go, busy, run }) {
           {(state === "risk" || state === "cause_wait") && <button className="btn btn-primary" disabled={busy} onClick={() => run(() => actions.recordNudge(project, task, 1, { msg: `Nhờ bạn cập nhật tình trạng "${task.title}" – nếu đang gặp khó khăn, chọn nguyên nhân để nhóm hỗ trợ.`, channel: "app" }, `Đã đề nghị ${owner} cập nhật`))}>Đề nghị {owner} cập nhật</button>}
           {!["risk", "resolved", "handover_wait", "verify_wait"].includes(state) && <button className="btn btn-primary" onClick={() => setMode("support")}>Phản hồi hỗ trợ</button>}
           {r.cause === "no_time" && state !== "handover_wait" && <button className="btn btn-outline" onClick={() => setMode("date")}>Điều chỉnh hạn</button>}
-          {!["handover_wait", "resolved", "verify_wait"].includes(state) && <button className="btn btn-outline" onClick={() => setMode("propose")}>Đề xuất người tiếp nhận</button>}
+          {!["handover_wait", "resolved", "verify_wait"].includes(state) && <button className="btn btn-outline" onClick={() => setMode("handover")}>Bàn giao công việc</button>}
           {state === "handover_wait" && <button className="btn btn-outline" disabled={busy} onClick={() => run(() => go("cancel"))}>Huỷ đề xuất</button>}
           {!["risk", "resolved"].includes(state) && <button className="btn btn-soft" onClick={() => setMode("close")}>Đóng hồ sơ (không xác minh)</button>}
         </div>
       )}
+      {mode === "handover" && <HandoverSheet project={project} task={task} onClose={() => setMode("")} />}
       {mode === "close" && (
         <div className="rs-form">
           <label>Lý do đóng hồ sơ (bắt buộc, lưu vào lịch sử)<textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Báo nhầm; phần này đã gác lại theo kế hoạch cứu" /></label>
@@ -297,6 +300,7 @@ function LeaderView({ project, task, state, go, busy, run }) {
 function ReceiverView({ project, task, go, busy, run }) {
   const r = task.rescue || {};
   const [no, setNo] = useState(null);
+  const [seen, setSeen] = useState(false);
   const owner = memberName(project, task.assigneeId);
   return (
     <div className="rs-body">
@@ -305,9 +309,12 @@ function ReceiverView({ project, task, go, busy, run }) {
       {r.proposal.note && <div className="rs-quote"><small>Lời nhắn</small><p>{r.proposal.note}</p></div>}
       <Packet project={project} h={r.handover} />
       {(task.handoffs || []).length > 0 && <p className="rs-mute">Có {(task.handoffs || []).length} bản nộp trước đó – được giữ nguyên để bạn làm tiếp.</p>}
+      <EvidenceBlock project={project} task={task} />
+      {project.doc && <p className="rs-mute">Bản nháp của {owner} nằm trong Tài liệu chung – mở phần “{task.title}” để đọc trước khi nhận.</p>}
       {no === null ? (
-        <div className="rs-actions">
-          <button className="btn btn-primary" disabled={busy} onClick={() => run(() => go("accept"))}>Chấp nhận tiếp nhận</button>
+        <div className="rs-actions rs-confirm">
+          <label className="rs-check"><input type="checkbox" checked={seen} onChange={e => setSeen(e.target.checked)} /> Tôi đã xem phần {owner} đã làm, phần còn thiếu và có thể tiếp tục</label>
+          <button className="btn btn-primary" disabled={busy || !seen} onClick={() => run(() => go("accept"))}>Tiếp nhận</button>
           <button className="btn btn-outline" onClick={() => setNo("")}>Từ chối</button>
         </div>
       ) : (

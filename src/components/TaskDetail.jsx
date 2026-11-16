@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import RescuePanel from "./RescuePanel.jsx";
 import { EvidenceBlock } from "./Evidence.jsx";
+import { HandoverSheet } from "./RescueCenter.jsx";
 import { FileLink } from "./FileLink.jsx";
 import { ACCEPT, fileProblem, sizeText } from "../lib/fileStore.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -70,6 +71,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
   const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null); // 'handoff' | 'review' | 'checkin'
+  const [handover, setHandover] = useState(false);
   const rescueOpen = task.rescue?.state && task.rescue.state !== "resolved";
   const rescueRef = useRef(null);
   // "Gặp khó khăn": mở Rescue ở bước chọn nguyên nhân, cuộn tới bảng xử lý
@@ -193,10 +195,12 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
           {canHandoff && task.status === "todo" && <button className="btn btn-outline btn-small" onClick={() => { setPanel("handoff"); setError(""); }}>Nộp kết quả luôn</button>}
           {canWork && !["submitted", "approved"].includes(task.status) && <button className="btn btn-outline btn-small" onClick={openRescue}>Gặp khó khăn</button>}
           {canStart && task.status === "changes" && <button className="btn btn-outline btn-small" disabled={busy} onClick={() => setStatus("doing", "bắt đầu sửa")}>Bắt đầu sửa</button>}
+          {isLeader && task.assigneeId && task.assigneeId !== "all" && !["submitted", "approved"].includes(task.status) && !task.rescue?.proposal && !["verify_wait"].includes(task.rescue?.state) && <button className="btn btn-outline btn-small" onClick={() => setHandover(true)}>Bàn giao công việc</button>}
         </div>
       )}
 
       {role !== "teacher" && <EvidenceBlock project={project} task={task} />}
+      {handover && <HandoverSheet project={project} task={task} onClose={() => setHandover(false)} />}
 
       <div ref={rescueRef}><RescuePanel project={project} task={task} onHandoff={() => { setPanel("handoff"); setError(""); }} onCheckin={() => setPanel("checkin")} /></div>
 
