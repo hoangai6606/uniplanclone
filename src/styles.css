@@ -1508,6 +1508,19 @@ a { color: var(--primary); }
 .member-info strong, .member-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-info span { margin-top: 2px; color: var(--muted); font-size: 12px; }
 .member-actions { display: flex; gap: 6px; }
+/* Bảo vệ nhóm */
+.jg-reqs { margin-bottom: 14px; padding: 12px 14px; border: 1px solid #f3c98b; background: #fff8ec; border-radius: 12px; }
+.jg-reqs h4 { margin: 0 0 4px; font-size: 14px; color: #9a5b00; }
+.jg-req { border-top-color: #f1dfbf; }
+.jg-tip { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.jg-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.jg-opt:first-of-type { border-top: 0; }
+.jg-opt input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex: none; }
+.jg-opt b { display: block; font-size: 14px; }
+.jg-opt small { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.join-wait { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #f3c98b; background: #fff8ec; border-radius: 12px; font-size: 13.5px; }
+.join-wait div { flex: 1; min-width: 0; }
+.join-wait small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 
 /* Calendar */
 .calendar-scroll { overflow-x: auto; }

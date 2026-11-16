@@ -19,6 +19,7 @@ import { LibraryRoom, ChangeControl } from "../components/LibraryTools.jsx";
 import { dissolveImpact, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { FeedbackFix } from "../components/Delivery.jsx";
 import { canUse } from "../lib/plans.js";
+import { joinModeOf, isLocked } from "../lib/joinGate.js";
 import { FileLink } from "../components/FileLink.jsx";
 import { GroupOverview } from "../components/GroupOverview.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
@@ -298,6 +299,45 @@ function Activity({ project }) {
   );
 }
 
+// ================= Bảo vệ nhóm: duyệt người vào, khoá nhóm =================
+function JoinGuard({ project }) {
+  const { actions, joinRequests } = useApp();
+  const reqs = joinRequests[project.id] || [];
+  const approve = joinModeOf(project) === "approve";
+  const locked = isLocked(project);
+  const [busy, setBusy] = useState("");
+  const act = (k, fn) => async () => { setBusy(k); try { await fn(); } catch { /* đã báo lỗi */ } finally { setBusy(""); } };
+  return (
+    <Card style={{ marginBottom: 18 }} className="jg" title="Bảo vệ nhóm"
+      description="Biết mã mời chưa đủ để xem tài liệu. Chỉ người bạn đồng ý mới thành thành viên – máy chủ kiểm tra, không chỉ ẩn trên giao diện.">
+      {reqs.length > 0 && (
+        <div className="jg-reqs">
+          <h4>Đang chờ bạn duyệt ({reqs.length})</h4>
+          {reqs.map(r => (
+            <div key={r.uid} className="member-row jg-req">
+              <Avatar name={r.name} id={r.uid} size={34} />
+              <div className="member-info"><strong>{r.name}{r.role === "teacher" ? " · Giảng viên" : ""}</strong><span>{r.email} · nhập mã {r.code} lúc {formatDateTime(r.at)}</span></div>
+              <span className="member-actions">
+                <button className="btn btn-primary btn-small" disabled={!!busy} onClick={act("a" + r.uid, () => actions.approveJoin(project, r))}>Đồng ý</button>
+                <button className="btn btn-outline btn-small" disabled={!!busy} onClick={act("r" + r.uid, () => actions.rejectJoin(project, r))}>Từ chối</button>
+              </span>
+            </div>
+          ))}
+          <p className="jg-tip">Không quen người này? Bấm <b>Từ chối</b> rồi <b>Đổi mã</b> bên dưới để mã cũ hết tác dụng.</p>
+        </div>
+      )}
+      <label className="jg-opt">
+        <input type="checkbox" checked={approve} disabled={!!busy || locked} onChange={act("m", () => actions.setJoinGuard(project, { joinMode: approve ? "open" : "approve" }))} />
+        <span><b>Duyệt người vào nhóm</b><small>{approve ? "Đang bật: người nhập mã phải chờ bạn đồng ý, trước đó không xem được gì của nhóm." : "Đang tắt: ai có mã là vào nhóm ngay và xem được tài liệu. Nên bật lại."}</small></span>
+      </label>
+      <label className="jg-opt">
+        <input type="checkbox" checked={locked} disabled={!!busy} onChange={act("l", () => actions.setJoinGuard(project, { locked: !locked }))} />
+        <span><b>Khoá nhóm</b><small>{locked ? "Đang khoá: không ai vào thêm được, kể cả có mã." : "Bật khi nhóm đã đủ người – không ai vào thêm được, kể cả có mã."}</small></span>
+      </label>
+    </Card>
+  );
+}
+
 // ================= Cài đặt & thành viên =================
 function Settings({ project, role }) {
   const { actions, user, notify, openModal } = useApp();
@@ -312,6 +352,7 @@ function Settings({ project, role }) {
 
   return (
     <>
+      {isLeader && <JoinGuard project={project} />}
       {isLeader && (
         <div className="resource-grid" style={{ marginTop: 0, marginBottom: 18 }}>
           {[["member", "Mã mời thành viên", project.inviteCode, "Gửi cho bạn cùng nhóm qua Zalo."], ["teacher", "Mã dành cho giảng viên", project.teacherCode, "Giảng viên chỉ xem được tiến độ, không chỉnh sửa."]].map(([kind, label, code, hint]) => (
@@ -396,7 +437,7 @@ const SUBTABS = {
 };
 
 export default function ProjectDetail({ id }) {
-  const { projects, tasksByProject, analysis, forecasts, user, openModal, projectsLoaded, notify, actions } = useApp();
+  const { projects, tasksByProject, joinRequests, analysis, forecasts, user, openModal, projectsLoaded, notify, actions } = useApp();
   const { query } = useRoute();
   const project = projects.find(p => p.id === id);
   const tasks = useMemo(() => tasksByProject[id] || [], [tasksByProject, id]);
@@ -426,7 +467,7 @@ export default function ProjectDetail({ id }) {
   const tabs = [
     { id: "overview", label: "Tổng quan", icon: "home" },
     { id: "workspace", label: "Tài liệu", count: (project.materials || []).length, icon: "folder" },
-    { id: "members", label: "Thành viên", icon: "users" },
+    { id: "members", label: "Thành viên", icon: "users", count: role === "leader" ? (joinRequests[id] || []).length : 0 },
     { id: "activity", label: "Lịch sử hoạt động", icon: "clock" },
     { id: "tasks", label: "Bảng việc", count: tasks.filter(t => !isDone(t)).length, icon: "list" },
     role !== "teacher" && { id: "rescue", label: "Cứu tiến độ", count: role === "leader" ? tasks.filter(t => rescueState(t, todayStr()) && rescueState(t, todayStr()) !== "fixing").length : 0, tone: "red" },

@@ -6,6 +6,7 @@
 //   projects/{projectId}/tasks/{id}     công việc
 //   projects/{projectId}/activity/{id}  lịch sử hoạt động
 //   invites/{code}                      mã mời → { projectId, role }
+//   projects/{id}/joinRequests/{uid}    yêu cầu vào nhóm chờ nhóm trưởng duyệt
 //   admins/{uid}                        tài khoản quản trị (chỉ tạo trong Firebase Console)
 //   billing/{billingWorkspaceId}        gói của nhóm/workspace { tier, until, kind, targetId } – chỉ admin ghi
 //   adminLogs/{id}                      nhật ký thao tác của admin
@@ -24,6 +25,7 @@ import { fileToBase64, splitChunks, base64ToBlob } from "../lib/fileStore.js";
 import { inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf, billingWorkspaceId } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
+import { JOIN_ERR } from "../lib/joinGate.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -238,7 +240,7 @@ export const backend = {
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     const p = snap.data();
-    const subs = await Promise.all(["tasks", "activity", "library", "facts", "requirements", "questions", "drafts"].map(c => getDocs(collection(fs, "projects", projectId, c))));
+    const subs = await Promise.all(["tasks", "activity", "library", "facts", "requirements", "questions", "drafts", "joinRequests"].map(c => getDocs(collection(fs, "projects", projectId, c))));
     const refs = subs.flatMap(s => s.docs.map(d => d.ref));
     if (p.inviteCode) refs.push(doc(fs, "invites", p.inviteCode));
     if (p.teacherCode) refs.push(doc(fs, "invites", p.teacherCode));
@@ -277,18 +279,56 @@ export const backend = {
     const invite = await guard(getDoc(doc(fs, "invites", code)));
     if (!invite.exists()) throw new Error("Mã nhóm không đúng hoặc đã được đổi.");
     const { projectId, role } = invite.data();
+    // Nhóm để chế độ "vào ngay": thử vào thẳng. Mặc định máy chủ từ chối → gửi yêu cầu chờ nhóm trưởng duyệt.
     try {
       await updateDoc(doc(fs, "projects", projectId), {
         memberIds: arrayUnion(user.id),
         [`members.${user.id}`]: { name: user.name, email: user.email, role },
         lastJoinCode: code
       });
+      const snap = await getDoc(doc(fs, "projects", projectId));
+      return { projectId, name: snap.data()?.name || "nhóm", role };
     } catch (e) {
-      if (e?.code === "permission-denied") throw new Error("Không thể tham gia. Có thể bạn đã ở trong nhóm này.");
+      if (e?.code !== "permission-denied") throw friendly(e);
+    }
+    const reqRef = doc(fs, "projects", projectId, "joinRequests", user.id);
+    const old = await getDoc(reqRef).catch(() => null);
+    if (old?.exists()) throw new Error("Bạn đã gửi yêu cầu vào nhóm này, đang chờ nhóm trưởng duyệt.");
+    try {
+      await setDoc(reqRef, { name: user.name, email: user.email, role, code, at: nowIso() });
+    } catch (e) {
+      if (e?.code === "permission-denied") throw new Error(JOIN_ERR.denied);
       throw friendly(e);
     }
-    const snap = await getDoc(doc(fs, "projects", projectId));
-    return { projectId, name: snap.data()?.name || "nhóm", role };
+    return { projectId, pending: true, role, code };
+  },
+
+  /** Người gửi kiểm tra yêu cầu của mình: "pending" | "member" | "gone" (bị từ chối / huỷ). */
+  async checkJoinRequest(user, projectId) {
+    const r = await getDoc(doc(fs, "projects", projectId, "joinRequests", user.id)).catch(() => null);
+    if (r?.exists()) return "pending";
+    const p = await getDoc(doc(fs, "projects", projectId)).catch(() => null);
+    return p?.exists() && (p.data().memberIds || []).includes(user.id) ? "member" : "gone";
+  },
+  async cancelJoinRequest(user, projectId) {
+    await guard(deleteDoc(doc(fs, "projects", projectId, "joinRequests", user.id)));
+  },
+  watchJoinRequests(projectId, cb, onError) {
+    return onSnapshot(collection(fs, "projects", projectId, "joinRequests"),
+      snap => cb(snap.docs.map(d => ({ uid: d.id, ...d.data() })).sort((x, y) => (x.at || "").localeCompare(y.at || ""))), onError);
+  },
+  async approveJoin(projectId, req) {
+    const batch = writeBatch(fs);
+    batch.update(doc(fs, "projects", projectId), {
+      memberIds: arrayUnion(req.uid),
+      [`members.${req.uid}`]: { name: req.name, email: req.email, role: req.role === "teacher" ? "teacher" : "member" },
+      updatedAt: nowIso()
+    });
+    batch.delete(doc(fs, "projects", projectId, "joinRequests", req.uid));
+    await guard(batch.commit());
+  },
+  async rejectJoin(projectId, uid) {
+    await guard(deleteDoc(doc(fs, "projects", projectId, "joinRequests", uid)));
   },
 
   async removeMember(projectId, userId) {

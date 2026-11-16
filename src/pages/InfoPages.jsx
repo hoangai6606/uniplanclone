@@ -18,9 +18,9 @@ function Shell({ title, sub, children }) {
 
 export function PrivacyPage() {
   return (
-    <Shell title="Chính sách bảo mật" sub="Cập nhật 15/11/2026. Trang này nói rõ ONTA lưu gì, để làm gì và không làm gì với dữ liệu của bạn.">
+    <Shell title="Chính sách bảo mật" sub="Cập nhật 16/11/2026. Trang này nói rõ ONTA lưu gì, để làm gì và không làm gì với dữ liệu của bạn.">
       <section><h2>1. Thông tin tài khoản</h2><p>Khi đăng ký, ONTA lưu <b>tên hiển thị và email</b> để bạn đăng nhập, để thành viên trong nhóm nhận ra nhau và để gửi email nhắc việc (bạn tắt được trong Cài đặt). Mật khẩu do Firebase Authentication (Google) quản lý – ONTA không đọc và không lưu mật khẩu.</p></section>
-      <section><h2>2. Dữ liệu bạn tạo trong nhóm</h2><p>Nhóm, công việc, bài viết trong Tài liệu chung, nguồn tham khảo, tệp, bình luận, hồ sơ cứu tiến độ và nhật ký đóng góp được lưu để nhóm làm việc. <b>Chỉ thành viên của nhóm</b> xem được – quyền được kiểm tra trên máy chủ, không chỉ ẩn trên giao diện. Trang quản trị của ONTA không hiển thị nội dung bài của nhóm.</p></section>
+      <section><h2>2. Dữ liệu bạn tạo trong nhóm</h2><p>Nhóm, công việc, bài viết trong Tài liệu chung, nguồn tham khảo, tệp, bình luận, hồ sơ cứu tiến độ và nhật ký đóng góp được lưu để nhóm làm việc. <b>Chỉ thành viên của nhóm</b> xem được – quyền được kiểm tra trên máy chủ, không chỉ ẩn trên giao diện. Biết mã mời chưa đủ: người nhập mã phải được nhóm trưởng <b>đồng ý</b> mới thành thành viên. Nhóm trưởng có thể <b>khoá nhóm</b> (không nhận thêm ai), <b>đổi mã</b> và <b>xoá thành viên</b> bất cứ lúc nào. Trang quản trị của ONTA không hiển thị nội dung bài của nhóm.</p></section>
       <section><h2>3. Ghi nhận cách bạn dùng ONTA</h2>
         <p>Để biết người dùng gặp khó ở bước nào và sửa cho tốt hơn, ONTA tự ghi (lưu trong hệ thống của ONTA, không gửi cho công ty quảng cáo hay công cụ phân tích bên ngoài):</p>
         <ul>
@@ -43,8 +43,8 @@ export function GuidePage() {
   return (
     <Shell title="Thử ONTA trong 1 phút đọc, 20 phút làm" sub="Dành cho nhóm 3–4 người được mời trải nghiệm. Làm lần lượt, gặp chỗ khó hiểu thì báo ngay – đó chính là điều ONTA cần.">
       <ol className="ip-steps">
-        <li><b>Một người tạo nhóm</b><span>Đăng ký → chọn Education → Nhóm của tôi → Tạo nhóm. Người tạo là nhóm trưởng. Gửi <b>mã mời 6 ký tự</b> cho cả nhóm.</span></li>
-        <li><b>Các bạn còn lại tham gia</b><span>Đăng ký bằng email của mình → Nhóm của tôi → <b>Nhập mã nhóm</b>.</span></li>
+        <li><b>Một người tạo nhóm</b><span>Đăng ký → chọn Education → Nhóm của tôi → Tạo nhóm. Người tạo là nhóm trưởng. Gửi <b>mã mời 6 ký tự</b> cho cả nhóm. Ai nhập mã sẽ hiện ở tab <b>Thành viên</b> → bấm <b>Đồng ý</b> nếu đúng người.</span></li>
+        <li><b>Các bạn còn lại tham gia</b><span>Đăng ký bằng email của mình → Nhóm của tôi → <b>Nhập mã nhóm</b> → chờ nhóm trưởng đồng ý.</span></li>
         <li><b>Nhóm trưởng tạo Tài liệu chung</b><span>Trong nhóm bấm <b>Tài liệu chung</b> → nhập một đề tài thật → chia mỗi người một phần.</span></li>
         <li><b>Mỗi người viết phần của mình</b><span>Hôm nay → <b>Mở phần bài của tôi</b> → viết vài đoạn (tự lưu) → <b>Gửi duyệt phần này</b>.</span></li>
         <li><b>Nhóm trưởng duyệt</b><span>Duyệt một phần, <b>yêu cầu sửa</b> một phần kèm nhận xét.</span></li>

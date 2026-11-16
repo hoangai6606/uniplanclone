@@ -65,7 +65,7 @@ function BottomNav({ items, active }) {
 }
 
 function useNotifications() {
-  const { user, projects, tasksByProject, analysis, forecasts, myTasks, announcements } = useApp();
+  const { user, projects, tasksByProject, joinRequests, analysis, forecasts, myTasks, announcements } = useApp();
   const seenDocs = useSeen(user?.id);
   return useMemo(() => {
     if (!user) return [];
@@ -108,11 +108,11 @@ function useNotifications() {
       title: `${t.title} – ${dueLabel(t.dueDate)}`, meta: t.projectName,
       go: t.kind === "group" ? `/projects/${t.projectId}?tab=tasks&task=${t.id}` : "/tasks"
     }));
-    items.push(...eduNotices({ userId: user.id, projects, tasksByProject }).filter(n => !n.seenable || !seenDocs.has(n.id)));
+    items.push(...eduNotices({ userId: user.id, projects, tasksByProject, joinRequests }).filter(n => !n.seenable || !seenDocs.has(n.id)));
     const seen = new Set();
     return items.filter(i => (seen.has(i.id) ? false : seen.add(i.id)))
       .sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.level] - { high: 0, medium: 1, low: 2 }[b.level]));
-  }, [user, projects, tasksByProject, analysis, forecasts, myTasks, announcements, seenDocs]);
+  }, [user, projects, tasksByProject, joinRequests, analysis, forecasts, myTasks, announcements, seenDocs]);
 }
 
 // Mục con của Nhóm học tập: Tủ tài liệu luôn dễ mở; Cứu tiến độ chỉ hiện khi có nhóm gặp vấn đề

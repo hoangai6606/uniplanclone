@@ -80,13 +80,13 @@ function JoinModal({ onClose }) {
       <form onSubmit={wrap(async () => {
         const res = await actions.joinByCode(code);
         onClose();
-        navigate(`/projects/${res.projectId}`);
+        navigate(res.pending ? "/projects" : `/projects/${res.projectId}`);
       })}>
-        <Field label="Mã mời (6 ký tự)" htmlFor="join-code" hint="Nhóm trưởng lấy mã trong tab Cài đặt của nhóm. Giảng viên dùng mã dành riêng cho giảng viên.">
+        <Field label="Mã mời (6 ký tự)" htmlFor="join-code" hint="Nhóm trưởng lấy mã trong tab Thành viên của nhóm. Sau khi nhập mã, bạn chờ nhóm trưởng đồng ý mới xem được nhóm.">
           <input id="join-code" required autoFocus value={code} maxLength={12} className="code-input"
             onChange={e => setCode(e.target.value.toUpperCase().replace(/\s/g, ""))} placeholder="VD: MKT001" />
         </Field>
-        <Actions onCancel={onClose} submitLabel="Tham gia" busy={busy} />
+        <Actions onCancel={onClose} submitLabel="Gửi yêu cầu tham gia" busy={busy} />
       </form>
     </Modal>
   );

@@ -7,10 +7,14 @@ import { roleOf, memberName } from "./task.js";
 const DAY = 86400000;
 const recent = (iso, now, days) => Boolean(iso) && now - new Date(iso).getTime() <= days * DAY;
 
-export function eduNotices({ userId, projects, tasksByProject, now = Date.now() }) {
+export function eduNotices({ userId, projects, tasksByProject, joinRequests = {}, now = Date.now() }) {
   const out = [];
   for (const p of projects) {
     const role = roleOf(p, userId);
+    // Nhóm trưởng: có người nhập mã, chờ duyệt vào nhóm
+    if (role === "leader") for (const r of joinRequests[p.id] || []) {
+      out.push({ id: `jr:${p.id}:${r.uid}:${r.at}`, level: "high", title: `${r.name} xin vào nhóm${r.role === "teacher" ? " (giảng viên)" : ""}`, meta: `${p.name} · đồng ý hoặc từ chối`, go: `/projects/${p.id}?tab=settings` });
+    }
     if (role === "teacher") continue;
     for (const t of tasksByProject[p.id] || []) {
       const r = t.rescue || {};

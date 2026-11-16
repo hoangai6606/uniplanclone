@@ -7,6 +7,7 @@ import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
+import { decideJoin } from "../lib/joinGate.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
 const SESSION_KEY = "uniplan_demo_session";
@@ -342,12 +343,35 @@ export const backend = {
     const invite = db.invites[code];
     if (!invite) throw new Error("Mã nhóm không đúng hoặc đã được đổi.");
     const p = requireProject(invite.projectId);
-    if (p.memberIds.includes(user.id)) throw new Error(`Bạn đã ở trong "${p.name}".`);
+    const reqs = ((db.joinRequests ||= {})[p.id] ||= {});
+    const d = decideJoin(p, user.id, invite, reqs[user.id]);
+    if (d.kind === "error") throw new Error(d.msg);
+    if (d.kind === "request") {
+      reqs[user.id] = { name: user.name, email: user.email, role: invite.role, code, at: nowIso() };
+      persist();
+      return { projectId: p.id, pending: true, role: invite.role, code };
+    }
     p.memberIds.push(user.id);
     p.members[user.id] = { name: user.name, email: user.email, role: invite.role };
     persist();
     return { projectId: p.id, name: p.name, role: invite.role };
   },
+  async checkJoinRequest(user, projectId) {
+    if (db.joinRequests?.[projectId]?.[user.id]) return "pending";
+    return db.projects[projectId]?.memberIds.includes(user.id) ? "member" : "gone";
+  },
+  async cancelJoinRequest(user, projectId) { if (db.joinRequests?.[projectId]) delete db.joinRequests[projectId][user.id]; persist(); },
+  watchJoinRequests(projectId, cb) {
+    return subscribe(() => clone(Object.entries(db.joinRequests?.[projectId] || {}).map(([uid, r]) => ({ uid, ...r })).sort((a, b) => a.at.localeCompare(b.at))), cb);
+  },
+  async approveJoin(projectId, req) {
+    const p = requireProject(projectId);
+    if (!p.memberIds.includes(req.uid)) p.memberIds.push(req.uid);
+    p.members[req.uid] = { name: req.name, email: req.email, role: req.role === "teacher" ? "teacher" : "member" };
+    delete db.joinRequests[projectId][req.uid];
+    persist();
+  },
+  async rejectJoin(projectId, uid) { if (db.joinRequests?.[projectId]) delete db.joinRequests[projectId][uid]; persist(); },
 
   async removeMember(projectId, userId) {
     const p = requireProject(projectId);

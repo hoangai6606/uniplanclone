@@ -198,9 +198,12 @@ service cloud.firestore {
             && onlyChanged(['memberIds', 'members', 'updatedAt'])
             && !(request.auth.uid in request.resource.data.memberIds)
             && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1)
-        // 4. Tham gia bằng mã mời hợp lệ
+        // 4. Tham gia thẳng bằng mã mời – CHỈ khi nhóm trưởng để chế độ "open" và nhóm không khoá.
+        //    Mặc định (approve): nhập mã chỉ tạo joinRequests, nhóm trưởng duyệt mới thành thành viên.
         || (!(request.auth.uid in resource.data.memberIds)
             && resource.data.get('dissolvedAt', null) == null
+            && resource.data.get('joinMode', 'approve') == 'open'
+            && resource.data.get('locked', false) != true
             && onlyChanged(['memberIds', 'members', 'lastJoinCode'])
             && request.resource.data.memberIds.hasAll(resource.data.memberIds)
             && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
@@ -210,6 +213,24 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/invites/$(request.resource.data.lastJoinCode)).data.role
                == request.resource.data.members[request.auth.uid].role)
       );
+
+      // Yêu cầu vào nhóm: người có mã gửi yêu cầu (chưa đọc được gì của nhóm); chỉ nhóm trưởng xem & duyệt.
+      match /joinRequests/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || isLeader(pid));
+        allow list: if isLeader(pid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'code', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.code is string
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.projectId == pid
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.role == request.resource.data.role
+          && !(request.auth.uid in proj(pid).memberIds)
+          && proj(pid).get('dissolvedAt', null) == null
+          && proj(pid).get('locked', false) != true;
+        allow update: if false;
+        allow delete: if signedIn() && (request.auth.uid == uid || isLeader(pid));
+      }
 
       match /tasks/{tid} {
         allow read: if isMember(pid);

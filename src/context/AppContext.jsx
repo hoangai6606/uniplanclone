@@ -13,6 +13,7 @@ import { purgeAtOf, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
 import { isOwnerEmail, OWNER_UIDS } from "../lib/plans.js";
+import { myPending, savePending } from "../lib/joinGate.js";
 
 const AppContext = createContext(null);
 
@@ -30,6 +31,8 @@ export function AppProvider({ children }) {
   const [slowSave, setSlowSave] = useState(false);
   const [modal, setModal] = useState(null);
   const taskSubs = useRef({});
+  const [joinRequests, setJoinRequests] = useState({}); // { projectId: [yêu cầu chờ duyệt] } – chỉ nhóm mình làm trưởng
+  const joinSubs = useRef({});
   const toastTimer = useRef(null);
 
   // Tải backend (demo hoặc Firebase)
@@ -104,6 +107,18 @@ export function AppProvider({ children }) {
       }
     }
   }, [backend, projects]);
+
+  useEffect(() => {
+    if (!backend?.watchJoinRequests || !user) return;
+    const ids = new Set(projects.filter(p => p.leaderId === user.id && !p.dissolvedAt).map(p => p.id));
+    for (const id of ids) {
+      if (!joinSubs.current[id]) joinSubs.current[id] = backend.watchJoinRequests(id, list => setJoinRequests(prev => ({ ...prev, [id]: list })), () => {});
+    }
+    for (const id of Object.keys(joinSubs.current)) {
+      if (!ids.has(id)) { joinSubs.current[id](); delete joinSubs.current[id]; setJoinRequests(prev => { const n = { ...prev }; delete n[id]; return n; }); }
+    }
+  }, [backend, projects, user]);
+  useEffect(() => () => { Object.values(joinSubs.current).forEach(fn => fn()); joinSubs.current = {}; setJoinRequests({}); }, [user?.id]);
 
   useEffect(() => () => {
     Object.values(taskSubs.current).forEach(fn => fn());
@@ -282,11 +297,36 @@ export function AppProvider({ children }) {
       joinByCode: async code => {
         let res;
         try { res = await run(() => backend.joinByCode(user, code)); } catch (e) { jt("group_fail", { meta: "join", err: String(e?.code || e?.message || "error").slice(0, 60) }); throw e; }
+        if (res.pending) {
+          jt("group_join_request", { space: "education" });
+          savePending(user.id, [...myPending(user.id).filter(x => x.projectId !== res.projectId), { projectId: res.projectId, code: res.code, at: nowIso() }]);
+          notify("Đã gửi yêu cầu vào nhóm. Khi nhóm trưởng đồng ý, nhóm sẽ tự hiện trong danh sách của bạn.", "success");
+          return res;
+        }
         jt("group_join", { space: "education" });
         notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
         log(res.projectId, res.role === "teacher" ? "đã tham gia với vai trò giảng viên" : "đã tham gia nhóm");
         if (res.role !== "teacher") track(res.projectId, "member_joined");
         return res;
+      },
+      approveJoin: async (project, req) => {
+        await run(() => backend.approveJoin(project.id, req), `Đã cho ${req.name} vào nhóm`);
+        log(project.id, `đã duyệt ${req.name} vào nhóm${req.role === "teacher" ? " (giảng viên)" : ""}`);
+        if (req.role !== "teacher") track(project.id, "member_joined");
+      },
+      rejectJoin: async (project, req) => {
+        await run(() => backend.rejectJoin(project.id, req.uid), `Đã từ chối ${req.name}`);
+        log(project.id, `đã từ chối yêu cầu vào nhóm của ${req.name}`);
+      },
+      setJoinGuard: async (project, patch) => {
+        const text = "joinMode" in patch ? (patch.joinMode === "open" ? "đã cho phép có mã là vào ngay" : "đã bật duyệt người vào nhóm")
+          : patch.locked ? "đã khoá nhóm, không nhận thêm thành viên" : "đã mở khoá nhóm";
+        await run(() => backend.updateProject(project.id, patch), "Đã lưu cài đặt bảo vệ nhóm");
+        log(project.id, text);
+      },
+      cancelJoinRequest: async projectId => {
+        await run(() => backend.cancelJoinRequest(user, projectId), "Đã huỷ yêu cầu");
+        savePending(user.id, myPending(user.id).filter(x => x.projectId !== projectId));
       },
       regenerateCode: (project, kind) => run(() => backend.regenerateCode(project.id, kind), "Đã tạo mã mới, mã cũ không còn dùng được"),
       removeMember: async (project, memberId) => {
@@ -576,6 +616,7 @@ export function AppProvider({ children }) {
     dissolvedProjects,
     projectsLoaded,
     tasksByProject,
+    joinRequests,
     personal,
     analysis,
     forecasts,
