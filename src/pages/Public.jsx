@@ -25,7 +25,6 @@ function TopBar({ space, dark }) {
         <nav className="pg-links">
           {SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)} className={space === id ? "on" : ""}>{SPACES[id].icon} {SPACES[id].name}</a>)}
           <a href="#/bang-gia" onClick={go("/bang-gia")} className={space === "pricing" ? "on" : ""}>💎 Bảng giá</a>
-          <a href="#/demo" onClick={go("/demo")} className={space === "demo" ? "on" : ""}>🎬 Demo 3 gói</a>
         </nav>
         <div className="pg-bar-cta">
           {user ? <button className="pg-btn solid" onClick={go("/app/" + getSpace())}>Vào ứng dụng →</button> : <>
@@ -371,7 +370,10 @@ const PZ_ICON = {
   book: "M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2V5Zm16 0a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2V5Z",
   trophy: "M8 4h8v5a4 4 0 0 1-8 0V4Zm-4 1h4v3a3 3 0 0 1-3-3Zm16 0h-4v3a3 3 0 0 0 3-3ZM12 13v4m-4 3h8",
   folder: "M3 6h6l2 2h10v11H3V6Z",
-  chev: "m6 9 6 6 6-6"
+  chev: "m6 9 6 6 6-6",
+  star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-11v6m0-9v.5",
+  crown: "m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8Z"
 };
 const PzIc = ({ n, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PZ_ICON[n]} /></svg>;
 
@@ -439,9 +441,9 @@ export function PricingPage() {
             const t = TIERS[c.id];
             return (
               <div key={c.id} className={`pz-card ${c.id}`}>
-                <div className="pz-card-h"><b>ONTA {t.name}</b><span className={`pz-badge ${c.id}`}>{c.badge}</span></div>
+                <div className="pz-card-h"><b>ONTA {t.name}</b><span className={`pz-badge ${c.id}`}><PzIc n={c.id === "free" ? "star" : c.id === "plus" ? "shield" : "crown"} size={14} /> {c.badge.replace("★ ", "")}</span></div>
                 <div className="pz-price">{t.price ? <>{formatVnd(t.price)}<small> /nhóm /tháng</small></> : <>0đ<small> /mãi mãi</small></>}</div>
-                <p className="pz-lead">{c.lead}</p>
+                <p className="pz-lead"><PzIc n={c.id === "free" ? "shield" : c.id === "plus" ? "info" : "crown"} size={16} />{c.lead}</p>
                 <ul className="pz-checks">{c.checks.map(x => <li key={x}>{x}</li>)}</ul>
                 <div className="pz-fit"><b><PzIc n="group" size={16} /> Phù hợp khi:</b><p>{c.fit}</p></div>
                 {cta(c.id)}
