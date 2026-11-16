@@ -7,7 +7,8 @@ export const STATUSES = [
   { id: "backlog", label: "Backlog", dot: "#6b7280" },
   { id: "todo", label: "Cần làm", dot: "#a1a1aa" },
   { id: "doing", label: "Đang làm", dot: "#f59e0b" },
-  { id: "review", label: "Chờ review", dot: "#8b5cf6" },
+  { id: "review", label: "Chờ duyệt", dot: "#8b5cf6" },
+  { id: "changes", label: "Cần sửa", dot: "#ef4444" },
   { id: "done", label: "Hoàn thành", dot: "#22c55e" }
 ];
 export const SMAP = Object.fromEntries(STATUSES.map(s => [s.id, s]));

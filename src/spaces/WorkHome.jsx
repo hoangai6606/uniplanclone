@@ -119,7 +119,7 @@ export default function WorkHome({ w, onOpen, go, newIssue, newProject }) {
   // Cần quyết định: bài chờ bạn phê duyệt + việc chưa có người phụ trách cần phân bổ (người quản lý)
   const unowned = isManager ? open.filter(i => !i.assigneeId) : [];
   const decisions = [
-    ...mineToApprove.map(i => ({ i, icon: "image", meta: `${proj(i.projectId)?.dept || proj(i.projectId)?.name || "Không thuộc dự án"} · Đã bàn giao ${ago(i.submittedAt || i.updatedAt || i.createdAt)}`, main: ["Phê duyệt", () => approve(i), "check"] })),
+    ...mineToApprove.map(i => ({ i, icon: "image", meta: `${proj(i.projectId)?.dept || proj(i.projectId)?.name || "Không thuộc dự án"} · Đã bàn giao ${ago(i.submittedAt || i.updatedAt || i.createdAt)}`, main: i.mode === "standard" ? ["Xem bản bàn giao", () => onOpen(i), "check"] : ["Phê duyệt", () => approve(i), "check"] })),
     ...unowned.map(i => ({ i, icon: "userplus", meta: `${proj(i.projectId)?.name || "Không thuộc dự án"} · chưa có người phụ trách`, main: ["Phân bổ", () => onOpen(i)] }))
   ];
   const choke = blocked;

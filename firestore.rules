@@ -363,8 +363,41 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/wsInvites/$(request.resource.data.lastJoinCode)).data.workspaceId == wid)
       );
 
+      // ONTA Work V3: Task (issue), Deliverable, Approval, Event là bản ghi tách biệt.
+      // - Deliverable: chỉ người phụ trách việc nộp, ghi đúng tên mình; không sửa / xoá.
+      // - Approval: chỉ người duyệt của việc (approverId, mặc định chủ workspace); không sửa / xoá.
+      // - Event (nhật ký): ghi đúng tên mình; không sửa / xoá.
+      // - Việc Standard: chỉ người duyệt chuyển sang "Hoàn thành".
+      function itemPath(id) { return /databases/$(database)/documents/workspaces/$(wid)/items/$(id); }
+      function approverOk(issue) {
+        return issue.get('approverId', '') == request.auth.uid
+          || (issue.get('approverId', '') == '' && get(wsPath(wid)).data.ownerId == request.auth.uid);
+      }
+      function recordKind(k) { return k in ['deliverable', 'approval', 'event']; }
       match /items/{iid} {
-        allow read, write: if isWsMember(wid);
+        allow read: if isWsMember(wid);
+        allow create: if isWsMember(wid) && (
+          !recordKind(request.resource.data.get('kind', ''))
+          || (request.resource.data.kind == 'event' && request.resource.data.by == request.auth.uid)
+          || (request.resource.data.kind == 'deliverable' && request.resource.data.by == request.auth.uid
+              && get(itemPath(request.resource.data.issueId)).data.assigneeId == request.auth.uid)
+          || (request.resource.data.kind == 'approval' && request.resource.data.by == request.auth.uid
+              && request.resource.data.decision in ['approved', 'changes', 'rejected']
+              && get(itemPath(request.resource.data.deliverableId)).data.issueId == request.resource.data.issueId
+              && approverOk(get(itemPath(request.resource.data.issueId)).data))
+        );
+        allow update: if isWsMember(wid)
+          && !recordKind(resource.data.get('kind', ''))
+          && request.resource.data.get('kind', '') == resource.data.get('kind', '')
+          && !(resource.data.get('kind', '') == 'issue'
+               && resource.data.get('mode', 'quick') == 'standard'
+               && request.resource.data.get('status', '') == 'done'
+               && resource.data.get('status', '') != 'done'
+               && !approverOk(resource.data))
+          && !(resource.data.get('kind', '') == 'issue'
+               && request.resource.data.get('mode', 'quick') != resource.data.get('mode', 'quick')
+               && !approverOk(resource.data));
+        allow delete: if isWsMember(wid) && !recordKind(resource.data.get('kind', ''));
       }
 
       // Yêu cầu vào Work / Family: người có mã gửi yêu cầu, chỉ chủ xem & duyệt.

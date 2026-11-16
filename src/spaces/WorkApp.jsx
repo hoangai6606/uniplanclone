@@ -12,7 +12,11 @@ import { RenewNotice } from "../components/BillingBits.jsx";
 import WorkRequests from "./WorkRequests.jsx";
 import WorkReports from "./WorkReports.jsx";
 import { flowPatch } from "../lib/workReport.js";
-import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup, Comments } from "./WorkTools.jsx";
+import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup } from "./WorkTools.jsx";
+import { TaskDetail, ModePicker, logEvent } from "./WorkTask.jsx";
+import { MODES, modeOf, moveCheck, dueChange, approverIdOf, limitsOf } from "../lib/workTask.js";
+import { useApp } from "../context/AppContext.jsx";
+import { uid } from "../lib/utils.js";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
 
@@ -26,24 +30,43 @@ function Due({ due, done }) {
 
 function IssueForm({ w, initial, onClose }) {
   const projects = w.items.filter(i => i.kind === "project");
-  const [f, setF] = useState({ title: "", status: "todo", priority: "medium", assigneeId: w.user.id, projectId: projects[0]?.id || "", due: "", desc: "", ...Object.fromEntries(Object.entries(initial || {}).filter(([, v]) => v !== undefined && v !== "")) });
-  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const { notify } = useApp();
   const editing = Boolean(initial?.id);
+  const [f, setF] = useState({ title: "", status: "todo", priority: "medium", assigneeId: w.user.id, projectId: projects[0]?.id || "", due: "", desc: "", mode: editing ? modeOf(initial) : "quick", expected: "", checkText: "", ...Object.fromEntries(Object.entries(initial || {}).filter(([, v]) => v !== undefined && v !== "")) });
+  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const std = f.mode === "standard";
   const save = async e => {
     e.preventDefault();
     const now = new Date().toISOString();
     const stamp = x => ({ ...flowPatch(initial || {}, x, now), ...(x.blocked && !initial?.blocked ? { blockedAt: now } : {}) });
-    if (editing) { const { id, kind, seq, createdAt, updatedAt, by, ...patch } = f; await w.update(initial.id, withDoneAt(stamp(patch), initial.status), "Đã lưu"); }
-    else { const seq = Math.max(0, ...w.items.filter(i => i.kind === "issue").map(i => i.seq || 0)) + 1; await w.add({ ...withDoneAt(stamp(f)), kind: "issue", seq, createdAt: now }, `Đã tạo ${PREFIX}-${seq}`); }
+    if (std && !f.expected?.trim()) { notify("Việc có bàn giao cần ghi yêu cầu đầu ra – người duyệt sẽ đối chiếu với nó.", "error"); return; }
+    const checklist = std && !editing ? (f.checkText || "").split("\n").map(t => t.trim()).filter(Boolean).map(text => ({ id: uid("c"), text, done: false })) : undefined;
+    const { checkText, ...data } = f;
+    if (editing) {
+      const err = moveCheck(initial, f.status, w.user.id, approverIdOf(initial, w.ws.ownerId));
+      if (err) { notify(err, "error"); return; }
+      const { id, kind, seq, createdAt, updatedAt, by, due, dueLog, ...patch } = data;
+      let duePatch = {};
+      if ((due || "") !== (initial.due || "")) { const reason = window.prompt("Lý do đổi hạn (lưu vào lịch sử):", "") || ""; duePatch = dueChange(initial, due || "", { by: w.user.id, reason, now }); }
+      await w.update(initial.id, withDoneAt(stamp({ ...patch, ...duePatch }), initial.status), "Đã lưu");
+      if (duePatch.due !== undefined) await logEvent(w, initial.id, `đổi hạn ${initial.due ? shortDate(initial.due) : "–"} → ${due ? shortDate(due) : "không hạn"}`);
+    } else {
+      const seq = Math.max(0, ...w.items.filter(i => i.kind === "issue").map(i => i.seq || 0)) + 1;
+      const id = await w.add({ ...withDoneAt(stamp({ ...data, status: std && ["review", "done"].includes(data.status) ? "todo" : data.status })), ...(checklist ? { checklist } : {}), kind: "issue", seq, createdAt: now }, `Đã tạo ${PREFIX}-${seq}`);
+      if (id) await logEvent(w, id, `tạo việc (${MODES[f.mode].label})`);
+    }
     onClose();
   };
   return (
     <Sheet title={editing ? `${PREFIX}-${initial.seq}` : "Việc mới"} onClose={onClose} className="w-theme">
       <form className="w-form" onSubmit={save}>
-        <input className="w-title-in" required autoFocus value={f.title} onChange={set("title")} placeholder="Tên việc" />
-        <textarea value={f.desc} onChange={set("desc")} placeholder="Mô tả, đầu ra cần có, link tài liệu…" rows={4} />
+        {!editing && <ModePicker value={f.mode} onChange={mode => setF(x => ({ ...x, mode }))} />}
+        <input className="w-title-in" required autoFocus value={f.title} onChange={set("title")} placeholder={std ? "Tên việc – VD: Thiết kế banner chiến dịch tháng 12" : "Tên việc – VD: Cập nhật bảng giá trước 17 giờ"} />
+        {std && <textarea required value={f.expected || ""} onChange={set("expected")} placeholder="Yêu cầu đầu ra – kết quả thế nào là đạt (kích thước, định dạng, nội dung bắt buộc…)" rows={3} />}
+        {std && !editing && <textarea value={f.checkText || ""} onChange={set("checkText")} placeholder={"Checklist – mỗi dòng một mục\nVD: Đúng bộ nhận diện\nĐủ 3 kích thước"} rows={3} />}
+        <textarea value={f.desc} onChange={set("desc")} placeholder={std ? "Ghi chú thêm (tuỳ chọn)" : "Mô tả (tuỳ chọn)"} rows={std ? 2 : 3} />
         <div className="w-props">
-          <label><span>Trạng thái</span><select value={f.status} onChange={set("status")}>{STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+          <label><span>Trạng thái</span><select value={f.status} onChange={set("status")}>{STATUSES.filter(s => !std || !["review", "done", "changes"].includes(s.id) || s.id === f.status).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
           <label><span>Ưu tiên</span><select value={f.priority} onChange={set("priority")}>{PRIOS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
           <label><span>Phụ trách</span><select value={f.assigneeId} onChange={set("assigneeId")}><option value="">— Chưa giao —</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
           <label><span>Dự án</span><select value={f.projectId} onChange={set("projectId")}><option value="">Không thuộc dự án</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -51,9 +74,7 @@ function IssueForm({ w, initial, onClose }) {
           <label><span>Giờ (tuỳ chọn)</span><input type="time" value={f.dueTime || ""} onChange={set("dueTime")} /></label>
           <label><span>Người duyệt</span><select value={f.approverId || ""} onChange={set("approverId")}><option value="">Chủ workspace</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
         </div>
-        <label className="w-block-t"><input type="checkbox" checked={!!f.blocked} onChange={e => setF(x => ({ ...x, blocked: e.target.checked }))} /> Bị chặn – không thể tiếp tục vì đang chờ đầu vào</label>
-        {f.blocked && <input value={f.blockedReason || ""} onChange={set("blockedReason")} placeholder="Nguyên nhân – VD: Chưa nhận được nội dung đã duyệt từ bộ phận Marketing" />}
-        {editing && <Comments w={w} issue={w.items.find(i => i.id === initial.id) || initial} />}
+        {editing && std && <p className="wt-mute">Việc có bàn giao: “Chờ duyệt / Cần sửa / Hoàn thành” do luồng bàn giao – phê duyệt tự cập nhật.</p>}
         <div className="w-form-foot">
           {editing && <button type="button" className="w-btn danger" onClick={async () => { if (window.confirm("Xoá việc này?")) { await w.remove(initial.id, "Đã xoá"); onClose(); } }}>Xoá</button>}
           <span />
@@ -82,12 +103,17 @@ function IssueRow({ it, w, onOpen }) {
 }
 
 function Board({ w, issues, onOpen }) {
+  const { notify } = useApp();
   const [over, setOver] = useState("");
   const drop = async (e, status) => {
     e.preventDefault(); setOver("");
     const id = e.dataTransfer.getData("text/plain");
     const it = issues.find(i => i.id === id);
-    if (it && it.status !== status) await w.update(id, withDoneAt(flowPatch(it, { status }), it.status));
+    if (!it || it.status === status) return;
+    const err = moveCheck(it, status, w.user.id, approverIdOf(it, w.ws.ownerId));
+    if (err) { notify(err, "error"); onOpen(it); return; }
+    await w.update(id, withDoneAt(flowPatch(it, { status }), it.status));
+    logEvent(w, id, `chuyển trạng thái → ${SMAP[status]?.label || status}`);
   };
   return (
     <div className="w-board">
@@ -170,6 +196,7 @@ export default function WorkApp() {
   const VIEWS = ["home", "requests", "my", "projects", "board", "load", "reports", "standup", "team", "settings"];
   const view = VIEWS.includes(query.v) ? query.v : "home";
   const [open, setOpen] = useState(null);
+  const [editIssue, setEditIssue] = useState(null);
   const [q, setQ] = useState("");
   const [proj, setProj] = useState(query.p || "");
   const [projForm, setProjForm] = useState(null);
@@ -232,6 +259,7 @@ export default function WorkApp() {
   const active = view === "board" ? "projects" : view === "team" ? "settings" : view;
   const projects = w.items.filter(i => i.kind === "project");
   const tier = tierOf(plan?.tier || "free");
+  const limits = limitsOf({ members: w.members, items: w.items, tier: tier.id });
   const title = { standup: "Standup hằng ngày", team: "Thành viên", board: "Dự án & Quy trình", settings: "Cài đặt workspace" }[view] || NAV.find(n => n[0] === view)?.[2];
 
   return (
@@ -274,6 +302,7 @@ export default function WorkApp() {
       <main className="wx-main">
         {view !== "settings" && view !== "team" && <WsRequestBanner w={w} onOpen={() => go("team")} />}
         {isOwner && <div className="wx-renew"><RenewNotice groups={[{ kind: "work", id: w.ws.id, name: w.ws.name }]} /></div>}
+        {isOwner && limits.length > 0 && <div className="wt-limit">Gói Free: {limits.map(l => `${l.n}/${l.max} ${l.label}`).join(" · ")}. {limits.some(l => l.over) ? "Đã vượt giới hạn dự kiến của gói Free – " : "Đã chạm giới hạn – "}<button onClick={() => navigate("/bang-gia")}>xem gói Plus</button></div>}
         <header className="wx-top">
           <div className="wx-search wx-pop-root">
             <Ic n="search" size={20} />
@@ -402,7 +431,9 @@ export default function WorkApp() {
         )}
       </main>
       {projForm && <ProjectForm w={w} initial={projForm} onClose={() => setProjForm(null)} />}
-      {open && <IssueForm w={w} initial={open.id ? open : { projectId: proj || undefined, due: open.due || "" }} onClose={() => setOpen(null)} />}
+      {open && open.id && !editIssue && <TaskDetail w={w} issue={open} onClose={() => setOpen(null)} onEdit={i => setEditIssue(i)} />}
+      {editIssue && <IssueForm w={w} initial={editIssue} onClose={() => setEditIssue(null)} />}
+      {open && !open.id && <IssueForm w={w} initial={{ projectId: proj || undefined, due: open.due || "" }} onClose={() => setOpen(null)} />}
     </div>
   );
 }
