@@ -11,9 +11,10 @@ import { ClassifyCard, SEGMENTS } from "./AdminBiz.jsx";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
-import { JourneySection, BehaviorSection, UsersSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
+import { JourneySection, BehaviorSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
 import { ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
 import { actionItems } from "../lib/adminInsights.js";
+import { UsersCenter, RetentionSection, GlobalSearch } from "./AdminUsers.jsx";
 import { can, ROLES } from "../lib/adminRoles.js";
 import "./admin-center.css";
 
@@ -21,7 +22,7 @@ import "./admin-center.css";
 const MENU = [
   ["1. ĐIỀU HÀNH", [["overview", "1.1", "Tổng quan", "KPI, Live, cảnh báo, sức khỏe"], ["live", "1.2", "Live Monitor", "Phiên trực tuyến, trang đang xem"], ["actions", "1.3", "Action Center & cảnh báo", "Việc Admin cần xử lý"]]],
   ["2. NGƯỜI DÙNG", [["users", "2.1", "Quản lý tài khoản", "Hồ sơ, trạng thái, hành trình"]]],
-  ["3. PHÂN TÍCH SỬ DỤNG", [["behavior", "3.1", "Truy cập & nguồn", "Trang, nguồn, thiết bị, lỗi"], ["journey", "3.2", "Hành trình & phễu", "Phễu chuyển đổi, điểm bỏ dở"], ["features", "3.3", "Hành vi & tính năng", "Tính năng nào tạo giá trị"]]],
+  ["3. PHÂN TÍCH SỬ DỤNG", [["behavior", "3.1", "Truy cập & nguồn", "Trang, nguồn, thiết bị, lỗi"], ["journey", "3.2", "Hành trình & phễu", "Phễu chuyển đổi, điểm bỏ dở"], ["features", "3.3", "Hành vi & tính năng", "Tính năng nào tạo giá trị"], ["retention", "3.4", "Giữ chân & rời bỏ", "Cohort D1/D7/D30, churn"]]],
   ["4. KHÁCH HÀNG & KINH DOANH", [["spaces", "4.1", "Workspace", "Education, Work và Family"], ["billing", "4.2", "Gói đăng ký & thanh toán", "Gói, giao dịch, MRR"], ["support", "4.3", "Hỗ trợ khách hàng", "Góp ý, báo lỗi, ticket"]]],
   ["5. KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & lỗi", "Dịch vụ, lỗi giao diện / dữ liệu"]]],
   ["6. BẢO MẬT", [["security", "6.1", "Quyền Admin & Audit Log", "Phân quyền, an ninh, nhật ký"]]],
@@ -374,6 +375,7 @@ export default function AdminPage() {
       </aside>
       <main className="cc-main">
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
+        {data && users && <GlobalSearch go={go} sources={{ users: adminRole === "analyst" ? usersSeg.map(x => ({ id: x.id })) : usersSeg, groups: data.groups, orders: orders || [], biz: biz || [], presence, journey: journey || [], logs: logs || [] }} />}
         <div className="cc-seg" role="group" aria-label="Tập dữ liệu">
           <span className="cc-env">Môi trường: <b>{mode === "demo" ? "Demo" : "Production"}</b></span>
           <small>Đối tượng:</small>{SEGMENTS.map(([id, t]) => <button key={id} className={seg === id ? "on" : ""} onClick={() => setSeg(id)}>{t}</button>)}
@@ -394,7 +396,8 @@ export default function AdminPage() {
             {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} />}
             {tab === "journey" && <JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} />}
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
-            {tab === "users" && <UsersSection users={usersSeg} groups={data.groups} plans={data.plans} events={ev} me={user} initial={query.u || ""} />}
+            {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs} internal={segm.internal} me={user} initial={query.u || ""} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={async () => setLogs(await backend.adminListLogs())} />}
+            {tab === "retention" && <RetentionSection users={usersSeg} journey={ev} biz={bizSeg} groups={groupsSeg} groupEvents={gEv} go={go} masked={adminRole === "analyst"} />}
             {tab === "spaces" && (
               <SpacesSection groups={data.groups} plans={data.plans} groupEvents={gEv}>
                 <h2 className="cc-h2">Danh sách nhóm & gói</h2>

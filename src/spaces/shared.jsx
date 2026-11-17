@@ -175,6 +175,7 @@ export function useWorkspace(type) {
     update: (id, patch, ok) => run(() => backend.updateItem(ws.id, id, patch), ok),
     remove: (id, ok) => run(() => backend.deleteItem(ws.id, id), ok),
     copyInvite: async () => {
+      jt("invite_sent", { space: type, meta: "message" });
       const ok = await copyText(`Mời bạn vào "${ws.name}" trên ONTA ${SPACES[type].name}.\n1. Mở ${window.location.origin}/#/auth/${type}\n2. Đăng nhập → nhập mã: ${ws.inviteCode}\n3. Chờ mình bấm đồng ý là vào được`);
       notify(ok ? "Đã sao chép lời mời – dán vào Zalo/Messenger." : "Không sao chép được.", ok ? "success" : "error");
     }

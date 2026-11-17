@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { can, cell, roleOf, checkRoleChange, GRANTABLE } from "../src/lib/adminRoles.js";
 import { areaOf, featureOf, browserOf, liveSummary, stateOf, ONLINE_MS } from "../src/lib/live.js";
-import { execKpis, usageEffect, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, actionItems, dataQuality, dauWauMau } from "../src/lib/adminInsights.js";
+import { execKpis, usageEffect, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, actionItems, dataQuality, dauWauMau, userStatuses, searchAll } from "../src/lib/adminInsights.js";
 
 const DAY = 86400000;
 const NOW = Date.parse("2026-11-16T05:00:00Z");
@@ -122,7 +122,8 @@ test("tình trạng workspace: nhóm chưa giao việc = chưa kích hoạt", ()
 test("tính năng: không có sự kiện bắt đầu thì không tính tỷ lệ hoàn thành; bỏ dở chưa đo thì nói rõ", () => {
   const f = Object.fromEntries(featureUsage({ journey, biz, from: at(30), to: new Date(NOW + 1).toISOString() }).map(x => [x.id, x]));
   assert.equal(f.signup.completion, 50);
-  assert.equal(f.task_create.completion, undefined);
+  assert.equal(f.task_create.completion, null); // có sự kiện bắt đầu (assign_open) nhưng chưa có lượt mở trong kỳ
+  assert.equal(f.task_assigned.completion, undefined);
   assert.equal(f.task_handed_over.uses, 2);
   const d = Object.fromEntries(dropoffs(journey, { from: at(30), to: new Date(NOW + 1).toISOString() }).map(x => [x.id, x]));
   assert.equal(d.signup.measured, true);
@@ -150,4 +151,28 @@ test("Action Center và chất lượng dữ liệu", () => {
   assert.equal(items.find(i => i.key === "tickets_unassigned").count, 1);
   const q = Object.fromEntries(dataQuality({ journey: [...journey, journey[0]], biz, users, authCount: 4, sync, now: NOW }).map(c => [c.k, c.status]));
   assert.deepEqual(q, { recon: "ok", sync: "ok", skipped: "warn", biz_schema: "ok", time: "ok", dup: "warn", ghost: "ok" });
+});
+
+test("hành trình mới: tạo nhóm, giao việc, bàn giao (bước cuối do máy chủ ghi), mời thành viên theo số lượt", () => {
+  const j = [
+    { e: "group_create_open", sid: "a", uid: "u9", at: at(2) }, { e: "group_create", sid: "a", uid: "u9", at: at(2) },
+    { e: "group_create_open", sid: "b", uid: "u8", at: at(2) },
+    { e: "handover_start", sid: "c", uid: "u2", at: at(4.01) },
+    { e: "handover_start", sid: "d", uid: "u7", at: at(3) },
+    { e: "invite_sent", sid: "a", uid: "u1", at: at(6) }, { e: "invite_sent", sid: "a", uid: "u1", at: at(6) }
+  ];
+  const joins = [...biz, { eventId: "j", eventName: "workspace_joined", userId: "u2", workspaceId: "project_g1", occurredAt: at(5), schemaVersion: 1, source: "live" }, { eventId: "j0", eventName: "workspace_joined", userId: "u1", workspaceId: "project_g1", occurredAt: at(39), schemaVersion: 1, source: "backfill" }];
+  const d = Object.fromEntries(dropoffs(j, { from: at(30), to: new Date(NOW + 1).toISOString() }, joins).map(x => [x.id, x]));
+  assert.deepEqual([d.workspace.measured, d.workspace.drop], [true, 50]);
+  assert.deepEqual([d.handover.measured, d.handover.start, d.handover.done], [true, 2, 1]);
+  assert.deepEqual([d.invite.measured, d.invite.start, d.invite.done, d.invite.drop], [true, 2, 1, 50]);
+  assert.equal(d.assign.measured, false);
+});
+test("trạng thái tài khoản và tìm kiếm toàn cục", () => {
+  const st = userStatuses({ users: [...users, { id: "u5", createdAt: at(50) }], journey, biz, internal: new Set(["u4"]), auth: { u1: { disabled: true } }, now: NOW });
+  assert.deepEqual(Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v.status])), { u1: "disabled", u2: "not_activated", u3: "new", u4: "internal", u5: "not_activated" });
+  const r = searchAll("g1", { users, groups: [{ id: "g1", bid: "project_g1", name: "Nhóm A", kind: "project" }], biz });
+  assert.equal(r[0].kind, "Workspace");
+  assert.ok(r.some(x => x.kind === "Sự kiện" && x.title === "g1:c"));
+  assert.deepEqual(searchAll("u", { users }), []);
 });

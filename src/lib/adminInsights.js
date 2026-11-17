@@ -75,7 +75,7 @@ export function trendSeries({ journey = [], biz = [], users = [], days = 30, now
 
 /**
  * Biểu đồ 2 – giữ chân theo nhóm đăng ký (cohort theo tuần đăng ký).
- * D7 = có hoạt động hợp lệ trong ngày 7–13 sau đăng ký; D30 = trong ngày 30–36. Chỉ tính người đã đủ thời gian quan sát.
+ * D1 = có hoạt động hợp lệ trong ngày thứ 1 sau đăng ký; D7 = trong ngày 7–13; D30 = trong ngày 30–36. Chỉ tính người đã đủ thời gian quan sát.
  */
 export function cohortRetention({ journey = [], biz = [], users = [], weeks = 6, now = Date.now() }) {
   const log = activityLog(journey, biz);
@@ -88,8 +88,8 @@ export function cohortRetention({ journey = [], biz = [], users = [], weeks = 6,
     const from = back(w), to = from + 7 * DAY;
     const cohort = users.filter(u => u.createdAt && ms(u.createdAt) >= from && ms(u.createdAt) < to);
     const rate = (a, b) => { const el = cohort.filter(u => ms(u.createdAt) + b * DAY <= now); return { n: el.length, v: el.length ? pct(el.filter(u => hit(u.id, ms(u.createdAt), a, b)).length, el.length) : null }; };
-    const d7 = rate(7, 14), d30 = rate(30, 37);
-    out.push({ week: `Tuần ${ddmm(from)}`, size: cohort.length, d7: d7.v, d7n: d7.n, d30: d30.v, d30n: d30.n });
+    const d1 = rate(1, 2), d7 = rate(7, 14), d30 = rate(30, 37);
+    out.push({ week: `Tuần ${ddmm(from)}`, size: cohort.length, d1: d1.v, d1n: d1.n, d7: d7.v, d7n: d7.n, d30: d30.v, d30n: d30.n });
   }
   return out;
 }
@@ -126,9 +126,9 @@ export function userHealth({ users = [], journey = [], biz = [], now = Date.now(
 export const FEATURES = [
   ["signup", "Đăng ký", "Chung", ["signup_open"], ["signup_ok"], ["signup_fail"], "journey"],
   ["login", "Đăng nhập", "Chung", ["login_open"], ["login_ok"], ["login_fail"], "journey"],
-  ["group_create", "Tạo nhóm", "Education", [], ["group_create"], ["group_fail"], "journey"],
+  ["group_create", "Tạo nhóm", "Education", ["group_create_open"], ["group_create"], ["group_fail"], "journey"],
   ["group_join", "Vào nhóm bằng mã", "Education", [], ["group_join", "group_join_request"], [], "journey"],
-  ["task_create", "Tạo công việc", "Education", [], ["task_create"], [], "journey"],
+  ["task_create", "Tạo công việc", "Education", ["assign_open"], ["task_create"], [], "journey"],
   ["task_assigned", "Giao việc", "Mọi không gian", [], ["task_assigned"], [], "biz"],
   ["task_handed_over", "Bàn giao", "Mọi không gian", [], ["task_handed_over"], [], "biz"],
   ["task_approved", "Duyệt bàn giao", "Mọi không gian", [], ["task_approved"], [], "biz"],
@@ -161,15 +161,25 @@ export function featureUsage({ journey = [], biz = [], from, to }) {
 export const DROP_JOURNEYS = [
   ["signup", "Đăng ký", [["Mở đăng ký", ["signup_open"]], ["Đăng ký thành công", ["signup_ok"], ["signup_fail"]], ["Vào trang chính", ["dashboard"]]]],
   ["login", "Đăng nhập", [["Mở đăng nhập", ["login_open"]], ["Đăng nhập thành công", ["login_ok"], ["login_fail"]], ["Vào trang chính", ["dashboard"]]]],
-  ["workspace", "Tạo workspace", null, "Chưa ghi sự kiện mở biểu mẫu tạo nhóm (group_create_open) – chỉ có sự kiện tạo xong"],
-  ["invite", "Mời thành viên", null, "Chưa ghi sự kiện tạo / gửi lời mời và người nhận chấp nhận (invite_sent, invite_accepted)"],
-  ["assign", "Giao việc", null, "Chưa ghi sự kiện mở biểu mẫu giao việc (assign_open) – chỉ có việc đã giao"],
-  ["handover", "Bàn giao", null, "Chưa ghi sự kiện bắt đầu bàn giao (handover_started) – chỉ có bàn giao đã gửi"],
+  ["workspace", "Tạo workspace", [["Mở biểu mẫu tạo nhóm", ["group_create_open"]], ["Tạo nhóm thành công", ["group_create"], ["group_fail"]]]],
+  ["invite", "Mời thành viên", "count"],
+  ["assign", "Giao việc", [["Mở biểu mẫu giao việc", ["assign_open"]], ["Lưu việc thành công", ["task_create"]]]],
+  ["handover", "Bàn giao", [["Bắt đầu bàn giao", ["handover_start"]], ["Máy chủ ghi nhận bàn giao", ["handover_sent"]]]],
   ["payment", "Thanh toán", [["Xem bảng giá", ["pricing_view"]], ["Chọn gói", ["plan_pick"]], ["Tạo mã QR", ["checkout_qr"]], ["Thanh toán thành công", ["pay_ok"]]]]
 ];
-export function dropoffs(journey, { from, to }) {
-  const ev = journey.filter(e => e.at >= from && e.at < to);
+export function dropoffs(journey, { from, to }, biz = []) {
+  // Bàn giao: bước cuối lấy từ sự kiện nghiệp vụ do máy chủ ghi (đáng tin hơn trình duyệt)
+  const ev = [...journey, ...biz.filter(e => e.eventName === "task_handed_over").map(e => ({ e: "handover_sent", uid: e.userId, sid: `biz:${e.userId}`, at: e.occurredAt }))].filter(e => e.at >= from && e.at < to);
   return DROP_JOURNEYS.map(([id, name, steps, missing]) => {
+    if (steps === "count") {
+      // Người mời và người nhận là hai người khác nhau → đo theo số lượt, không theo từng người
+      const sent = ev.filter(e => e.e === "invite_sent").length;
+      if (!sent) return { id, name, measured: false, why: "Chưa có lượt sao chép lời mời / mã nhóm trong kỳ (invite_sent)" };
+      const creators = new Set(biz.filter(e => e.eventName === "group_created").map(e => `${e.workspaceId}|${e.userId}`));
+      const accepted = biz.filter(e => e.eventName === "workspace_joined" && e.occurredAt >= from && e.occurredAt < to && !creators.has(`${e.workspaceId}|${e.userId}`)).length;
+      const asked = ev.filter(e => e.e === "group_join_request" || e.e === "group_join").length;
+      return { id, name, measured: true, byCount: true, start: sent, done: Math.min(accepted, sent), drop: Math.max(0, Math.round(((sent - accepted) / sent) * 100)), worst: { at: `Gửi lời mời ${sent} → xin vào ${asked} → được chấp nhận ${accepted}`, lost: Math.max(0, Math.round(((sent - accepted) / sent) * 100)) } };
+    }
     if (!steps) return { id, name, measured: false, why: missing };
     const st = funnel(ev, { steps }, 24);
     if (!st[0].reached) return { id, name, measured: false, why: `Chưa có sự kiện bắt đầu “${steps[0][0]}” trong kỳ` };
@@ -288,4 +298,43 @@ export function dataQuality({ journey = [], biz = [], users = [], authCount = nu
     c("dup", "Sự kiện trình duyệt trùng lặp", dup ? "warn" : journey.length ? "ok" : "na", `${dup} bản ghi trùng hoàn toàn (cùng phiên, sự kiện, thời điểm, trang)`),
     c("ghost", "Sự kiện của tài khoản không còn", ghost.length ? "warn" : journey.length ? "ok" : "na", `${ghost.length} sự kiện gắn UID không có hồ sơ (tài khoản đã xoá hoặc chưa tạo hồ sơ)`)
   ];
+}
+
+/**
+ * Trạng thái tài khoản cho trang Quản lý tài khoản.
+ * disabled → internal → new (< 7 ngày, chưa kích hoạt) → not_activated (đủ 7 ngày, chưa tạo / tham gia nhóm) → active (hoạt động hợp lệ ≤ 30 ngày) → inactive.
+ */
+export const USER_STATUS = { active: "Đang hoạt động", new: "Mới (chờ kích hoạt)", not_activated: "Chưa kích hoạt", inactive: "Không hoạt động", internal: "Nội bộ", disabled: "Đã vô hiệu hoá" };
+export function userStatuses({ users = [], journey = [], biz = [], internal = new Set(), auth = null, now = Date.now() }) {
+  const last = {};
+  for (const [u, t] of activityLog(journey, biz)) if (!last[u] || t > last[u]) last[u] = t;
+  const joined = {};
+  for (const e of biz) if ((e.eventName === "group_created" || e.eventName === "workspace_joined") && e.userId) { const t = ms(e.occurredAt); if (!joined[e.userId] || t < joined[e.userId]) joined[e.userId] = t; }
+  const out = {};
+  for (const u of users) {
+    const c = ms(u.createdAt || "");
+    const act = joined[u.id] != null && (!Number.isFinite(c) || joined[u.id] <= c + 7 * DAY);
+    const status = auth?.[u.id]?.disabled ? "disabled" : internal.has(u.id) ? "internal"
+      : Number.isFinite(c) && now - c < 7 * DAY && !act ? "new"
+      : Number.isFinite(c) && !act ? "not_activated"
+      : last[u.id] && now - last[u.id] <= 30 * DAY ? "active" : "inactive";
+    out[u.id] = { status, lastActive: last[u.id] ? iso(last[u.id]) : "", firstGroup: joined[u.id] ? iso(joined[u.id]) : "" };
+  }
+  return out;
+}
+
+/** Tìm kiếm toàn cục: UID, email, tên, workspace ID / tên, mã đơn, event ID, session ID, mã nhật ký. */
+export function searchAll(q, { users = [], groups = [], orders = [], biz = [], presence = [], journey = [], logs = [] }) {
+  const k = String(q || "").trim().toLowerCase();
+  if (k.length < 2) return [];
+  const has = (...xs) => xs.some(x => String(x || "").toLowerCase().includes(k));
+  const out = [];
+  users.filter(u => has(u.id, u.email, u.name)).slice(0, 6).forEach(u => out.push({ kind: "Người dùng", title: u.name || u.email || u.id, sub: `${u.email || ""} · ${u.id}`, tab: "users", u: u.id }));
+  groups.filter(g => has(g.id, g.bid, g.name)).slice(0, 6).forEach(g => out.push({ kind: "Workspace", title: g.name || "(chưa đặt tên)", sub: `${g.kind === "project" ? "Education" : g.kind} · ${g.bid}`, tab: "spaces" }));
+  (orders || []).filter(o => has(o.code, o.id, o.txId)).slice(0, 6).forEach(o => out.push({ kind: "Giao dịch", title: o.code, sub: `${o.groupName || ""} · ${o.status} · ${o.amount}đ`, tab: "billing" }));
+  biz.filter(e => has(e.eventId)).slice(0, 6).forEach(e => out.push({ kind: "Sự kiện", title: e.eventId, sub: `${e.eventName} · ${e.occurredAt}`, tab: "users", u: e.userId }));
+  const sids = new Set();
+  [...presence, ...journey].filter(e => e.sid && has(e.sid) && !sids.has(e.sid) && sids.add(e.sid)).slice(0, 6).forEach(e => out.push({ kind: "Phiên", title: e.sid, sub: e.uid ? `User ${e.uid}` : "Khách", tab: e.uid ? "users" : "live", u: e.uid }));
+  (logs || []).filter(l => has(l.id)).slice(0, 4).forEach(l => out.push({ kind: "Nhật ký", title: l.id, sub: `${l.action} · ${l.adminEmail}`, tab: "security" }));
+  return out;
 }

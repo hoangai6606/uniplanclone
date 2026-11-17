@@ -634,7 +634,7 @@ export function AppProvider({ children }) {
     toast,
     saveState: slowSave ? "slow" : pending ? "saving" : "idle",
     modal,
-    openModal: (type, props = {}) => setModal({ type, props }),
+    openModal: (type, props = {}) => { if (type === "project") jt("group_create_open", { space: "education" }); if (type === "taskForm" && !props.task) jt("assign_open", { space: "education" }); setModal({ type, props }); },
     closeModal: () => setModal(null),
     isDone
   };

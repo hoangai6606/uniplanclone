@@ -82,7 +82,7 @@ export function ExecOverview(p) {
   const trend = useMemo(() => trendSeries({ journey, biz, users, days, now }), [journey, biz, users, days]); // eslint-disable-line react-hooks/exhaustive-deps
   const coh = useMemo(() => cohortRetention({ journey, biz, users, weeks: 6, now }), [journey, biz, users]); // eslint-disable-line react-hooks/exhaustive-deps
   const ws = useMemo(() => workspaceStatus({ groups, biz, groupEvents, now }), [groups, biz, groupEvents]); // eslint-disable-line react-hooks/exhaustive-deps
-  const drops = useMemo(() => dropoffs(journey, { from, to }), [journey, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drops = useMemo(() => dropoffs(journey, { from, to }, biz), [journey, biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
   const feats = useMemo(() => featureUsage({ journey, biz, from, to }), [journey, biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
   const fin = finance({ groups, plans, effectivePlan, orders: canRevenue ? orders : null, payments, from, now });
   const health = healthRows({ journey, svc, sync, payEnabled, now });
@@ -163,7 +163,7 @@ export function ExecOverview(p) {
       <Sec n="07" title="Điểm bỏ dở & tính năng đang được dùng" more="Mở Mức sử dụng tính năng" onMore={() => go("features")}>
         <div className="cc-grid2">
           <div className="cc-card"><h3>Hành trình bỏ dở</h3>
-            {drops.map(d => <p key={d.id} className="cc-row"><span>{d.name}{d.measured && d.worst ? <small className="cc-sub">Rơi nhiều nhất: {d.worst.at} ({d.worst.lost}%)</small> : null}</span>{d.measured ? <b>{d.drop}% bỏ dở <small>({d.start - d.done}/{d.start})</small></b> : <b className="v4-na" title={d.why}>Chưa đo<small className="cc-sub">{d.why}</small></b>}</p>)}
+            {drops.map(d => <p key={d.id} className="cc-row"><span>{d.name}{d.measured && d.worst ? <small className="cc-sub">Rơi nhiều nhất: {d.worst.at} ({d.worst.lost}%)</small> : null}</span>{d.measured ? <b>{d.drop}% bỏ dở <small>({d.start - d.done}/{d.start}{d.byCount ? " lượt" : ""})</small></b> : <b className="v4-na" title={d.why}>Chưa đo<small className="cc-sub">{d.why}</small></b>}</p>)}
           </div>
           <div className="cc-card"><h3>Tính năng (người dùng duy nhất · lượt)</h3>
             {feats.filter(f => f.users).sort((a, b) => b.users - a.users).slice(0, 8).map(f => <p key={f.id} className="cc-row"><span>{f.name} <small className="cc-sub">{f.area}</small></span><b>{f.users} người · {f.uses} lượt</b></p>)}
@@ -314,7 +314,7 @@ export function FeaturesSection({ journey, biz, days, setDays }) {
 }
 
 // ===================== 6. Bảo mật – Quyền Admin & Audit Log =====================
-const LOG_KIND = [["", "Mọi thao tác"], ["denied", "Bị từ chối"], ["permission_changed", "Thay đổi quyền"], ["user_", "Tài khoản"], ["set_", "Gói dịch vụ"], ["config", "Cấu hình"], ["admin_login", "Đăng nhập Admin"], ["view_profile", "Xem hồ sơ"], ["export", "Xuất dữ liệu"]];
+const LOG_KIND = [["", "Mọi thao tác"], ["denied", "Bị từ chối"], ["permission_changed", "Thay đổi quyền"], ["user_", "Tài khoản"], ["set_", "Gói dịch vụ"], ["config", "Cấu hình"], ["admin_login", "Đăng nhập Admin"], ["view_profile", "Xem hồ sơ"], ["classify", "Phân loại nội bộ"], ["export", "Xuất dữ liệu"]];
 export function SecurityCenter({ logs, journey, reload }) {
   const { backend, adminRole, adminGrants, user, notify } = useApp();
   const [adm, setAdm] = useState(null);

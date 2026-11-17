@@ -8,6 +8,7 @@ import { formatDate, formatShort, formatDateTime, dueLabel, daysUntil, todayStr 
 import { isDone, isOverdue, memberName, roleOf, workers, lastHandoff } from "../lib/task.js";
 import { HEALTH_LABEL } from "../lib/risk.js";
 import { STATUS, PRIORITY, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
+import { track as jt } from "../lib/tracker.js";
 import { copyText, uid, normalizeUrl, isValidUrl, linkKind, nowIso } from "../lib/utils.js";
 import { RescueRoom, ForecastStrip, FlowStrip } from "../components/Rescue.jsx";
 import TaskSheet from "../components/TaskSheet.jsx";
@@ -346,6 +347,7 @@ function Settings({ project, role }) {
 
   const copy = async (text, label) => {
     const ok = await copyText(text);
+    if (ok && (label === "lời mời" || label === "mã")) jt("invite_sent", { space: "education", meta: label === "mã" ? "code" : "message" });
     notify(ok ? `Đã sao chép ${label}` : "Không sao chép được", ok ? "success" : "error");
   };
   const inviteMessage = code => `Mời bạn vào nhóm "${project.name}" trên ONTA.\n1. Mở ${window.location.origin}\n2. Đăng nhập → bấm "Nhập mã nhóm"\n3. Nhập mã: ${code}`;

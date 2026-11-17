@@ -5,6 +5,7 @@ import { HandoverSheet } from "./RescueCenter.jsx";
 import { FileLink } from "./FileLink.jsx";
 import { ACCEPT, fileProblem, sizeText } from "../lib/fileStore.js";
 import { useApp } from "../context/AppContext.jsx";
+import { track as jt } from "../lib/tracker.js";
 import { StatusBadge, PriorityBadge, Avatar, ExternalLink } from "./ui.jsx";
 import { formatDate, formatDateTime, dueLabel } from "../lib/date.js";
 import { memberName, canWorkOn, roleOf, isDone } from "../lib/task.js";
@@ -70,7 +71,8 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
   const role = roleOf(project, user.id);
   const isLeader = role === "leader";
   const canWork = canWorkOn(project, task, user.id);
-  const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null); // 'handoff' | 'review' | 'checkin'
+  const [panel, setPanel] = useState(checkin && canWork ? "checkin" : null);
+  useEffect(() => { if (panel === "handoff") jt("handover_start", { space: "education" }); }, [panel]); // 'handoff' | 'review' | 'checkin'
   const [handover, setHandover] = useState(false);
   const rescueOpen = task.rescue?.state && task.rescue.state !== "resolved";
   const rescueRef = useRef(null);
