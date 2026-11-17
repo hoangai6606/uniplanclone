@@ -167,7 +167,7 @@ function Sidebar() {
           <i aria-hidden="true">👑</i>
           <b>Nâng cấp Pro</b>
           <span>Hoàn thiện bài nhóm, hỗ trợ bàn giao và ghép bản nộp chung.</span>
-          <button data-track="sidebar_upgrade" onClick={() => navigate("/thanh-toan?tier=pro")}>Nâng cấp ngay →</button>
+          <button data-track="sidebar_upgrade" onClick={() => navigate("/bang-gia")}>Nâng cấp ngay →</button>
         </div>
       )}
       <button className={`e-theme ${path === "/account" ? "on" : ""}`} onClick={() => navigate("/account")}><Icon name="gear" /><b>Cài đặt</b></button>

@@ -336,7 +336,7 @@ export default function WorkApp() {
           <span className="wx-crown">👑</span>
           <b>ONTA Pro</b>
           <p>Nâng cao hiệu quả vận hành cho toàn bộ đội ngũ</p>
-          <button onClick={() => navigate(isOwner ? `/thanh-toan?tier=pro&group=${w.ws.id}` : "/bang-gia")}>{tier.id === "free" ? "Nâng cấp ngay" : `Đang dùng ${tier.name}`} <Ic n="arrow" size={16} /></button>
+          <button data-track="sidebar_upgrade" onClick={() => navigate("/bang-gia")}>{tier.id === "free" ? "Nâng cấp ngay" : `Đang dùng ${tier.name}`} <Ic n="arrow" size={16} /></button>
           <svg className="wx-pro-art" viewBox="0 0 80 70" aria-hidden="true"><rect x="6" y="40" width="14" height="30" rx="3" /><rect x="28" y="26" width="14" height="44" rx="3" /><rect x="50" y="8" width="14" height="62" rx="3" /></svg>
         </div>
       </aside>
