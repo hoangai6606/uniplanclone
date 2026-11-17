@@ -176,3 +176,17 @@ test("trạng thái tài khoản và tìm kiếm toàn cục", () => {
   assert.ok(r.some(x => x.kind === "Sự kiện" && x.title === "g1:c"));
   assert.deepEqual(searchAll("u", { users }), []);
 });
+
+test("hành trình tổng: mỗi người dừng ở mốc nào; nhóm trưởng tính qua việc nhóm mình", async () => {
+  const { progressMap } = await import("../src/lib/adminInsights.js");
+  const { steps, rows } = progressMap({ users, journey, biz, now: NOW });
+  const by = Object.fromEntries(rows.map(r => [r.id, r]));
+  assert.equal(by.u1.furthest, 5); // u1 tạo nhóm, giao việc, duyệt
+  assert.equal(by.u2.furthest, 5); // u2 bàn giao và được duyệt
+  assert.equal(by.u3.furthest, 1); // chỉ vào trang chính
+  assert.equal(by.u4.furthest, 2); // tạo workspace, chưa có việc
+  assert.equal(by.u4.state, "stopped"); // u4 chỉ mở trang 2 ngày trước – không phải hoạt động hợp lệ; tạo nhóm 34 ngày trước
+  assert.equal(by.u3.state, "moving");
+  assert.deepEqual(steps.map(s => s.reached), [4, 4, 3, 2, 2, 2]);
+  assert.deepEqual(steps.map(s => s.here), [0, 1, 1, 0, 0, 2]);
+});

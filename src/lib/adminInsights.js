@@ -339,3 +339,58 @@ export function searchAll(q, { users = [], groups = [], orders = [], biz = [], p
   (logs || []).filter(l => has(l.id)).slice(0, 4).forEach(l => out.push({ kind: "Nhật ký", title: l.id, sub: `${l.action} · ${l.adminEmail}`, tab: "security" }));
   return out;
 }
+
+/**
+ * Hành trình sử dụng tổng: mỗi người đã đi tới mốc nào (từ đăng ký đến có bàn giao được duyệt), dừng ở đâu, dừng bao lâu.
+ * Mốc tính cho cả vai trò thành viên và nhóm trưởng:
+ *  3. Có việc: được giao việc, hoặc giao việc trong nhóm mình tạo, hoặc tự tạo việc.
+ *  4. Bàn giao: tự bàn giao, hoặc nhóm mình tạo có người bàn giao.
+ *  5. Được duyệt: bàn giao của mình được duyệt, hoặc mình duyệt bàn giao của người khác.
+ * Có mốc sau thì coi như đã qua mốc trước (người dùng cũ có thể thiếu sự kiện trình duyệt trước khi ONTA bắt đầu ghi).
+ * "Dừng" = chưa tới mốc cuối và không có hoạt động hợp lệ ≥ 7 ngày.
+ */
+export const MILESTONES = ["Đăng ký", "Vào ONTA lần đầu", "Tạo hoặc vào nhóm", "Có việc để làm", "Bàn giao việc", "Bàn giao được duyệt"];
+export const NEXT_HINT = ["Chưa mở trang chính lần nào", "Chưa tạo / tham gia nhóm nào", "Đã có nhóm nhưng chưa có việc nào", "Có việc nhưng chưa bàn giao", "Đã bàn giao, chưa được duyệt", "Đã hoàn thành chặng chính"];
+export function progressMap({ users = [], journey = [], biz = [], now = Date.now() }) {
+  const first = {}; // uid -> [t0..t5]
+  const hit = (u, i, iso2) => { const t = ms(iso2); if (!u || !Number.isFinite(t)) return; const r = (first[u] ||= []); if (r[i] == null || t < r[i]) r[i] = t; };
+  for (const u of users) hit(u.id, 0, u.createdAt);
+  const creator = {}; // workspaceId -> uid
+  const handBy = {}; // task -> [uid]
+  for (const e of biz) {
+    if (e.eventName === "signup_completed") hit(e.userId, 0, e.occurredAt);
+    if (e.eventName === "group_created") { creator[e.workspaceId] = e.userId; hit(e.userId, 2, e.occurredAt); }
+    if (e.eventName === "workspace_joined") hit(e.userId, 2, e.occurredAt);
+    if (e.eventName === "task_handed_over") (handBy[e.meta?.task] ||= []).push(e.userId);
+  }
+  for (const e of biz) {
+    const lead = creator[e.workspaceId];
+    if (e.eventName === "task_assigned") { hit(e.userId, 3, e.occurredAt); if (lead) hit(lead, 3, e.occurredAt); }
+    if (e.eventName === "task_handed_over") { hit(e.userId, 4, e.occurredAt); if (lead) hit(lead, 4, e.occurredAt); }
+    if (e.eventName === "task_approved") { hit(e.userId, 5, e.occurredAt); for (const u of handBy[e.meta?.task] || []) hit(u, 5, e.occurredAt); }
+  }
+  for (const e of journey) {
+    if (!e.uid) continue;
+    if (e.e === "dashboard") hit(e.uid, 1, e.at);
+    if (["group_create", "group_join", "group_join_request"].includes(e.e)) hit(e.uid, 2, e.at);
+    if (e.e === "task_create") hit(e.uid, 3, e.at);
+  }
+  const last = {};
+  for (const [u, t] of activityLog(journey, biz)) if (!last[u] || t > last[u]) last[u] = t;
+  const rows = users.map(u => {
+    const r = first[u.id] || [];
+    let furthest = 0; for (let i = MILESTONES.length - 1; i >= 0; i--) if (r[i] != null) { furthest = i; break; }
+    const lastAt = last[u.id] || r.filter(Number.isFinite).reduce((m, t) => Math.max(m, t), 0) || null;
+    const idle = lastAt ? Math.floor((now - lastAt) / DAY) : null;
+    const done = furthest === MILESTONES.length - 1;
+    return { id: u.id, user: u, furthest, times: r, lastAt: lastAt ? iso(lastAt) : "", idleDays: idle, state: done ? "done" : idle == null || idle >= 7 ? "stopped" : "moving" };
+  });
+  const steps = MILESTONES.map((label, i) => {
+    const reached = rows.filter(r => r.furthest >= i);
+    const here = rows.filter(r => r.furthest === i);
+    const gaps = rows.filter(r => i > 0 && r.times[i] != null && r.times[i - 1] != null).map(r => (r.times[i] - r.times[i - 1]) / DAY).filter(x => x >= 0).sort((a, b) => a - b);
+    return { i, label, reached: reached.length, here: here.length, stopped: here.filter(r => r.state === "stopped").length, moving: here.filter(r => r.state === "moving").length, medianDays: gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)] * 10) / 10 : null };
+  });
+  steps.forEach((s, i) => { s.rate = i === 0 ? null : steps[i - 1].reached ? Math.round((s.reached / steps[i - 1].reached) * 100) : null; });
+  return { steps, rows };
+}

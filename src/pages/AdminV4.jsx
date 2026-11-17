@@ -8,7 +8,7 @@ import { EVENTS, LABEL } from "../lib/journey.js";
 import { BIZ_EVENTS } from "../lib/bizMetrics.js";
 import { AREAS, areaOf, liveSummary, featureOf, DEVICE, STATE_LABEL, dur, ONLINE_MS, HEARTBEAT_MS } from "../lib/live.js";
 import { ROLES, MATRIX, ROLE_IDS, GRANTABLE, CAPS, cellLabel } from "../lib/adminRoles.js";
-import { execKpis, usageEffect, dauWauMau, trendSeries, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, HEALTH_LABEL, actionItems, dataQuality, REGISTRY_BIZ, SPEC_EVENTS } from "../lib/adminInsights.js";
+import { execKpis, usageEffect, dauWauMau, trendSeries, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, HEALTH_LABEL, actionItems, dataQuality, REGISTRY_BIZ, SPEC_EVENTS, progressMap, MILESTONES, NEXT_HINT } from "../lib/adminInsights.js";
 
 const DAY = 86400000;
 const vnd = n => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
@@ -160,7 +160,11 @@ export function ExecOverview(p) {
         <p className="v4-foot">Churn người dùng và churn workspace theo dõi riêng: một thành viên ngừng đăng nhập không có nghĩa cả nhóm bỏ ONTA.</p>
       </Sec>
 
-      <Sec n="07" title="Điểm bỏ dở & tính năng đang được dùng" more="Mở Mức sử dụng tính năng" onMore={() => go("features")}>
+      <Sec n="07" title="Người dùng đang đi tới đâu" tag="Từ đăng ký tới bàn giao được duyệt" more="Xem từng người dừng ở đâu" onMore={() => go("journey")}>
+        <UsageProgress users={users} journey={journey} biz={biz} days={days} go={go} compact />
+      </Sec>
+
+      <Sec n="08" title="Điểm bỏ dở & tính năng đang được dùng" more="Mở Mức sử dụng tính năng" onMore={() => go("features")}>
         <div className="cc-grid2">
           <div className="cc-card"><h3>Hành trình bỏ dở</h3>
             {drops.map(d => <p key={d.id} className="cc-row"><span>{d.name}{d.measured && d.worst ? <small className="cc-sub">Rơi nhiều nhất: {d.worst.at} ({d.worst.lost}%)</small> : null}</span>{d.measured ? <b>{d.drop}% bỏ dở <small>({d.start - d.done}/{d.start}{d.byCount ? " lượt" : ""})</small></b> : <b className="v4-na" title={d.why}>Chưa đo<small className="cc-sub">{d.why}</small></b>}</p>)}
@@ -172,7 +176,7 @@ export function ExecOverview(p) {
         </div>
       </Sec>
 
-      <Sec n="08" title="Gói dịch vụ & tài chính" more={canRevenue ? "Mở Gói & thanh toán" : ""} onMore={() => go("billing")}>
+      <Sec n="09" title="Gói dịch vụ & tài chính" more={canRevenue ? "Mở Gói & thanh toán" : ""} onMore={() => go("billing")}>
         <div className="v4-stats">
           <Stat label="Workspace theo gói" value={`${fin.byPlan.free} · ${fin.byPlan.plus} · ${fin.byPlan.pro}`} sub="Free · Plus · Pro" />
           <Stat label="Lượt nâng cấp trong kỳ" value={fin.noAccess ? "Không có quyền" : num(fin.upgrades)} sub="Đơn thanh toán thành công" />
@@ -181,7 +185,7 @@ export function ExecOverview(p) {
         </div>
       </Sec>
 
-      <Sec n="09" title="Sức khỏe hệ thống & dữ liệu" more="Mở Hạ tầng & lỗi" onMore={() => go("monitor")}>
+      <Sec n="10" title="Sức khỏe hệ thống & dữ liệu" more="Mở Hạ tầng & lỗi" onMore={() => go("monitor")}>
         <HealthTable rows={health} />
       </Sec>
     </div>
@@ -433,5 +437,57 @@ export function DataCenter({ journey, biz, users, authCount, sync, history, pres
           <tbody>{SPEC_EVENTS.flatMap(([g, list]) => list.map(([spec, ours]) => <tr key={spec}><td>{g}</td><td><code>{spec}</code></td><td>{ours ? <code>{ours}</code> : "—"}</td><td>{covered(ours) ? <span className="cc-sev ok">Đang ghi</span> : <span className="cc-sev warn">Chưa ghi</span>}</td></tr>))}</tbody></table></div>
       </section>
     </div>
+  );
+}
+
+// ===================== Hành trình sử dụng tổng – mỗi người đi tới đâu, dừng ở đâu =====================
+const PSTATE = { moving: ["ok", "Đang tiến"], stopped: ["warn", "Đã dừng"], done: ["ok", "Hoàn thành chặng chính"] };
+export function UsageProgress({ users, journey, biz, days, go, compact = false }) {
+  const { adminRole } = useApp();
+  const masked = adminRole === "analyst";
+  const [scope, setScope] = useState("all");
+  const [step, setStep] = useState(null);
+  const [st, setSt] = useState("");
+  const now = Date.now();
+  const pool = useMemo(() => (scope === "all" ? users : users.filter(u => u.createdAt && Date.parse(u.createdAt) >= now - days * DAY)), [users, scope, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { steps, rows } = useMemo(() => progressMap({ users: pool, journey, biz, now }), [pool, journey, biz]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = Math.max(1, steps[0]?.reached || 0);
+  const shown = rows.filter(r => (step == null || r.furthest === step) && (!st || r.state === st)).sort((a, b) => a.furthest - b.furthest || (b.idleDays ?? 999) - (a.idleDays ?? 999));
+  const name = u => (masked ? `User #${u.id.slice(0, 5)}` : u.name || u.email || u.id);
+  const bars = (
+    <div className="v4-prog">
+      {steps.map(s => (
+        <button key={s.i} className={`v4-prog-row ${step === s.i ? "on" : ""}`} onClick={() => { if (compact) go("journey"); else setStep(step === s.i ? null : s.i); }}>
+          <p><b>{s.i + 1}. {s.label}</b><span>{s.reached} người · {Math.round((s.reached / total) * 100)}%{s.rate != null ? ` · ${s.rate}% từ mốc trước` : ""}{s.medianDays != null ? ` · trung vị ${String(s.medianDays).replace(".", ",")} ngày` : ""}</span></p>
+          <i><em style={{ width: `${(s.reached / total) * 100}%` }} /></i>
+          {s.here > 0 && <small className={s.i === steps.length - 1 ? "" : "v4-stop"}>{s.i === steps.length - 1 ? `${s.here} người đã tới mốc cuối` : `Dừng ở mốc này: ${s.here} người (${s.stopped} đã ngừng ≥ 7 ngày · ${s.moving} vẫn đang hoạt động)`}</small>}
+        </button>
+      ))}
+    </div>
+  );
+  if (compact) return steps[0]?.reached ? bars : <p className="cc-nodata">Chưa có tài khoản trong tập dữ liệu này.</p>;
+  return (
+    <section className="cc-card">
+      <div className="v4-sec-h"><h3>Hành trình sử dụng tổng – mỗi người đi tới đâu, dừng ở đâu</h3>
+        <div className="ad-seg">{[["all", "Mọi tài khoản"], ["period", `Đăng ký trong ${days} ngày`]].map(([k, t]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => { setScope(k); setStep(null); }}>{t}</button>)}</div>
+      </div>
+      {steps[0]?.reached ? bars : <p className="cc-nodata">Chưa có tài khoản trong phạm vi này.</p>}
+      <p className="v4-foot">Bấm một mốc để xem danh sách người đang dừng ở đó. Mốc 4–6 tính cả vai trò nhóm trưởng (giao việc, nhận bàn giao, duyệt). “Đã dừng” = chưa tới mốc cuối và không có hoạt động hợp lệ từ 7 ngày trở lên.</p>
+      <div className="v4-filters">
+        <select value={step ?? ""} onChange={e => setStep(e.target.value === "" ? null : Number(e.target.value))}><option value="">Mọi mốc</option>{MILESTONES.map((m, i) => <option key={i} value={i}>Dừng ở: {m}</option>)}</select>
+        <select value={st} onChange={e => setSt(e.target.value)}><option value="">Mọi tình trạng</option>{Object.entries(PSTATE).map(([k, [, t]]) => <option key={k} value={k}>{t}</option>)}</select>
+        <span className="v4-count">{shown.length} người</span>
+      </div>
+      <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Người dùng</th><th>Đã tới</th><th>Còn thiếu</th><th>Hoạt động gần nhất</th><th>Tình trạng</th></tr></thead>
+        <tbody>{shown.slice(0, 200).map(r => (
+          <tr key={r.id} className="cc-click" onClick={() => go("users", { u: r.id })}>
+            <td><b>{name(r.user)}</b>{!masked && <small className="cc-sub">{r.user.email}</small>}</td>
+            <td><span className="v4-dots">{MILESTONES.map((m, i) => <i key={i} className={i <= r.furthest ? "on" : ""} title={`${m}${r.times[i] ? ` · ${formatDateTime(new Date(r.times[i]).toISOString())}` : ""}`} />)}</span><small className="cc-sub">{r.furthest + 1}/6 · {MILESTONES[r.furthest]}</small></td>
+            <td>{NEXT_HINT[r.furthest]}</td>
+            <td>{r.lastAt ? formatDateTime(r.lastAt) : "—"}{r.idleDays != null && <small className="cc-sub">{r.idleDays === 0 ? "hôm nay" : `${r.idleDays} ngày trước`}</small>}</td>
+            <td><span className={`cc-sev ${PSTATE[r.state][0]}`}>{PSTATE[r.state][1]}{r.state === "stopped" && r.idleDays != null ? ` ${r.idleDays} ngày` : ""}</span></td>
+          </tr>
+        ))}{!shown.length && <tr><td colSpan={5} className="ad-empty">Không có ai khớp bộ lọc.</td></tr>}</tbody></table></div>
+    </section>
   );
 }

@@ -12,7 +12,7 @@ import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
 import { JourneySection, BehaviorSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
-import { ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
+import { UsageProgress, ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
 import { actionItems } from "../lib/adminInsights.js";
 import { UsersCenter, RetentionSection, GlobalSearch } from "./AdminUsers.jsx";
 import { ErrorCenter, ReleasesSection, errorState } from "./AdminOps.jsx";
@@ -402,7 +402,7 @@ export default function AdminPage() {
             {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setDays} />}
             {tab === "security" && <SecurityCenter logs={logs} journey={ev} reload={async () => setLogs(await backend.adminListLogs())} />}
             {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} />}
-            {tab === "journey" && <JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} />}
+            {tab === "journey" && <><div className="cc-h"><div><h1>Hành trình & phễu</h1><p>Mỗi người đã đi tới đâu, bao nhiêu người tới từng mốc và dừng lại ở đâu.</p></div></div><div className="v4"><UsageProgress users={usersSeg} journey={ev} biz={bizSeg} days={days} go={go} /></div><h2 className="cc-h2">Phễu chi tiết theo từng hành trình</h2><JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} /></>}
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
             {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs} internal={segm.internal} me={user} initial={query.u || ""} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={async () => setLogs(await backend.adminListLogs())} />}
             {tab === "retention" && <RetentionSection users={usersSeg} journey={ev} biz={bizSeg} groups={groupsSeg} groupEvents={gEv} go={go} masked={adminRole === "analyst"} />}
