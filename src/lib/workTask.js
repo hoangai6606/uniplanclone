@@ -22,6 +22,8 @@ export const DECISIONS = {
   rejected: { label: "Từ chối", tone: "bad" }
 };
 
+/** Ngày theo giờ địa phương của một thời điểm ISO (doneAt, kỳ đo dùng ngày địa phương, không dùng ngày UTC). */
+export const localDay = iso => { if (!iso) return ""; if (String(iso).length <= 10) return String(iso); const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const ms = s => (s ? Date.parse(s.length <= 10 ? `${s}T23:59:59` : s) : NaN);
 const dayDiff = (due, today) => Math.round((Date.parse(`${due}T00:00:00`) - Date.parse(`${today}T00:00:00`)) / 86400000);
 
@@ -93,7 +95,7 @@ export function decidePlan(issue, deliverable, { decision, comment = "", by, app
   if (decision !== "approved" && !comment.trim()) throw new Error("Ghi rõ cần sửa gì để người làm biết.");
   const approval = { kind: "approval", issueId: issue.id, deliverableId: deliverable.id, v: deliverable.v, decision, comment: comment.trim(), by, at: now };
   const patch = decision === "approved"
-    ? { status: "done", doneAt: now.slice(0, 10), approvedBy: by, approvedAt: now, finalDeliverableId: deliverable.id }
+    ? { status: "done", doneAt: localDay(now), approvedBy: by, approvedAt: now, finalDeliverableId: deliverable.id }
     : { status: "changes", reworkCount: (issue.reworkCount || 0) + 1, reworkAt: now };
   return { approval, patch };
 }

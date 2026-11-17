@@ -152,7 +152,8 @@ export function TaskDetail({ w, issue, onClose, onEdit }) {
   const block = on => act(async () => {
     const now = new Date().toISOString();
     if (on && !blockText.trim()) throw new Error("Ghi nguyên nhân bị chặn để người liên quan biết cần làm gì.");
-    await save(on ? { blocked: true, blockedReason: blockText.trim(), blockedAt: it.blocked ? it.blockedAt : now } : { blocked: false, blockHandlerId: "", unblockedAt: now }, on ? "Đã báo vướng mắc" : "Đã gỡ vướng mắc");
+    const blockLog = on ? (it.blocked ? it.blockLog || [] : [...(it.blockLog || []), { from: now, reason: blockText.trim() }]) : (it.blockLog || []).map((b, k, arr) => (k === arr.length - 1 && !b.to ? { ...b, to: now } : b));
+    await save(on ? { blocked: true, blockedReason: blockText.trim(), blockedAt: it.blocked ? it.blockedAt : now, blockLog } : { blocked: false, blockHandlerId: "", unblockedAt: now, blockLog }, on ? "Đã báo vướng mắc" : "Đã gỡ vướng mắc");
     await logEvent(w, it.id, on ? `báo vướng mắc: “${blockText.trim()}”` : "gỡ vướng mắc");
   });
   const setHandler = id => act(async () => { await save({ blockHandlerId: id }, id ? `${name(id)} nhận xử lý trở ngại` : "Đã bỏ người xử lý"); if (id) await logEvent(w, it.id, `giao ${name(id)} xử lý trở ngại`); });

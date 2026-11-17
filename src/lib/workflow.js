@@ -5,6 +5,8 @@
 // - Bản bàn giao đánh số theo từng bước; quyết định gắn đúng 1 bản (deliverableId).
 // firestore.rules kiểm tra: chỉ người duyệt cấp hiện tại ra quyết định; chỉ người duyệt cấp cuối (hoặc người làm ở bước không cần duyệt) chuyển bước.
 
+import { localDay } from "./workTask.js";
+
 export const WF_LIMITS = { steps: 10, approvers: 3, name: 80 };
 const sid = i => `s${i + 1}`;
 
@@ -53,7 +55,7 @@ export function stepVersions(items, issueId, stepId) {
 function advance(issue, by, now) {
   const step = stepOf(issue);
   const log = [...(issue.stepLog || []), { stepId: step.id, name: step.name, by, ownerId: issue.assigneeId, at: now }];
-  if (isLastStep(issue)) return { status: "done", doneAt: now.slice(0, 10), approverId: "", level: 0, stepLog: log, approvedAt: now };
+  if (isLastStep(issue)) return { status: "done", doneAt: localDay(now), approverId: "", level: 0, stepLog: log, approvedAt: now };
   const next = issue.flow.steps[issue.stepIdx + 1];
   return { stepIdx: issue.stepIdx + 1, assigneeId: next.ownerId, approverId: "", level: 0, status: "todo", stepLog: log };
 }

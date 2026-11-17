@@ -5,6 +5,7 @@ import { Ic } from "./WorkHome.jsx";
 import { loadSummary, PREFIX } from "./WorkTools.jsx";
 import { weeklyTrend, projectReport, overdueReport, approvalReport, qualityReport, processReport, fmtHours } from "../lib/workReport.js";
 import { downloadFile } from "../lib/utils.js";
+import KpiPanel from "./WorkKpi.jsx";
 
 const RANGES = { 7: "7 ngày qua", 30: "30 ngày qua", 90: "90 ngày qua" };
 const STATE = { risk: ["risk", "Có rủi ro"], ok: ["ok", "Đúng kế hoạch"], done: ["ok", "Hoàn thành"], empty: ["idle", "Chưa có việc"] };
@@ -34,8 +35,6 @@ export default function WorkReports({ w, onOpen }) {
   const load = useMemo(() => loadSummary(w), [w]);
   const issues = items.filter(i => i.kind === "issue");
   const doneIn = issues.filter(i => i.status === "done" && i.doneAt >= range[0] && i.doneAt <= range[1]);
-  const withDue = doneIn.filter(i => i.due);
-  const onTime = withDue.length ? Math.round((withDue.filter(i => i.doneAt <= i.due).length / withDue.length) * 100) : null;
   const maxDone = Math.max(1, ...trend.map(t => t.done));
   const maxLoad = Math.max(8, ...load.rows.map(r => r.load));
   const maxStep = Math.max(1, ...proc.steps.map(s => s.hours || 0));
@@ -67,12 +66,8 @@ export default function WorkReports({ w, onOpen }) {
         </div>
       </div>
 
-      <div className="wr-kpis">
-        <div className="wr-kpi"><small>Việc hoàn thành</small><b>{doneIn.length}</b><span>{RANGES[days]}</span></div>
-        <div className="wr-kpi"><small>Tỷ lệ đúng hạn</small><b>{onTime == null ? "—" : `${onTime}%`}</b><span>{withDue.length} việc có hạn</span></div>
-        <div className="wr-kpi"><small>Duyệt đạt ngay lần đầu</small><b>{qual.firstPass == null ? "—" : `${qual.firstPass}%`}</b><span>{qual.reworked} việc phải sửa</span></div>
-        <div className="wr-kpi"><small>Thời gian duyệt (trung vị)</small><b>{fmtHours(appr.medianHours)}</b><span>{appr.sample ? `từ ${appr.sample} việc` : "chưa có việc được duyệt"}</span></div>
-      </div>
+      <KpiPanel w={w} range={range} label={RANGES[days]} onOpen={onOpen} done={doneIn.length} />
+
 
       <section className="wx-card wr-trend">
         <div className="wx-card-h"><i className="teal"><Ic n="bars" size={22} /></i><h2>Xu hướng 8 tuần</h2></div>
@@ -108,7 +103,6 @@ export default function WorkReports({ w, onOpen }) {
 
         <Block icon="approve" tone="orange" title={`Phê duyệt (${appr.waiting.length} đang chờ)`} ask="Việc nào đang chờ quyết định, chờ bao lâu?">
           {appr.waiting.length ? <div className="wr-list">{appr.waiting.slice(0, 6).map(({ i, hours }) => <button key={i.id} onClick={() => onOpen(i)}><span className="wx-key">{PREFIX}-{i.seq}</span><span>{i.title}<small> · {name(i.assigneeId)}</small></span><small className={hours > 48 ? "bad" : ""}>{hours == null ? "—" : `chờ ${fmtHours(hours)}`}</small></button>)}</div> : <p className="wx-empty">Không có việc chờ duyệt.</p>}
-          <p className="wr-foot">Thời gian duyệt trung vị {RANGES[days].toLowerCase()}: <b>{fmtHours(appr.medianHours)}</b></p>
         </Block>
 
         <Block icon="people" title="Khối lượng" ask="Ai đang quá tải?">

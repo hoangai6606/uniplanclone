@@ -519,3 +519,27 @@
 .wt-ver.wait .wt-badge { background: #f1ecfe; color: #5b3cc4; }
 .w-form .wfs-step label.wt-check { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; font-weight: 600; color: #3f5552; }
 .w-form .wfs-step label.wt-check input { width: 16px; height: 16px; flex: none; margin-top: 2px; padding: 0; }
+
+/* KPI vận hành */
+.wk { display: grid; gap: 12px; margin-bottom: 18px; }
+.wk-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.wk-h h2 { margin: 0; font-size: 18px; }
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.wk-kpi { display: grid; gap: 3px; padding: 12px 14px; text-align: left; border: 1px solid #e2ebe9; border-radius: 14px; background: #fff; font: inherit; color: #12302c; cursor: pointer; }
+.wk-kpi small { font-size: 12.5px; color: #4b5d5a; font-weight: 700; }
+.wk-kpi b { font-size: 24px; line-height: 1.2; color: #0f2a27; }
+.wk-kpi span { font-size: 12px; color: #6b7f7c; }
+.wk-kpi.ok { border-color: #b7e4cb; } .wk-kpi.ok b { color: #11744a; }
+.wk-kpi.warn { border-color: #f3c98b; } .wk-kpi.warn b { color: #9a5b00; }
+.wk-kpi.bad { border-color: #f5c2bc; } .wk-kpi.bad b { color: #b42318; }
+.wk-kpi.on { outline: 2px solid #0f7d71; background: #f3fbfa; }
+.wk-detail { display: grid; gap: 10px; padding: 14px; border: 1px solid #b9e3dd; background: #f7fcfb; border-radius: 14px; }
+.wk-detail dl { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; margin: 0; font-size: 13.5px; }
+.wk-detail dt { color: #6b7f7c; font-weight: 700; }
+.wk-detail dd { margin: 0; }
+.wk-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.wk-rows li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; border-top: 1px solid #e8efed; }
+.wk-rows button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #0f7d71; cursor: pointer; text-align: left; }
+.wk-rows button:disabled { color: #12302c; cursor: default; }
+.wk-rows span { color: #4b5d5a; }
+@media (max-width: 640px) { .wk-detail dl { grid-template-columns: 1fr; } }
