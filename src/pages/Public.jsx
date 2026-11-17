@@ -15,7 +15,7 @@ import { TIERS, publicFeatures, STATUS_LABEL, formatVnd } from "../lib/plans.js"
 
 const go = to => e => { e?.preventDefault?.(); navigate(to); };
 
-function TopBar({ space, dark }) {
+export function TopBar({ space, dark }) {
   const { user } = useApp();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { const f = () => setScrolled(window.scrollY > 8); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
