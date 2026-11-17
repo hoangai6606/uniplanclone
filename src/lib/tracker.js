@@ -1,12 +1,20 @@
 // Bộ ghi hành trình người dùng của ONTA (tự lưu vào Firestore "journey", không dùng dịch vụ bên thứ ba).
 // Chỉ ghi: tên sự kiện, mã phiên ẩn danh, uid (nếu đã đăng nhập), thời điểm, trang (đã bỏ mã nhóm/việc), thiết bị, nguồn vào,
 // nhãn nút (data-track), mã lỗi. KHÔNG ghi nội dung bài, tên nhóm, mật khẩu, token, email.
+import { areaOf, featureOf, deviceOf, browserOf, HEARTBEAT_MS, IDLE_STOP_MS } from "./live.js";
+
 let sink = null;
+let presenceSink = null;
 let uid = "";
 const queue = [];
 const once = new Set();
 const cut = (s, n) => String(s ?? "").slice(0, n);
 
+function newSid() {
+  const s = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  try { sessionStorage.setItem("onta_sid", s); } catch { /* bỏ qua */ }
+  return s;
+}
 function sid() {
   try {
     let s = sessionStorage.getItem("onta_sid");
@@ -45,7 +53,7 @@ function send(ev) {
 export function track(e, opts = {}) {
   if (typeof window === "undefined") return;
   if (opts.onceKey) { const k = `${e}:${opts.onceKey}`; if (once.has(k)) return; once.add(k); }
-  const ev = { e, sid: sid(), at: new Date().toISOString(), dev: window.innerWidth < 768 ? "m" : "d", src: SRC };
+  const ev = { e, sid: sid(), at: new Date().toISOString(), dev: devNow(), src: SRC };
   if (uid) ev.uid = uid;
   const path = opts.path ?? (location.hash ? location.hash.slice(1) : "/");
   if (path) ev.path = cleanPath(path);
@@ -53,16 +61,62 @@ export function track(e, opts = {}) {
   if (opts.err) ev.err = cut(opts.err, 100);
   if (opts.space) ev.space = cut(opts.space, 10);
   send(ev);
+  touch(ev);
+}
+
+// ---------- Live Monitor: heartbeat phiên (presence/{sid}) ----------
+const devNow = () => deviceOf(window.innerWidth, "ontouchstart" in window || navigator.maxTouchPoints > 0);
+let pres = null, lastWrite = 0, lastInput = Date.now(), pending = null;
+const viewNow = () => { try { const v = new URLSearchParams(location.hash.split("?")[1] || "").get("view") || ""; return /^[a-z0-9_-]{1,20}$/i.test(v) ? v : ""; } catch { return ""; } };
+function writePresence(force = false) {
+  if (!presenceSink || !pres) return;
+  const now = Date.now();
+  if (!force && now - lastWrite < 20000) { if (!pending) pending = setTimeout(() => { pending = null; writePresence(true); }, 20000 - (now - lastWrite)); return; }
+  clearTimeout(pending); pending = null;
+  lastWrite = now;
+  const doc = { ...pres, lastAt: new Date(now).toISOString() };
+  if (!doc.uid) delete doc.uid;
+  if (!doc.err) { delete doc.err; delete doc.errAt; }
+  if (!doc.view) delete doc.view;
+  try { Promise.resolve(presenceSink(doc)).catch(() => {}); } catch { /* không để lỗi ghi làm hỏng ứng dụng */ }
+}
+function touch(ev) {
+  if (!presenceSink) return;
+  const path = ev.path || "/";
+  const view = viewNow();
+  const area = areaOf(path, Boolean(uid));
+  const moved = !pres || pres.page !== path || pres.area !== area || pres.view !== view || pres.sid !== ev.sid;
+  if (!pres || pres.sid !== ev.sid) pres = { sid: ev.sid, startedAt: ev.at, state: "active" };
+  Object.assign(pres, { uid, area, page: path, view, feature: cut(featureOf(path, view), 40), lastEvent: cut(ev.e === "click" && ev.meta ? `click:${ev.meta}` : ev.e, 60), dev: ev.dev, br: browserOf(navigator.userAgent), state: "active" });
+  if (/error|fail/.test(ev.e)) { pres.err = cut(ev.err || ev.meta || ev.e, 60); pres.errAt = ev.at; }
+  writePresence(moved || /error|fail|login_ok|logout/.test(ev.e));
+}
+export function setPresenceSink(fn) { presenceSink = fn; }
+function installPresence() {
+  const wake = () => { const idle = Date.now() - lastInput > IDLE_STOP_MS; lastInput = Date.now(); if (idle && document.visibilityState === "visible") writePresence(true); };
+  ["pointerdown", "keydown", "scroll", "touchstart"].forEach(t => window.addEventListener(t, wake, { passive: true, capture: true }));
+  // Chỉ gửi heartbeat khi tab đang hiển thị và có tương tác trong 15 phút: đóng tab / bỏ máy → tự hết trực tuyến sau 2,5 phút.
+  setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastInput < IDLE_STOP_MS) writePresence(true); }, HEARTBEAT_MS);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { lastInput = Date.now(); writePresence(true); } });
+  window.addEventListener("pagehide", () => { if (pres) { pres.state = "ended"; writePresence(true); } });
 }
 
 export function setSink(fn) { sink = fn; while (queue.length) send(queue.shift()); }
-export function setTrackedUser(id) { uid = id || ""; }
+export function setTrackedUser(id) {
+  const next = id || "";
+  // Đăng xuất / đổi tài khoản → phiên mới (phiên cũ thuộc người trước, không ghi đè)
+  if (uid && next !== uid) { if (pres) { pres.state = "ended"; writePresence(true); } pres = null; newSid(); }
+  uid = next;
+  // Vừa đăng nhập trong cùng phiên → gắn tài khoản cho phiên ngay (không chờ sự kiện kế tiếp)
+  if (uid && pres && !pres.uid) { pres.uid = uid; pres.area = areaOf(pres.page, true); pres.feature = cut(featureOf(pres.page, pres.view), 40); writePresence(true); }
+}
 
 let installed = false;
 /** Lắng nghe lỗi giao diện và nút có data-track (chỉ lấy nhãn do lập trình đặt, không lấy chữ người dùng nhập). */
 export function installTracker() {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  installPresence();
   track("visit", { onceKey: sid() });
   window.addEventListener("error", e => track("js_error", { meta: e.message || "error", err: cut(`${(e.filename || "").split("/").pop()}:${e.lineno || 0}`, 60) }));
   window.addEventListener("unhandledrejection", e => track("js_error", { meta: (e.reason && (e.reason.code || e.reason.message)) || "promise" }));

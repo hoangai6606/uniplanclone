@@ -7,23 +7,30 @@ import { Face, Sheet } from "../spaces/shared.jsx";
 import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS, OWNER_UIDS } from "../lib/plans.js";
 import { excludeUsers, onlyUsers } from "../lib/journey.js";
 import { segmenter, bySegment } from "../lib/bizMetrics.js";
-import { BizOverview, ClassifyCard, SEGMENTS } from "./AdminBiz.jsx";
+import { ClassifyCard, SEGMENTS } from "./AdminBiz.jsx";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
-import { OverviewSection, JourneySection, BehaviorSection, UsersSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
-import { activity, business } from "../lib/metrics.js";
+import { JourneySection, BehaviorSection, UsersSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
+import { ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
+import { actionItems } from "../lib/adminInsights.js";
+import { can, ROLES } from "../lib/adminRoles.js";
 import "./admin-center.css";
 
-// Menu Admin Control Center: 10 mục, 4 nhóm
+// Menu Admin Control Center V4.0: 8 trung tâm. Mục nào vai trò không được dùng thì ẩn (máy chủ / Rules vẫn chặn riêng).
 const MENU = [
-  ["PHÂN TÍCH NỀN TẢNG", [["overview", "01", "Tổng quan", "Chỉ số và cảnh báo chính"], ["journey", "02", "Hành trình người dùng", "Phễu chuyển đổi và điểm bỏ dở"], ["behavior", "03", "Phân tích hành vi", "Trang, nút bấm, nguồn, lỗi"], ["users", "04", "Người dùng", "Tài khoản và lịch sử hoạt động"]]],
-  ["HOẠT ĐỘNG KINH DOANH", [["spaces", "05", "Không gian làm việc", "Education, Work và Family"], ["billing", "06", "Gói dịch vụ & doanh thu", "Đăng ký gói, thanh toán, MRR"]]],
-  ["QUẢN TRỊ HỆ THỐNG", [["monitor", "07", "Giám sát hệ thống", "Lỗi, dịch vụ, thay đổi quyền"], ["settings", "08", "Cài đặt & vận hành", "Bảo trì, email, phân quyền"]]],
-  ["CHẤT LƯỢNG & BÁO CÁO", [["support", "09", "Phản hồi & hỗ trợ", "Góp ý, báo lỗi, yêu cầu hỗ trợ"], ["reports", "10", "Báo cáo & nhật ký", "Xuất dữ liệu, nhật ký admin"]]]
+  ["1. ĐIỀU HÀNH", [["overview", "1.1", "Tổng quan", "KPI, Live, cảnh báo, sức khỏe"], ["live", "1.2", "Live Monitor", "Phiên trực tuyến, trang đang xem"], ["actions", "1.3", "Action Center & cảnh báo", "Việc Admin cần xử lý"]]],
+  ["2. NGƯỜI DÙNG", [["users", "2.1", "Quản lý tài khoản", "Hồ sơ, trạng thái, hành trình"]]],
+  ["3. PHÂN TÍCH SỬ DỤNG", [["behavior", "3.1", "Truy cập & nguồn", "Trang, nguồn, thiết bị, lỗi"], ["journey", "3.2", "Hành trình & phễu", "Phễu chuyển đổi, điểm bỏ dở"], ["features", "3.3", "Hành vi & tính năng", "Tính năng nào tạo giá trị"]]],
+  ["4. KHÁCH HÀNG & KINH DOANH", [["spaces", "4.1", "Workspace", "Education, Work và Family"], ["billing", "4.2", "Gói đăng ký & thanh toán", "Gói, giao dịch, MRR"], ["support", "4.3", "Hỗ trợ khách hàng", "Góp ý, báo lỗi, ticket"]]],
+  ["5. KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & lỗi", "Dịch vụ, lỗi giao diện / dữ liệu"]]],
+  ["6. BẢO MẬT", [["security", "6.1", "Quyền Admin & Audit Log", "Phân quyền, an ninh, nhật ký"]]],
+  ["8. DỮ LIỆU & HỆ THỐNG", [["data", "8.1", "Chất lượng dữ liệu", "Danh mục sự kiện, backfill"], ["settings", "8.2", "Cấu hình", "Bảo trì, phân loại nội bộ, email"], ["reports", "8.3", "Báo cáo & xuất dữ liệu", "CSV theo quyền"]]]
 ];
 const TABS = MENU.flatMap(([, items]) => items.map(i => i[0]));
-const OLD = { groups: "spaces", metrics: "spaces", nudges: "settings", logs: "reports", payments: "billing" };
+const OLD = { groups: "spaces", metrics: "spaces", nudges: "settings", logs: "security", payments: "billing" };
+/** Mục được xem theo vai trò (khớp ma trận quyền). */
+const tabAllowed = (t, role, grants) => (t === "billing" ? can(role, "revenue", grants) : t === "settings" ? ["super", "ops"].includes(role) : t === "support" ? can(role, "tickets") : true);
 import { isPaymentEnabled } from "../services/config.js";
 
 const ORDER_LABEL = { pending: "Chờ chuyển khoản", paid: "Đã thanh toán", underpaid: "Chuyển thiếu" };
@@ -80,7 +87,6 @@ Chỉ làm khi đã thấy tiền trong sao kê ngân hàng. Ghi chú (VD: chuy�
 }
 
 const KIND = { project: ["🎓", "Nhóm học tập"], work: ["💼", "Work"], family: ["🏡", "Family"] };
-const ACTION_LABEL = { daily_nudges: "Nhắc việc tự động", set_plus: "Cấp / gia hạn Plus", set_pro: "Cấp / gia hạn Pro", set_free: "Chuyển về Free", grant_pro: "Cấp Pro (gói theo người – cũ)" };
 
 function PlanBadge({ sub }) {
   const p = effectivePlan(sub);
@@ -214,9 +220,19 @@ function OwnerVerify({ back }) {
 }
 
 export default function AdminPage() {
-  const { backend, user, isAdmin, notify, mode } = useApp();
+  const { backend, user, isAdmin, notify, mode, adminRole, adminGrants } = useApp();
   const { query } = useRoute();
-  const tab = TABS.includes(query.tab) ? query.tab : OLD[query.tab] || "overview";
+  const want = TABS.includes(query.tab) ? query.tab : OLD[query.tab] || "overview";
+  const tab = adminRole && !tabAllowed(want, adminRole, adminGrants) ? "overview" : want;
+  const canRevenue = adminRole ? can(adminRole, "revenue", adminGrants) : false;
+  const [presence, setPresence] = useState([]);
+  const [stream, setStream] = useState([]);
+  const [feedback, setFeedback] = useState([]);
+  const [orders, setOrders] = useState(null);
+  const [payments, setPayments] = useState(null);
+  const [authCount, setAuthCount] = useState(null);
+  const [tick, setTick] = useState(0);
+  const svc = useServiceHealth();
   const [days, setDays] = useState(30);
   const [journey, setJourney] = useState(null);
   const [gEvents, setGEvents] = useState([]);
@@ -257,6 +273,23 @@ export default function AdminPage() {
   };
   const saveAnalytics = async patch => { await backend.adminSetAnalytics(patch); setAnalytics(a => ({ ...a, ...patch })); };
   useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
+  // Dữ liệu phụ cho Tổng quan V4: góp ý (Action Center), số tài khoản Firebase Auth (đối soát), đơn & giao dịch (nếu có quyền doanh thu)
+  useEffect(() => {
+    if (!isAdmin || !adminRole) return;
+    backend.adminListFeedback?.().then(setFeedback, () => setFeedback([]));
+    backend.adminUserAction?.("list").then(r => setAuthCount((r.users || []).length), () => setAuthCount(null));
+    if (can(adminRole, "revenue", adminGrants)) { backend.adminListOrders?.().then(setOrders, () => setOrders([])); backend.adminListPayments?.().then(setPayments, () => setPayments([])); }
+    // Nhật ký: mỗi phiên trình duyệt ghi một lần "admin_login"
+    try { if (!sessionStorage.getItem("onta_admin_login")) { sessionStorage.setItem("onta_admin_login", "1"); backend.adminLog?.(user, "admin_login", { id: user.id, label: user.email }, `Mở Admin Control Center (${ROLES[adminRole].name})`).catch(() => {}); } } catch { /* bỏ qua */ }
+  }, [isAdmin, adminRole, backend]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live: phiên 6 giờ gần nhất + dòng sự kiện mới nhất, cập nhật theo thời gian thực; đồng hồ 15 giây để phiên tự hết hạn
+  useEffect(() => {
+    if (!isAdmin || !backend.adminWatchPresence) return undefined;
+    const u1 = backend.adminWatchPresence(new Date(Date.now() - 6 * 3600000).toISOString(), setPresence);
+    const u2 = backend.adminWatchJourney?.(80, setStream);
+    const t = setInterval(() => setTick(x => x + 1), 15000);
+    return () => { u1?.(); u2?.(); clearInterval(t); };
+  }, [isAdmin, backend]);
 
   const stats = useMemo(() => (data ? groupStats(data.groups, data.plans) : null), [data]);
   const k = q.trim().toLowerCase();
@@ -282,7 +315,7 @@ export default function AdminPage() {
     );
   }
 
-  const go = t => { setQ(""); navigate(`/admin?tab=${t}`, { replace: true }); };
+  const go = (t, extra = {}) => { setQ(""); navigate(`/admin?tab=${t}${extra.u ? `&u=${encodeURIComponent(extra.u)}` : ""}`, { replace: true }); };
   // Mặc định không đếm hoạt động của admin (chủ sở hữu + người đang xem) để báo cáo chỉ phản ánh người dùng thật
   const adminIds = [...OWNER_UIDS, user.id];
   const segm = segmenter({ internalUsers: analytics.internalUsers, testGroups: analytics.testGroups, users: (users || []).map(u => ({ uid: u.id, email: u.email })), autoInternal: adminIds });
@@ -291,10 +324,13 @@ export default function AdminPage() {
   const gEv = bySegment(gEvents, seg, e => segm.internal.has(e.uid) || segm.test.has(`project_${e.pid}`));
   const usersSeg = bySegment(users || [], seg, u => segm.internal.has(u.id));
   const bizSeg = bySegment(biz || [], seg, segm.isInternalEvent);
-  const segLabel = SEGMENTS.find(s => s[0] === seg)[1];
   const autoWhy = u => (OWNER_UIDS.includes(u.id) ? "chủ sở hữu" : u.id === user.id ? "admin đang đăng nhập" : /@uniplan-test\.dev$/i.test(u.email || "") ? "email thử nghiệm" : "");
-  const extra = data ? { activeGroups: activity(gEv, Date.now()).activeGroups7, mrr: business(data.groups, data.plans, effectivePlan, undefined, new Date().toISOString().slice(0, 10)).mrr } : {};
-  const since = ev.length ? ev.reduce((m, e) => (e.at < m ? e.at : m), ev[0].at) : "";
+  const keepSession = r => (seg === "all" ? true : seg === "internal" ? Boolean(r.uid && segm.internal.has(r.uid)) : !(r.uid && segm.internal.has(r.uid)));
+  const internalSids = new Set([...(journey || []), ...stream, ...presence].filter(e => e.uid && segm.internal.has(e.uid)).map(e => e.sid));
+  const keepJourney = e => { const internal = (e.uid && segm.internal.has(e.uid)) || internalSids.has(e.sid); return seg === "all" ? true : seg === "internal" ? internal : !internal; };
+  const segInfo = seg === "real" ? `Người dùng thực · đã loại ${segm.internal.size} tài khoản nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "Chỉ nội bộ & thử nghiệm" : "Tất cả dữ liệu (gồm nội bộ)";
+  const groupsSeg = data ? bySegment(data.groups, seg, g => segm.test.has(g.bid)) : [];
+  const acts = data ? actionItems({ users: usersSeg, biz: bizSeg, journey: ev, sync: analytics.lastSync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs: logs || [], authCount: seg === "all" ? authCount : null, now: Date.now() }) : [];
   const loading = !data || !users || journey === null || biz === null;
   const groupsTable = (
     <>
@@ -325,31 +361,40 @@ export default function AdminPage() {
       <aside className="cc-side">
         <div className="cc-brand"><span className="cc-shield">🛡</span><div><b>ONTA Admin</b><small>Control Center</small></div></div>
         <nav>
-          {MENU.map(([group, items]) => (
-            <div key={group} className="cc-group"><small>{group}</small>
-              {items.map(([id, n, t, d]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}><i>{n}</i><span><b>{t}</b><em>{d}</em></span></button>)}
-            </div>
-          ))}
+          {MENU.map(([group, items]) => {
+            const shown = items.filter(([id]) => tabAllowed(id, adminRole, adminGrants));
+            return shown.length ? (
+              <div key={group} className="cc-group"><small>{group}</small>
+                {shown.map(([id, n, t, d]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}><i>{n}</i><span><b>{t}{id === "actions" && acts.length ? <u className={`cc-badge ${acts.some(a => a.level === "bad") ? "bad" : ""}`}>{acts.length}</u> : null}{id === "live" ? <u className="cc-badge live">{presence.filter(r => r.state !== "ended" && Date.now() - Date.parse(r.lastAt) <= 150000 && keepSession(r)).length}</u> : null}</b><em>{d}</em></span></button>)}
+              </div>
+            ) : null;
+          })}
         </nav>
-        <div className="cc-me"><small>{user.email}</small><button className="ad-btn ghost" onClick={back}>← Về ứng dụng</button></div>
+        <div className="cc-me"><small>{user.email} · {ROLES[adminRole]?.name}</small><button className="ad-btn ghost" onClick={back}>← Về ứng dụng</button></div>
       </aside>
       <main className="cc-main">
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
         <div className="cc-seg" role="group" aria-label="Tập dữ liệu">
-          <small>Tập dữ liệu:</small>{SEGMENTS.map(([id, t]) => <button key={id} className={seg === id ? "on" : ""} onClick={() => setSeg(id)}>{t}</button>)}
+          <span className="cc-env">Môi trường: <b>{mode === "demo" ? "Demo" : "Production"}</b></span>
+          <small>Đối tượng:</small>{SEGMENTS.map(([id, t]) => <button key={id} className={seg === id ? "on" : ""} onClick={() => setSeg(id)}>{t}</button>)}
           <em>{seg === "real" ? `đã loại ${segm.internal.size} người nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "chỉ người nội bộ & nhóm thử nghiệm" : "toàn bộ dữ liệu"} · đánh dấu ở mục 08 Cài đặt</em>
         </div>
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && (
-              <BizOverview bizEvents={bizSeg} days={days} setDays={setDays} segLabel={segLabel} sync={analytics.lastSync} onSync={resync} syncing={syncing} users={usersSeg} journeyCount={ev.filter(e => Date.parse(e.at) >= Date.now() - days * 86400000).length}>
-                <OverviewSection embedded events={ev} users={usersSeg} extra={extra} days={days} setDays={setDays} since={since} />
-              </BizOverview>
+              <ExecOverview users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
+                feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} setDays={setDays} segInfo={segInfo}
+                onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} />
             )}
+            {tab === "live" && <LiveMonitor presence={presence} keepSession={keepSession} go={go} tick={tick} />}
+            {tab === "actions" && <ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} />}
+            {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setDays} />}
+            {tab === "security" && <SecurityCenter logs={logs} journey={ev} reload={async () => setLogs(await backend.adminListLogs())} />}
+            {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} />}
             {tab === "journey" && <JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} />}
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
-            {tab === "users" && <UsersSection users={users} groups={data.groups} plans={data.plans} events={ev} me={user} />}
+            {tab === "users" && <UsersSection users={usersSeg} groups={data.groups} plans={data.plans} events={ev} me={user} initial={query.u || ""} />}
             {tab === "spaces" && (
               <SpacesSection groups={data.groups} plans={data.plans} groupEvents={gEv}>
                 <h2 className="cc-h2">Danh sách nhóm & gói</h2>
@@ -375,18 +420,8 @@ export default function AdminPage() {
             {tab === "settings" && <SettingsSection><ClassifyCard users={users} groups={data.groups} cfg={analytics} auto={autoWhy} onSave={saveAnalytics} /><h2 className="cc-h2">Hệ thống email nhắc việc</h2><NudgeAdmin /></SettingsSection>}
             {tab === "support" && <SupportSection events={ev} users={users} />}
             {tab === "reports" && (
-              <ReportsSection events={ev} users={users} groups={data.groups} plans={data.plans}>
-                <h2 className="cc-h2">Nhật ký thao tác admin</h2>
-                <div className="ad-logs">
-                  {logs?.map(l => (
-                    <div key={l.id} className="ad-log">
-                      <span className={`ad-dot ${l.action}`} />
-                      <div><b>{ACTION_LABEL[l.action] || l.detail || l.action}</b> cho <b>{l.targetEmail || l.targetId}</b><p>{l.detail}</p></div>
-                      <small>{l.adminEmail}<br />{formatDateTime(l.at)}</small>
-                    </div>
-                  ))}
-                  {logs && !logs.length && <div className="ad-empty">Chưa có thao tác nào.</div>}
-                </div>
+              <ReportsSection events={ev} users={usersSeg} groups={data.groups} plans={data.plans}>
+                <section className="cc-card"><h3>Nhật ký thao tác admin</h3><p className="cc-note">Audit Log (lọc theo thao tác, admin, các lần bị từ chối) nằm ở mục 6.1 Quyền Admin & Audit Log.</p><button className="ad-btn ghost" onClick={() => go("security")}>Mở Audit Log →</button></section>
               </ReportsSection>
             )}
           </>

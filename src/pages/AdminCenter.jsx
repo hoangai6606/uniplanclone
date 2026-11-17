@@ -7,6 +7,7 @@ import { downloadFile } from "../lib/utils.js";
 import { effectivePlan, tierOf, OWNER_UIDS } from "../lib/plans.js";
 import { FUNNELS, funnel, worstStep, overview, dailySeries, weeklyRetention, alerts, behavior, timelineOf, eventLabel, subjectsOf } from "../lib/journey.js";
 import { FEEDBACK_TYPES } from "../components/Feedback.jsx";
+import { can } from "../lib/adminRoles.js";
 
 const vnd = n => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
 const hrs = h => (h == null ? "—" : h < 1 ? `${Math.max(1, Math.round(h * 60))} phút` : h < 48 ? `${Math.round(h)} giờ` : `${(h / 24).toFixed(1)} ngày`);
@@ -18,7 +19,7 @@ export function Period({ days, setDays }) {
 function NoData({ children }) { return <div className="cc-nodata">{children}</div>; }
 
 /** Biểu đồ đường / cột đơn giản (SVG), có nhãn trục và giá trị khi rê chuột. */
-function Chart({ data, keys, height = 180, type = "line", unit = "" }) {
+export function Chart({ data, keys, height = 180, type = "line", unit = "" }) {
   const W = 640, Hh = height, pad = 28;
   const max = Math.max(1, ...data.flatMap(d => keys.map(k => d[k.key] ?? 0)));
   const x = i => pad + (i * (W - pad * 2)) / Math.max(1, data.length - 1);
@@ -29,7 +30,7 @@ function Chart({ data, keys, height = 180, type = "line", unit = "" }) {
       <svg viewBox={`0 0 ${W} ${Hh}`} role="img" aria-label={keys.map(k => k.label).join(", ")}>
         {[0, 0.5, 1].map(f => <g key={f}><line x1={pad} x2={W - pad} y1={y(max * f)} y2={y(max * f)} className="cc-grid" /><text x={4} y={y(max * f) + 4} className="cc-axis">{Math.round(max * f)}{unit}</text></g>)}
         {type === "bar" ? data.map((d, i) => keys.map((k, j) => { const bw = Math.max(3, ((W - pad * 2) / data.length) / (keys.length + 0.6)); const bx = pad + i * ((W - pad * 2) / data.length) + j * bw; return <rect key={`${i}${k.key}`} x={bx} y={y(d[k.key])} width={bw - 1} height={Hh - pad - y(d[k.key])} fill={k.color}><title>{`${d.day || d.week}: ${k.label} ${d[k.key] ?? "—"}${unit}`}</title></rect>; }))
-          : keys.map(k => <g key={k.key}><polyline fill="none" stroke={k.color} strokeWidth="2.5" points={data.map((d, i) => `${x(i)},${y(d[k.key])}`).join(" ")} />{data.map((d, i) => <circle key={i} cx={x(i)} cy={y(d[k.key])} r="3" fill={k.color}><title>{`${d.day || d.week}: ${k.label} ${d[k.key] ?? "—"}${unit}`}</title></circle>)}</g>)}
+          : keys.map(k => <g key={k.key}><polyline fill="none" stroke={k.color} strokeWidth="2.5" points={data.map((d, i) => (d[k.key] == null ? null : `${x(i)},${y(d[k.key])}`)).filter(Boolean).join(" ")} />{data.map((d, i) => d[k.key] == null ? null : <circle key={i} cx={x(i)} cy={y(d[k.key])} r="3" fill={k.color}><title>{`${d.day || d.week}: ${k.label} ${d[k.key] ?? "—"}${unit}`}</title></circle>)}</g>)}
         {data.map((d, i) => (i % step === 0 ? <text key={i} x={type === "bar" ? pad + i * ((W - pad * 2) / data.length) : x(i)} y={Hh - 8} className="cc-axis">{d.day || d.week}</text> : null))}
       </svg>
       <div className="cc-legend">{keys.map(k => <span key={k.key}><i style={{ background: k.color }} />{k.label}</span>)}</div>
@@ -159,12 +160,19 @@ export function BehaviorSection({ events, groupEvents, days, setDays }) {
 }
 
 // ===================== 04. Người dùng (User 360°) =====================
-export function UsersSection({ users, groups, plans, events, me }) {
-  const { backend, notify } = useApp();
+export function UsersSection({ users, groups, plans, events, me, initial = "" }) {
+  const { backend, notify, adminRole, adminGrants } = useApp();
   const [q, setQ] = useState("");
   const [auth, setAuth] = useState(null);
   const [authErr, setAuthErr] = useState("");
-  const [sel, setSel] = useState(null);
+  const [sel, setSelRaw] = useState(initial || null);
+  // Analyst chỉ xem dữ liệu tổng hợp: ẩn tên, email; không thao tác tài khoản. Mỗi lần mở hồ sơ ghi Audit Log.
+  const masked = adminRole === "analyst";
+  const canAct = can(adminRole, "disable", adminGrants);
+  const setSel = id => { setSelRaw(id); if (id) { const t = users.find(x => x.id === id); backend.adminLog?.(me, "view_profile", { id, label: t?.email || id }, "Mở hồ sơ người dùng").catch(() => {}); } };
+  useEffect(() => { if (initial) setSel(initial); }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nm = x => (masked ? `User #${x.id.slice(0, 5)}` : x.name || "(chưa có tên)");
+  const em = x => (masked ? "ẩn với Analyst" : x.email);
   const loadAuth = () => backend.adminUserAction?.("list").then(r => setAuth(Object.fromEntries((r.users || []).map(u => [u.uid, u]))), e => setAuthErr(e.message));
   useEffect(() => { loadAuth(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const last = useMemo(() => { const m = {}; events.forEach(e => { if (e.uid && (!m[e.uid] || e.at > m[e.uid])) m[e.uid] = e.at; }); return m; }, [events]);
@@ -173,7 +181,7 @@ export function UsersSection({ users, groups, plans, events, me }) {
   const bestPlan = id => groupsOf(id).map(g => effectivePlan(plans[g.bid]).tier).sort((a, b) => tierOf(b).rank - tierOf(a).rank)[0] || "free";
   const status = id => (auth?.[id]?.disabled ? "Đã vô hiệu hoá" : auth ? "Hoạt động" : "—");
   const k = q.trim().toLowerCase();
-  const rows = users.filter(u => !k || `${u.name || ""} ${u.email || ""} ${u.id}`.toLowerCase().includes(k)).sort((a, b) => (last[b.id] || b.createdAt || "").localeCompare(last[a.id] || a.createdAt || ""));
+  const rows = users.filter(u => !k || (masked ? u.id : `${u.name || ""} ${u.email || ""} ${u.id}`).toLowerCase().includes(k)).sort((a, b) => (last[b.id] || b.createdAt || "").localeCompare(last[a.id] || a.createdAt || ""));
   const act = async (action, u) => {
     const label = { disable: "Vô hiệu hoá", enable: "Mở lại", revoke: "Thu hồi mọi phiên đăng nhập của" }[action];
     if (!window.confirm(`${label} tài khoản ${u.email}?`)) return;
@@ -191,7 +199,7 @@ export function UsersSection({ users, groups, plans, events, me }) {
           <tbody>
             {rows.map(x => (
               <tr key={x.id} className="cc-click" onClick={() => setSel(x.id)}>
-                <td><b>{x.name || "(chưa có tên)"}</b><small className="cc-sub">{x.email}<br /><code>{x.id}</code></small></td>
+                <td><b>{nm(x)}</b><small className="cc-sub">{em(x)}<br /><code>{x.id}</code></small></td>
                 <td className={auth?.[x.id]?.disabled ? "cc-err" : ""}>{status(x.id)}</td>
                 <td>{x.createdAt ? formatDateTime(x.createdAt) : "—"}</td>
                 <td>{last[x.id] ? formatDateTime(last[x.id]) : auth?.[x.id]?.lastSignIn ? `Đăng nhập ${new Date(auth[x.id].lastSignIn).toLocaleDateString("vi-VN")}` : "—"}</td>
@@ -206,7 +214,7 @@ export function UsersSection({ users, groups, plans, events, me }) {
       {u && (
         <div className="cc-drawer-bg" onClick={() => setSel(null)}>
           <aside className="cc-drawer" onClick={e => e.stopPropagation()}>
-            <div className="cc-drawer-h"><div><h2>{u.name || "(chưa có tên)"}</h2><small>{u.email} · <code>{u.id}</code></small></div><button className="ad-btn ghost" onClick={() => setSel(null)}>Đóng</button></div>
+            <div className="cc-drawer-h"><div><h2>{nm(u)}</h2><small>{em(u)} · <code>{u.id}</code></small></div><button className="ad-btn ghost" onClick={() => setSel(null)}>Đóng</button></div>
             <div className="cc-360">
               <p className="cc-row"><span>Trạng thái</span><b>{status(u.id)}</b></p>
               <p className="cc-row"><span>Đăng ký</span><b>{u.createdAt ? formatDateTime(u.createdAt) : "—"}</b></p>
@@ -218,7 +226,7 @@ export function UsersSection({ users, groups, plans, events, me }) {
             <h4>Hành trình gần đây</h4>
             <ol className="cc-tl">{timelineOf(events, u.id).slice(-30).reverse().map((e, i) => <li key={i} className={/error|fail/.test(e.e) ? "bad" : ""}><time>{formatDateTime(e.at)}</time>{eventLabel(e)}</li>)}</ol>
             {!timelineOf(events, u.id).length && <p className="cc-note">Chưa có hoạt động được ghi (ONTA bắt đầu ghi hành trình từ bản cập nhật này).</p>}
-            {u.id !== me.id && (
+            {u.id !== me.id && canAct && (
               <div className="cc-actions">
                 {auth?.[u.id]?.disabled ? <button className="ad-btn primary" onClick={() => act("enable", u)}>Mở lại tài khoản</button> : <button className="ad-btn danger" onClick={() => act("disable", u)}>Vô hiệu hoá tài khoản</button>}
                 <button className="ad-btn ghost" onClick={() => act("revoke", u)}>Thu hồi mọi phiên đăng nhập</button>
@@ -328,7 +336,7 @@ export function SettingsSection({ children }) {
       </section>
       <section className="cc-card">
         <h3>Phân quyền Admin</h3>
-        <p className="cc-note">Tài khoản admin được thêm trong Firebase Console (collection <code>admins</code>) – không ai tự cấp quyền từ web. Hiện tại mọi admin có cùng quyền; tách vai trò Support / Analyst / Operations sẽ làm khi có thêm người vận hành.</p>
+        <p className="cc-note">Vai trò Super Admin / Operations / Support / Analyst, ma trận quyền và việc cấp quyền nằm ở mục 6.1 Quyền Admin & Audit Log. Quyền được kiểm tra trên máy chủ và Firestore Rules.</p>
       </section>
       {children}
       <PurgeCard />
@@ -403,17 +411,20 @@ export function SupportSection({ events, users }) {
 
 // ===================== 10. Báo cáo & nhật ký =====================
 export function ReportsSection({ events, users, groups, plans, children }) {
-  const { backend } = useApp();
-  const csv = (name, head, rows) => { const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`; downloadFile(name, "﻿" + [head, ...rows].map(r => r.map(esc).join(",")).join("\n"), "text/csv;charset=utf-8"); };
+  const { backend, user, adminRole, adminGrants } = useApp();
+  const canExport = can(adminRole, "export", adminGrants), canRev = can(adminRole, "revenue", adminGrants);
+  const csv = (name, head, rows) => {
+    backend.adminLog?.(user, "export", { id: name, label: name }, `Xuất ${rows.length} dòng ra CSV`).catch(() => {}); const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`; downloadFile(name, "﻿" + [head, ...rows].map(r => r.map(esc).join(",")).join("\n"), "text/csv;charset=utf-8"); };
   const today = new Date().toISOString().slice(0, 10);
   return (
     <>
-      <div className="cc-h"><div><h1>Báo cáo & nhật ký</h1><p>Xuất dữ liệu ra Excel (CSV) và xem nhật ký thao tác của admin.</p></div></div>
+      <div className="cc-h"><div><h1>Báo cáo & xuất dữ liệu</h1><p>Xuất dữ liệu ra Excel (CSV) theo quyền – mỗi lần xuất được ghi vào Audit Log.</p></div></div>
       <section className="cc-card cc-exports">
-        <button className="ad-btn ghost" onClick={() => csv(`nguoi-dung-${today}.csv`, ["UID", "Tên", "Email", "Ngày đăng ký"], users.map(u => [u.id, u.name, u.email, u.createdAt]))}>Người dùng</button>
-        <button className="ad-btn ghost" onClick={() => csv(`hanh-trinh-${today}.csv`, ["Thời điểm", "Sự kiện", "Phiên", "UID", "Trang", "Thiết bị", "Nguồn", "Chi tiết", "Lỗi"], events.map(e => [e.at, e.e, e.sid, e.uid, e.path, e.dev, e.src, e.meta, e.err]))}>Hành trình ({events.length} sự kiện)</button>
+        {!canExport && <p className="cc-note">Vai trò của bạn không được xuất dữ liệu cá nhân (người dùng, hành trình). Nhờ Super Admin cấp thêm quyền nếu cần.</p>}
+        <button className="ad-btn ghost" disabled={!canExport} onClick={() => csv(`nguoi-dung-${today}.csv`, ["UID", "Tên", "Email", "Ngày đăng ký"], users.map(u => [u.id, u.name, u.email, u.createdAt]))}>Người dùng</button>
+        <button className="ad-btn ghost" disabled={!canExport} onClick={() => csv(`hanh-trinh-${today}.csv`, ["Thời điểm", "Sự kiện", "Phiên", "UID", "Trang", "Thiết bị", "Nguồn", "Chi tiết", "Lỗi"], events.map(e => [e.at, e.e, e.sid, e.uid, e.path, e.dev, e.src, e.meta, e.err]))}>Hành trình ({events.length} sự kiện)</button>
         <button className="ad-btn ghost" onClick={() => csv(`nhom-${today}.csv`, ["Loại", "Tên", "Thành viên", "Gói", "Ngày tạo"], groups.map(g => [g.kind, g.name, g.memberCount, effectivePlan(plans[g.bid]).tier, g.createdAt]))}>Nhóm & gói</button>
-        <button className="ad-btn ghost" onClick={async () => { const o = await backend.adminListOrders(); csv(`thanh-toan-${today}.csv`, ["Mã", "Nhóm", "Gói", "Tháng", "Số tiền", "Trạng thái", "Tạo lúc", "Thanh toán lúc"], o.map(x => [x.code, x.groupName, x.tier, x.months, x.amount, x.status, x.createdAt, x.paidAt])); }}>Thanh toán</button>
+        <button className="ad-btn ghost" disabled={!canRev} title={canRev ? "" : "Cần quyền xem doanh thu"} onClick={async () => { const o = await backend.adminListOrders(); csv(`thanh-toan-${today}.csv`, ["Mã", "Nhóm", "Gói", "Tháng", "Số tiền", "Trạng thái", "Tạo lúc", "Thanh toán lúc"], o.map(x => [x.code, x.groupName, x.tier, x.months, x.amount, x.status, x.createdAt, x.paidAt])); }}>Thanh toán</button>
       </section>
       {children}
     </>

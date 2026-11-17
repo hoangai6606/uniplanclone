@@ -4,7 +4,8 @@ import { isAssignedTo, roleOf, isDone, isOverdue, memberName } from "../lib/task
 import { activeKey, lateHours } from "../lib/metrics.js";
 import * as RF from "../lib/rescueFlow.js";
 import { evidenceOf } from "../lib/evidence.js";
-import { track as jt, setSink, setTrackedUser, installTracker } from "../lib/tracker.js";
+import { track as jt, setSink, setTrackedUser, installTracker, setPresenceSink } from "../lib/tracker.js";
+import { roleOf as adminRoleOf } from "../lib/adminRoles.js";
 import { analyzeProject } from "../lib/risk.js";
 import { todayStr } from "../lib/date.js";
 import { uid, nowIso } from "../lib/utils.js";
@@ -40,7 +41,7 @@ export function AppProvider({ children }) {
     loadBackend().then(setBackend).catch(err => setBackendError(err));
   }, []);
   // Admin Control Center: ghi hành trình (khách và người dùng) vào Firestore "journey" – không ghi nội dung riêng tư
-  useEffect(() => { if (backend?.logJourney) { setSink(e => backend.logJourney(e)); installTracker(); } }, [backend]);
+  useEffect(() => { if (backend?.logJourney) { if (backend.savePresence) setPresenceSink(d => backend.savePresence(d)); setSink(e => backend.logJourney(e)); installTracker(); } }, [backend]);
   useEffect(() => { setTrackedUser(user?.id || ""); }, [user?.id]);
 
   useEffect(() => {
@@ -78,11 +79,14 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!backend?.watchAdmin || !user) { setAdminDoc(user === undefined ? null : false); return undefined; }
     setAdminDoc(null);
-    return backend.watchAdmin(user.id, setAdminDoc);
+    return backend.watchAdmin(user.id, d => setAdminDoc(prev => (JSON.stringify(prev) === JSON.stringify(d) ? prev : d)));
   }, [backend, user?.id]);
   // Admin = có admins/{uid}, hoặc là chủ sở hữu ONTA đã xác minh email (khớp với firestore.rules)
   const ownerVerified = Boolean(user && backend?.mode === "firebase" && (OWNER_UIDS.includes(user.id) || (isOwnerEmail(user.email) && user.emailVerified)));
-  const isAdmin = ownerVerified ? true : adminDoc;
+  const isAdmin = ownerVerified ? true : adminDoc === null ? null : Boolean(adminDoc);
+  // Vai trò quản trị (đặc tả V4.0): chủ sở hữu luôn là Super Admin; admin cũ chưa có vai trò → Operations
+  const adminRole = ownerVerified ? "super" : adminDoc ? adminRoleOf(adminDoc) : null;
+  const adminGrants = !ownerVerified && adminDoc && Array.isArray(adminDoc.grants) ? adminDoc.grants : [];
 
   // Theo dõi công việc của từng nhóm (tự thêm / bỏ khi danh sách nhóm thay đổi)
   useEffect(() => {
@@ -612,6 +616,8 @@ export function AppProvider({ children }) {
     mode: backend?.mode,
     user,
     isAdmin,
+    adminRole,
+    adminGrants,
     projects,
     dissolvedProjects,
     projectsLoaded,

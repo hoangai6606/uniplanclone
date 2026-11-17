@@ -12,7 +12,7 @@ export const EVENTS = [
   "pricing_view", "plan_pick", "checkout_start", "checkout_qr", "pay_ok",
   "rescue_alert", "rescue_detail", "rescue_option", "rescue_done", "feedback"
 ];
-const PASSIVE = new Set(["visit", "page", "click", "js_error", "fs_error", "signup_open", "login_open", "signup_fail", "login_fail"]);
+export const PASSIVE = new Set(["visit", "page", "click", "js_error", "fs_error", "signup_open", "login_open", "signup_fail", "login_fail"]);
 const H = 3600000, DAY = 24 * H;
 const ms = iso => Date.parse(iso);
 
@@ -159,7 +159,7 @@ export function alerts(events, users, now = Date.now()) {
 /** Dòng thời gian của một người / phiên (thay cho "xem lại phiên" khi chưa có công cụ ghi màn hình). */
 export const timelineOf = (events, key) => (subjectsOf(events).get(key) || []);
 
-const LABEL = { visit: "Vào web", page: "Mở trang", click: "Bấm", js_error: "Lỗi giao diện", fs_error: "Lỗi lưu dữ liệu", signup_open: "Mở đăng ký", signup_ok: "Đăng ký thành công", signup_fail: "Đăng ký thất bại", login_open: "Mở đăng nhập", login_ok: "Đăng nhập", login_fail: "Đăng nhập thất bại", logout: "Đăng xuất", dashboard: "Vào trang chính", space_pick: "Chọn không gian", group_create: "Tạo nhóm", group_join: "Tham gia nhóm", group_join_request: "Gửi yêu cầu vào nhóm", group_fail: "Tạo / tham gia nhóm thất bại", task_create: "Tạo công việc", pricing_view: "Xem bảng giá", plan_pick: "Chọn gói", checkout_start: "Mở trang thanh toán", checkout_qr: "Tạo mã QR", pay_ok: "Thanh toán thành công", rescue_alert: "Thấy cảnh báo Rescue", rescue_detail: "Mở hồ sơ Rescue", rescue_option: "Chọn phương án Rescue", rescue_done: "Cứu thành công", feedback: "Gửi góp ý" };
+export const LABEL = { visit: "Vào web", page: "Mở trang", click: "Bấm", js_error: "Lỗi giao diện", fs_error: "Lỗi lưu dữ liệu", signup_open: "Mở đăng ký", signup_ok: "Đăng ký thành công", signup_fail: "Đăng ký thất bại", login_open: "Mở đăng nhập", login_ok: "Đăng nhập", login_fail: "Đăng nhập thất bại", logout: "Đăng xuất", dashboard: "Vào trang chính", space_pick: "Chọn không gian", group_create: "Tạo nhóm", group_join: "Tham gia nhóm", group_join_request: "Gửi yêu cầu vào nhóm", group_fail: "Tạo / tham gia nhóm thất bại", task_create: "Tạo công việc", pricing_view: "Xem bảng giá", plan_pick: "Chọn gói", checkout_start: "Mở trang thanh toán", checkout_qr: "Tạo mã QR", pay_ok: "Thanh toán thành công", rescue_alert: "Thấy cảnh báo Rescue", rescue_detail: "Mở hồ sơ Rescue", rescue_option: "Chọn phương án Rescue", rescue_done: "Cứu thành công", feedback: "Gửi góp ý" };
 export const eventLabel = e => `${LABEL[e.e] || e.e}${e.meta ? ` · ${e.meta}` : ""}${e.err ? ` (${e.err})` : ""}${e.e === "page" && e.path ? ` ${e.path}` : ""}`;
 
 /** Phân tích hành vi: trang xem nhiều, thời gian trung vị trên trang, trang thoát, nút được bấm, phiên có lỗi. */

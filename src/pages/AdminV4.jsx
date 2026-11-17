@@ -1,0 +1,437 @@
+// ONTA Admin Control Center V4.0 – Trung tâm điều hành, Live Monitor, Action Center, Bảo mật & Audit, Chất lượng dữ liệu,
+// Mức sử dụng tính năng. Chỉ dữ liệu thật; không có mẫu → "Chưa đo được" / "Chưa đo" kèm lý do, không hiện số minh hoạ.
+import { useEffect, useMemo, useState } from "react";
+import { useApp } from "../context/AppContext.jsx";
+import { formatDateTime } from "../lib/date.js";
+import { Period, Chart } from "./AdminCenter.jsx";
+import { EVENTS, LABEL } from "../lib/journey.js";
+import { BIZ_EVENTS } from "../lib/bizMetrics.js";
+import { AREAS, areaOf, liveSummary, featureOf, DEVICE, STATE_LABEL, dur, ONLINE_MS, HEARTBEAT_MS } from "../lib/live.js";
+import { ROLES, MATRIX, ROLE_IDS, GRANTABLE, CAPS, cellLabel } from "../lib/adminRoles.js";
+import { execKpis, usageEffect, dauWauMau, trendSeries, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, HEALTH_LABEL, actionItems, dataQuality, REGISTRY_BIZ, SPEC_EVENTS } from "../lib/adminInsights.js";
+
+const DAY = 86400000;
+const vnd = n => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
+const num = v => (v == null ? "Chưa đo được" : v.toLocaleString("vi-VN"));
+const pctS = v => (v == null ? "Chưa đo được" : `${String(v).replace(".", ",")}%`);
+export const who = (uid, sid) => (uid ? `User #${uid.slice(0, 5)}` : `Khách #${String(sid || "?").slice(0, 4)}`);
+const hhmm = iso => { const d = new Date(iso); const today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : formatDateTime(iso); };
+const SEV = { ok: "ok", warn: "warn", bad: "bad", nomon: "info", none: "info", na: "info", info: "info" };
+const EV_GROUPS = [
+  ["", "Mọi loại sự kiện"], ["access", "Truy cập", ["visit", "page", "dashboard", "space_pick"]], ["auth", "Đăng ký & đăng nhập", ["signup_open", "signup_ok", "signup_fail", "login_open", "login_ok", "login_fail", "logout"]],
+  ["work", "Nhóm & công việc", ["group_create", "group_join", "group_join_request", "group_fail", "task_create"]], ["pay", "Bảng giá & thanh toán", ["pricing_view", "plan_pick", "checkout_start", "checkout_qr", "pay_ok"]],
+  ["rescue", "Rescue", ["rescue_alert", "rescue_detail", "rescue_option", "rescue_done"]], ["err", "Lỗi", ["js_error", "fs_error"]], ["other", "Bấm nút & góp ý", ["click", "feedback"]]
+];
+
+/** Kiểm tra các API máy chủ (dùng chung Tổng quan và Giám sát). */
+export function useServiceHealth() {
+  const [svc, setSvc] = useState({});
+  useEffect(() => {
+    const check = async (k, url, ok) => { try { const r = await fetch(url); const j = await r.json().catch(() => ({})); setSvc(h => ({ ...h, [k]: ok(j, r) ? "ok" : "warn" })); } catch { setSvc(h => ({ ...h, [k]: "bad" })); } };
+    check("pay", "/api/sepay-webhook", j => j.ready);
+    check("mail", "/api/daily-nudges?mode=status", j => j.configured !== false);
+    check("users", "/api/admin-users", j => j.ready);
+  }, []);
+  return svc;
+}
+
+function Sec({ n, title, tag, tagCls = "", children, more, onMore }) {
+  return (
+    <section className="v4-sec">
+      <div className="v4-sec-h"><h2>{n} / {title}</h2>{tag && <span className={`v4-tag ${tagCls}`}>{tag}</span>}</div>
+      {children}
+      {more && <button className="v4-more" onClick={onMore}>{more} →</button>}
+    </section>
+  );
+}
+function Stat({ label, value, sub, warn }) { return <div className={`v4-stat ${warn ? "warn" : ""}`}><small>{label}</small><b>{value}</b>{sub && <span>{sub}</span>}</div>; }
+function Bars({ rows, total, unit = "phiên" }) {
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return <div className="v4-bars">{rows.map(([k, v]) => <div key={k} className="v4-bar"><p><span>{k}</span><b>{v} {unit}</b></p><i><em style={{ width: `${(v / max) * 100}%` }} /></i></div>)}{!rows.length && <p className="cc-nodata">{total}</p>}</div>;
+}
+
+/** Khối Live dùng trong Tổng quan và Live Monitor. */
+function LiveBlock({ live, compact }) {
+  const [view, setView] = useState("area");
+  return (
+    <>
+      <div className="v4-stats two">
+        <Stat label="Phiên đang hoạt động" value={live.sessions} sub={`Heartbeat trong ${String(ONLINE_MS / 60000).replace(".", ",")} phút qua`} />
+        <Stat label="Người dùng đăng nhập" value={live.users} sub={`UID duy nhất trong ${live.sessions} phiên · ${live.guests} phiên khách`} />
+      </div>
+      <div className="v4-toggle"><button className={view === "area" ? "on" : ""} onClick={() => setView("area")}>Đang ở trang nào</button><button className={view === "feature" ? "on" : ""} onClick={() => setView("feature")}>Đang sử dụng gì</button></div>
+      {view === "area" ? <Bars rows={live.byArea.map(([a, n]) => [AREAS[a] || a, n])} total="Hiện không có phiên nào đang hoạt động." /> : <Bars rows={live.byFeature.slice(0, compact ? 6 : 30)} total="Hiện không có phiên nào đang hoạt động." />}
+      <p className="v4-foot">Trạng thái là lần quan sát gần nhất (trang, chức năng, tên sự kiện), không phải nội dung người dùng đang nhập. Một tài khoản có thể mở nhiều phiên.</p>
+    </>
+  );
+}
+
+// ===================== 1.1 Tổng quan – Trung tâm điều hành =====================
+export function ExecOverview(p) {
+  const { users, journey, stream, biz, groups, plans, groupEvents, presence, keepSession, keepJourney, feedback, orders, payments, logs, sync, authCount, svc, days, setDays, segInfo, onSync, syncing, go, stats, effectivePlan, payEnabled, canRevenue } = p;
+  const now = Date.now();
+  const from = new Date(now - days * DAY).toISOString(), to = new Date(now + 1).toISOString();
+  const ex = useMemo(() => execKpis({ users, journey, biz, days, now }), [users, journey, biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [open, setOpen] = useState("");
+  const [area, setArea] = useState("");
+  const [evg, setEvg] = useState("");
+  const live = useMemo(() => liveSummary(presence, now, keepSession), [presence, keepSession, p.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const eff = usageEffect(ex.biz);
+  const dwm = useMemo(() => dauWauMau(journey, biz, now), [journey, biz]); // eslint-disable-line react-hooks/exhaustive-deps
+  const uh = useMemo(() => userHealth({ users, journey, biz, now }), [users, journey, biz]); // eslint-disable-line react-hooks/exhaustive-deps
+  const trend = useMemo(() => trendSeries({ journey, biz, users, days, now }), [journey, biz, users, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const coh = useMemo(() => cohortRetention({ journey, biz, users, weeks: 6, now }), [journey, biz, users]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ws = useMemo(() => workspaceStatus({ groups, biz, groupEvents, now }), [groups, biz, groupEvents]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drops = useMemo(() => dropoffs(journey, { from, to }), [journey, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const feats = useMemo(() => featureUsage({ journey, biz, from, to }), [journey, biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fin = finance({ groups, plans, effectivePlan, orders: canRevenue ? orders : null, payments, from, now });
+  const health = healthRows({ journey, svc, sync, payEnabled, now });
+  const acts = actionItems({ users, biz, journey, sync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs, authCount, now });
+  const cur = ex.cards.find(c => c.id === open);
+  const evNames = EV_GROUPS.find(g => g[0] === evg)?.[2];
+  const rows = stream.filter(keepJourney).filter(e => (!area || areaOf(e.path, Boolean(e.uid)) === area) && (!evNames || evNames.includes(e.e)) && (evg === "other" || evg === "access" || e.e !== "click" || evg === "")).slice(0, 12);
+  const stale = !sync || now - Date.parse(sync.at) > DAY;
+  return (
+    <div className="v4">
+      <div className="cc-h"><div><h1>Trung tâm điều hành</h1><p>Số liệu thật của ONTA · {segInfo}</p></div><Period days={days} setDays={setDays} /></div>
+      <div className="v4-info">
+        <b>ⓘ Kỳ phân tích: {days} ngày · {segInfo}</b>
+        <span>KPI tính trong kỳ. Thông tin Live dùng trạng thái phiên hiện tại (heartbeat), không chịu ảnh hưởng của bộ lọc kỳ phân tích.</span>
+        <span>{sync ? <>Sự kiện nghiệp vụ đồng bộ lúc <b>{formatDateTime(sync.at)}</b> · {sync.scanned} sự kiện từ dữ liệu thật</> : "Sự kiện nghiệp vụ chưa đồng bộ."} <button className="ad-btn ghost sm" onClick={onSync} disabled={syncing}>{syncing ? "Đang đồng bộ…" : "↻ Đồng bộ lại"}</button></span>
+      </div>
+      {stale && <div className="ad-error">Báo cáo chưa hoàn tất: nguồn sự kiện nghiệp vụ {sync ? "đã hơn 24 giờ chưa đồng bộ" : "chưa đồng bộ"} – các KPI nghiệp vụ có thể thiếu hoạt động mới.</div>}
+
+      <Sec n="01" title="Chỉ số điều hành" tag="Analytics" tagCls="green">
+        <div className="v4-stats">
+          {ex.cards.map(c => (
+            <button key={c.id} className={`v4-stat btn ${open === c.id ? "on" : ""} ${c.star ? "star" : ""}`} onClick={() => setOpen(open === c.id ? "" : c.id)} aria-expanded={open === c.id}>
+              <small>{c.label}</small><b>{c.unit === "pct" ? pctS(c.value) : num(c.value)}</b><span>{c.sub}</span>
+            </button>
+          ))}
+        </div>
+        {cur && <div className="bz-def"><dl><dt>Định nghĩa</dt><dd>{cur.def}</dd><dt>Công thức</dt><dd>{cur.formula}</dd><dt>Kỳ đo</dt><dd>{cur.id === "total" ? "Lũy kế tới hiện tại" : `${days} ngày gần nhất`} · {segInfo}</dd></dl><button className="ad-btn ghost" onClick={() => go(cur.tab)}>Mở danh sách →</button></div>}
+      </Sec>
+
+      <Sec n="02" title="Giám sát người dùng trực tuyến" tag="Live" tagCls="green" more="Mở Live Monitor" onMore={() => go("live")}>
+        <LiveBlock live={live} compact />
+      </Sec>
+
+      <Sec n="03" title="Dòng hoạt động gần đây" tag="Gần thời gian thực" more="Xem hành trình đầy đủ" onMore={() => go("journey")}>
+        <div className="v4-filters">
+          <select value={area} onChange={e => setArea(e.target.value)}><option value="">Tất cả khu vực</option>{Object.entries(AREAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select value={evg} onChange={e => setEvg(e.target.value)}>{EV_GROUPS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        </div>
+        <div className="v4-feed">
+          {rows.map((e, i) => (
+            <button key={`${e.at}${i}`} className="v4-feed-row" onClick={() => e.uid && go("users", { u: e.uid })} disabled={!e.uid}>
+              <p><b>{who(e.uid, e.sid)}</b><time>{hhmm(e.at)}</time></p>
+              <span>{LABEL[e.e] || e.e}{e.meta ? ` · ${e.meta}` : ""} · {AREAS[areaOf(e.path, Boolean(e.uid))]}</span>
+              <code>{e.e}{e.err ? ` · ${e.err}` : ""}</code>
+            </button>
+          ))}
+          {!rows.length && <p className="cc-nodata">Chưa có sự kiện phù hợp bộ lọc.</p>}
+        </div>
+      </Sec>
+
+      <Sec n="04" title="Hiệu quả sử dụng ONTA" tag={`${days} ngày`}>
+        <div className="v4-stats">{eff.map(x => <Stat key={x.label} label={x.label} value={x.unit === "pct" ? pctS(x.value) : num(x.value)} sub={x.def} />)}</div>
+      </Sec>
+
+      <Sec n="05" title="Vấn đề cần Admin xử lý" tag={acts.length ? `${acts.length} mục` : "Ổn"} tagCls={acts.some(a => a.level === "bad") ? "red" : acts.length ? "amber" : "green"} more="Mở Action Center" onMore={() => go("actions")}>
+        <div className="v4-acts">
+          {acts.slice(0, 6).map(a => <button key={a.key} className={`v4-act ${a.level}`} onClick={() => go(a.tab)}><span><b>{a.title}</b><small>{a.tag} · {a.count}</small></span><i>›</i></button>)}
+          {!acts.length && <p className="cc-ok">Không có việc cần xử lý từ dữ liệu hiện có.</p>}
+        </div>
+      </Sec>
+
+      <Sec n="06" title="Tăng trưởng, giữ chân & rời bỏ">
+        <div className="v4-stats">
+          <Stat label="DAU" value={dwm.dau} sub="UID có hoạt động hợp lệ trong 24 giờ – không phải số online" />
+          <Stat label="WAU / MAU" value={`${dwm.wau} / ${dwm.mau}`} sub="Trong 7 / 30 ngày" />
+          <Stat label="Chưa kích hoạt" value={uh.notActivated.length} sub="Đã đủ 7 ngày, chưa tạo / tham gia nhóm" warn={uh.notActivated.length > 0} />
+          <Stat label="Không hoạt động 30 ngày" value={uh.inactive30.length} sub="Tài khoản ≥ 30 ngày tuổi, không có hoạt động hợp lệ" />
+          <Stat label="Quay lại" value={uh.returned.length} sub="Hoạt động lại sau ≥ 14 ngày gián đoạn (30 ngày qua)" />
+        </div>
+        <div className="cc-grid3 v4-charts">
+          <div className="cc-card"><h3>Biểu đồ 1 – Xu hướng người dùng hoạt động</h3>{trend.some(d => d.active || d.signups) ? <Chart data={trend} keys={[{ key: "active", label: "Người hoạt động", color: "#2563eb" }, { key: "signups", label: "Đăng ký mới", color: "#16a34a" }]} /> : <p className="cc-nodata">Chưa có hoạt động trong kỳ.</p>}<small className="v4-src">{days > 30 ? "Theo tuần" : "Theo ngày"} · journey + bizEvents</small></div>
+          <div className="cc-card"><h3>Biểu đồ 2 – Giữ chân theo nhóm đăng ký</h3>{coh.some(c => c.d7 != null || c.d30 != null) ? <Chart data={coh} keys={[{ key: "d7", label: "Giữ chân D7", color: "#2563eb" }, { key: "d30", label: "Giữ chân D30", color: "#16a34a" }]} unit="%" /> : <p className="cc-nodata">Chưa đo được: cần người đăng ký đủ 14 ngày (D7) / 37 ngày (D30).</p>}<small className="v4-src">Cohort theo tuần đăng ký · D7 = hoạt động ngày 7–13 · D30 = ngày 30–36 · {coh.map(c => `${c.week}: ${c.size}`).join(" · ")}</small></div>
+          <div className="cc-card"><h3>Biểu đồ 3 – Tình trạng workspace</h3>{groups.length ? <Chart type="bar" data={ws.map(w => ({ day: w.label, n: w.n }))} keys={[{ key: "n", label: "Số nhóm", color: "#2563eb" }]} /> : <p className="cc-nodata">Chưa có nhóm.</p>}<small className="v4-src">{groups.length} workspace · {ws.map(w => `${w.label}: ${w.def.toLowerCase()}`).join(" · ")}</small></div>
+        </div>
+        <p className="v4-foot">Churn người dùng và churn workspace theo dõi riêng: một thành viên ngừng đăng nhập không có nghĩa cả nhóm bỏ ONTA.</p>
+      </Sec>
+
+      <Sec n="07" title="Điểm bỏ dở & tính năng đang được dùng" more="Mở Mức sử dụng tính năng" onMore={() => go("features")}>
+        <div className="cc-grid2">
+          <div className="cc-card"><h3>Hành trình bỏ dở</h3>
+            {drops.map(d => <p key={d.id} className="cc-row"><span>{d.name}{d.measured && d.worst ? <small className="cc-sub">Rơi nhiều nhất: {d.worst.at} ({d.worst.lost}%)</small> : null}</span>{d.measured ? <b>{d.drop}% bỏ dở <small>({d.start - d.done}/{d.start})</small></b> : <b className="v4-na" title={d.why}>Chưa đo<small className="cc-sub">{d.why}</small></b>}</p>)}
+          </div>
+          <div className="cc-card"><h3>Tính năng (người dùng duy nhất · lượt)</h3>
+            {feats.filter(f => f.users).sort((a, b) => b.users - a.users).slice(0, 8).map(f => <p key={f.id} className="cc-row"><span>{f.name} <small className="cc-sub">{f.area}</small></span><b>{f.users} người · {f.uses} lượt</b></p>)}
+            {!feats.some(f => f.users) && <p className="cc-nodata">Chưa có lượt dùng tính năng trong kỳ.</p>}
+          </div>
+        </div>
+      </Sec>
+
+      <Sec n="08" title="Gói dịch vụ & tài chính" more={canRevenue ? "Mở Gói & thanh toán" : ""} onMore={() => go("billing")}>
+        <div className="v4-stats">
+          <Stat label="Workspace theo gói" value={`${fin.byPlan.free} · ${fin.byPlan.plus} · ${fin.byPlan.pro}`} sub="Free · Plus · Pro" />
+          <Stat label="Lượt nâng cấp trong kỳ" value={fin.noAccess ? "Không có quyền" : num(fin.upgrades)} sub="Đơn thanh toán thành công" />
+          <Stat label="MRR" value={fin.noAccess ? "Không có quyền" : fin.mrr == null ? "Chưa có doanh thu" : vnd(fin.mrr)} sub="Chỉ từ đơn đã thanh toán thật, chia đều theo số tháng" />
+          <Stat label="Giao dịch lỗi" value={fin.noAccess ? "Không có quyền" : num(fin.failed)} sub="Chuyển thiếu / không khớp mã trong kỳ" warn={fin.failed > 0} />
+        </div>
+      </Sec>
+
+      <Sec n="09" title="Sức khỏe hệ thống & dữ liệu" more="Mở Hạ tầng & lỗi" onMore={() => go("monitor")}>
+        <HealthTable rows={health} />
+      </Sec>
+    </div>
+  );
+}
+
+function HealthTable({ rows }) {
+  return (
+    <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Hệ thống</th><th>Trạng thái</th><th>Dữ liệu</th></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.k}><td><b>{r.name}</b></td><td><span className={`cc-sev ${SEV[r.status]}`}>{HEALTH_LABEL[r.status]}</span></td><td>{r.detail}</td></tr>)}</tbody></table></div>
+  );
+}
+
+// ===================== 1.2 Live Monitor =====================
+export function LiveMonitor({ presence, keepSession, go, tick }) {
+  const [area, setArea] = useState("");
+  const [show, setShow] = useState("active");
+  const now = Date.now();
+  const live = useMemo(() => liveSummary(presence, now, keepSession), [presence, keepSession, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = live.rows.filter(r => (show === "all" || r.status === "active") && (!area || r.area === area));
+  return (
+    <div className="v4">
+      <div className="cc-h"><div><h1>Live Monitor</h1><p>Phiên đang mở ONTA, cập nhật tự động · heartbeat mỗi {HEARTBEAT_MS / 1000} giây khi tab đang hiển thị · hết trực tuyến sau {String(ONLINE_MS / 60000).replace(".", ",")} phút không có heartbeat.</p></div></div>
+      <div className="v4-stats">
+        <Stat label="Phiên đang hoạt động" value={live.sessions} />
+        <Stat label="Người dùng đăng nhập" value={live.users} sub="UID duy nhất" />
+        <Stat label="Phiên khách" value={live.guests} sub="Chưa đăng nhập" />
+        <Stat label="Phiên gặp lỗi (30 phút)" value={live.withErr} warn={live.withErr > 0} />
+      </div>
+      <div className="cc-grid2">
+        <section className="cc-card"><h3>Mức 1 – Tổng hợp</h3><LiveBlock live={live} /></section>
+        <section className="cc-card"><h3>Trang trong từng khu vực</h3>
+          {live.byPage.map(([a, pages]) => <div key={a} className="v4-pages"><b>{AREAS[a]}</b>{pages.map(([pg, n]) => <p key={pg} className="cc-row"><span><code>{pg}</code></span><b>{n}</b></p>)}</div>)}
+          {!live.byPage.length && <p className="cc-nodata">Hiện không có phiên nào đang hoạt động.</p>}
+        </section>
+      </div>
+      <section className="cc-card">
+        <div className="v4-sec-h"><h3>Mức 2 – Theo phiên</h3>
+          <div className="v4-filters">
+            <select value={show} onChange={e => setShow(e.target.value)}><option value="active">Đang hoạt động</option><option value="all">Mọi phiên 6 giờ qua</option></select>
+            <select value={area} onChange={e => setArea(e.target.value)}><option value="">Tất cả khu vực</option>{Object.entries(AREAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          </div>
+        </div>
+        <div className="ad-table-w"><table className="ad-table v4-sess"><thead><tr><th>Phiên</th><th>Người dùng</th><th>Khu vực</th><th>Trang hiện tại</th><th>Chức năng gần nhất</th><th>Hành động gần nhất</th><th>Trạng thái</th><th>Thiết bị</th><th>Trình duyệt</th><th>Thời lượng</th><th>Lỗi</th></tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.sid}>
+                <td><code>{r.sid.slice(0, 8)}</code></td>
+                <td>{r.uid ? <button className="cc-link" onClick={() => go("users", { u: r.uid })}>{who(r.uid)}</button> : "Khách"}</td>
+                <td>{AREAS[r.area] || r.area}</td><td><code>{r.page}</code></td><td>{r.feature || featureOf(r.page, r.view)}</td>
+                <td>{(LABEL[r.lastEvent] || r.lastEvent || "").replace(/^click:/, "Bấm · ")}<small className="cc-sub">{hhmm(r.lastAt)}</small></td>
+                <td><span className={`cc-sev ${r.status === "active" ? "ok" : "info"}`}>{STATE_LABEL[r.status]}</span></td>
+                <td>{DEVICE[r.dev] || "—"}</td><td>{r.br || "—"}</td><td>{dur(r.durMs)}</td>
+                <td className={r.err ? "cc-err" : ""}>{r.err ? <>{r.err}<small className="cc-sub">{hhmm(r.errAt)}</small></> : "—"}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={11} className="ad-empty">{show === "active" ? "Hiện không có phiên nào đang hoạt động." : "Không có phiên nào trong 6 giờ qua."}</td></tr>}
+          </tbody></table></div>
+        <p className="v4-foot">ONTA chỉ ghi những hành vi đã thiết kế để đo (trang, tên sự kiện, nhãn nút, mã lỗi). Không ghi nội dung người dùng gõ, tài liệu hay tên nhóm.</p>
+      </section>
+    </div>
+  );
+}
+
+// ===================== 1.3 Action Center & cảnh báo =====================
+const ACT_STATUS = [["new", "Mới"], ["ack", "Đã xác nhận"], ["doing", "Đang xử lý"], ["done", "Đã xử lý"]];
+export function ActionCenter({ items, go, canEdit }) {
+  const { backend, user, notify } = useApp();
+  const [st, setSt] = useState(null);
+  useEffect(() => { backend.adminGetActions?.().then(setSt, () => setSt({})); }, [backend]);
+  const save = async (key, patch) => {
+    const v = { ...(st?.[key] || {}), ...patch, by: user.email, at: new Date().toISOString() };
+    try { await backend.adminSetAction(key, v); setSt(s => ({ ...s, [key]: v })); notify("Đã lưu", "success"); } catch (e) { notify(e.message, "error"); }
+  };
+  return (
+    <div className="v4">
+      <div className="cc-h"><div><h1>Action Center & cảnh báo</h1><p>Việc Admin cần xử lý, tính tự động từ dữ liệu thật. Mỗi cảnh báo có nguyên nhân cần kiểm tra, mức ảnh hưởng và liên kết tới nơi xử lý.</p></div></div>
+      {!items.length && <p className="cc-ok">Không có cảnh báo nào từ dữ liệu hiện có.</p>}
+      {items.map(a => {
+        const s = st?.[a.key] || {};
+        const more = s.count != null && a.count > s.count;
+        return (
+          <section key={a.key} className={`cc-card v4-alert ${a.level}`}>
+            <div className="v4-sec-h"><h3>{a.title} <span className={`cc-sev ${a.level === "info" ? "info" : a.level}`}>{a.level === "bad" ? "Nghiêm trọng" : a.level === "warn" ? "Cảnh báo" : "Thông tin"}</span></h3><b>{a.count}</b></div>
+            <p><b>Nguyên nhân cần kiểm tra:</b> {a.cause}</p>
+            <p><b>Ảnh hưởng:</b> {a.impact}</p>
+            <div className="v4-alert-tools">
+              <select value={s.status || "new"} disabled={!canEdit} onChange={e => save(a.key, { status: e.target.value, count: a.count })}>{ACT_STATUS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+              <button className="ad-btn ghost" disabled={!canEdit} onClick={() => save(a.key, { owner: user.email })}>{s.owner ? `Phụ trách: ${s.owner}` : "Tôi phụ trách"}</button>
+              <label>Hạn xử lý <input type="date" disabled={!canEdit} value={s.due || ""} onChange={e => save(a.key, { due: e.target.value })} /></label>
+              <button className="ad-btn primary" onClick={() => go(a.tab)}>Đi tới nơi xử lý →</button>
+            </div>
+            {(s.at || more) && <small className="cc-sub">{more ? `Có thêm ${a.count - s.count} trường hợp mới kể từ lần xác nhận · ` : ""}{s.at ? `Cập nhật bởi ${s.by} lúc ${formatDateTime(s.at)}` : ""}</small>}
+          </section>
+        );
+      })}
+      <section className="cc-card"><h3>Ngưỡng cảnh báo</h3>
+        {[["Lỗi giao diện / lưu dữ liệu", "≥ 1 trong 24 giờ: Cảnh báo · ≥ 10: Nghiêm trọng"], ["Đăng nhập thất bại", "≥ 5 trong 24 giờ: Cảnh báo · ≥ 20: Nghiêm trọng"], ["Ticket chưa có người phụ trách", "≥ 1: Cảnh báo · ≥ 5: Nghiêm trọng"], ["Đồng bộ nghiệp vụ", "Hơn 24 giờ: Cảnh báo · chưa từng đồng bộ: Nghiêm trọng"], ["Giao dịch chuyển thiếu / không khớp", "≥ 1 trong 7 ngày: Nghiêm trọng"], ["Thao tác admin bị từ chối", "≥ 1 trong 7 ngày: Nghiêm trọng"]].map(([k, v]) => <p key={k} className="cc-row"><span>{k}</span><b>{v}</b></p>)}
+        {!canEdit && <p className="cc-note">Vai trò của bạn chỉ xem, không cập nhật trạng thái cảnh báo.</p>}
+      </section>
+    </div>
+  );
+}
+
+// ===================== 3.3 Mức sử dụng tính năng =====================
+export function FeaturesSection({ journey, biz, days, setDays }) {
+  const now = Date.now();
+  const from = new Date(now - days * DAY).toISOString(), to = new Date(now + 1).toISOString();
+  const feats = useMemo(() => featureUsage({ journey, biz, from, to }), [journey, biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const areas = useMemo(() => {
+    const m = {};
+    journey.filter(e => e.at >= from && e.uid && e.e !== "click").forEach(e => { const a = areaOf(e.path, true); (m[a] ||= { users: new Set(), n: 0 }); m[a].users.add(e.uid); m[a].n++; });
+    return Object.entries(m).sort((a, b) => b[1].users.size - a[1].users.size);
+  }, [journey, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="v4">
+      <div className="cc-h"><div><h1>Mức sử dụng tính năng</h1><p>Tính năng nào tạo giá trị – không chỉ trang nào nhiều lượt xem. Số liệu tổng hợp, không mở nội dung của nhóm.</p></div><Period days={days} setDays={setDays} /></div>
+      <section className="cc-card">
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Tính năng</th><th>Khu vực</th><th>Người dùng duy nhất</th><th>Tổng lượt</th><th>Hoàn thành</th><th>Lỗi</th><th>Hoàn thành / bắt đầu</th><th>Quay lại dùng</th></tr></thead>
+          <tbody>{feats.map(f => <tr key={f.id}><td><b>{f.name}</b><small className="cc-sub">{f.src === "biz" ? "Máy chủ – nghiệp vụ" : "Trình duyệt – quan sát"}</small></td><td>{f.area}</td><td>{f.users}</td><td>{f.uses}</td><td>{f.done}</td><td>{f.errors == null ? "—" : f.errors}</td>
+            <td>{f.completion === undefined ? <span className="v4-na" title="Chưa ghi sự kiện bắt đầu cho tính năng này">Chưa đo</span> : pctS(f.completion)}</td><td>{pctS(f.returning)}</td></tr>)}</tbody></table></div>
+        <p className="v4-foot">“Hoàn thành / bắt đầu” chỉ tính khi có sự kiện bắt đầu (vd mở đăng ký, mở thanh toán). “Quay lại dùng” = người dùng tính năng vào ≥ 2 ngày khác nhau trong kỳ.</p>
+      </section>
+      <section className="cc-card"><h3>Theo khu vực (người đã đăng nhập)</h3>
+        {areas.map(([a, v]) => <p key={a} className="cc-row"><span>{AREAS[a]}</span><b>{v.users.size} người · {v.n} sự kiện</b></p>)}
+        {!areas.length && <p className="cc-nodata">Chưa có sự kiện trong kỳ.</p>}
+      </section>
+    </div>
+  );
+}
+
+// ===================== 6. Bảo mật – Quyền Admin & Audit Log =====================
+const LOG_KIND = [["", "Mọi thao tác"], ["denied", "Bị từ chối"], ["permission_changed", "Thay đổi quyền"], ["user_", "Tài khoản"], ["set_", "Gói dịch vụ"], ["config", "Cấu hình"], ["admin_login", "Đăng nhập Admin"], ["view_profile", "Xem hồ sơ"], ["export", "Xuất dữ liệu"]];
+export function SecurityCenter({ logs, journey, reload }) {
+  const { backend, adminRole, adminGrants, user, notify } = useApp();
+  const [adm, setAdm] = useState(null);
+  const [err, setErr] = useState("");
+  const [f, setF] = useState({ email: "", role: "ops", grants: [] });
+  const [kind, setKind] = useState("");
+  const [by, setBy] = useState("");
+  const load = () => backend.adminUserAction("admins").then(r => { setAdm(r); setErr(""); }, e => { setAdm(null); setErr(e.message); });
+  useEffect(() => { if (["super", "ops"].includes(adminRole)) load(); }, [adminRole]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setRole = async (email, role, grants = []) => {
+    if (role === "super" || role === "none") { const typed = window.prompt(`Xác nhận ${role === "none" ? "GỠ quyền admin" : "cấp Super Admin"} – gõ lại email: ${email}`); if ((typed || "").trim().toLowerCase() !== email.toLowerCase()) { notify("Email xác nhận không khớp – chưa thay đổi", "error"); return; } }
+    else if (!window.confirm(`Đặt quyền ${ROLES[role].name}${grants.length ? ` (+ ${grants.map(g => CAPS[g]).join(", ")})` : ""} cho ${email}?`)) return;
+    try { await backend.adminUserAction("setrole", "", { email, role, grants }); notify("Đã cập nhật quyền và ghi Audit Log", "success"); setF({ email: "", role: "ops", grants: [] }); load(); reload?.(); }
+    catch (e) { notify(e.message, "error"); reload?.(); }
+  };
+  const now = Date.now();
+  const lf = journey.filter(e => e.e === "login_fail" && Date.parse(e.at) > now - 7 * DAY);
+  const codes = Object.entries(lf.reduce((m, e) => { m[e.err || "?"] = (m[e.err || "?"] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+  const L = logs || [];
+  const admins = [...new Set(L.map(l => l.adminEmail).filter(Boolean))];
+  const shown = L.filter(l => (!kind || l.action === kind || (kind.endsWith("_") && l.action?.startsWith(kind))) && (!by || l.adminEmail === by));
+  const isSuper = adminRole === "super";
+  return (
+    <div className="v4">
+      <div className="cc-h"><div><h1>Quyền Admin & Audit Log</h1><p>Quyền được kiểm tra trên máy chủ và Firestore Rules, không chỉ ở giao diện. Mọi thao tác nhạy cảm và lần bị từ chối đều ghi nhật ký.</p></div></div>
+      <section className="cc-card"><h3>Quyền của bạn</h3><p className="cc-row"><span>{user.email}</span><b>{ROLES[adminRole]?.name}{adminGrants.length ? ` + ${adminGrants.map(g => CAPS[g]).join(", ")}` : ""}</b></p><p className="cc-note">{ROLES[adminRole]?.desc}</p></section>
+      <section className="cc-card"><h3>Ma trận phân quyền</h3>
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Hành động</th>{ROLE_IDS.map(r => <th key={r}>{ROLES[r].name}</th>)}</tr></thead>
+          <tbody>{MATRIX.map(([id, name, ...cells]) => <tr key={id}><td>{name}</td>{cells.map((c, i) => <td key={i} className={c === true ? "v4-yes" : c === false ? "v4-no" : ""}>{cellLabel(c)}</td>)}</tr>)}</tbody></table></div>
+        <p className="v4-foot">“Nếu được cấp”: Super Admin bật thêm cho từng người. Cấp / gỡ Super Admin chỉ chủ sở hữu ONTA làm được và phải gõ lại email để xác nhận. Admin cũ chưa có vai trò được coi là Operations.</p>
+      </section>
+      <section className="cc-card"><h3>Danh sách admin</h3>
+        {!["super", "ops"].includes(adminRole) ? <p className="cc-note">Chỉ Super Admin / Operations xem danh sách quyền admin.</p> : err ? <div className="ad-error">{err}</div> : !adm ? <p className="cc-note">Đang tải…</p> : (
+          <>
+            <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Admin</th><th>Vai trò</th><th>Quyền cấp thêm</th><th>Từ</th><th /></tr></thead>
+              <tbody>{adm.admins.map(a => (
+                <tr key={a.uid}><td><b>{a.email || a.uid}</b>{a.owner && <small className="cc-sub">Chủ sở hữu ONTA</small>}</td><td>{ROLES[a.role]?.name}</td><td>{a.grants.map(g => CAPS[g]).join(", ") || "—"}</td><td>{a.since ? formatDateTime(a.since) : "—"}</td>
+                  <td className="ad-act">{isSuper && !a.owner && a.uid !== user.id && (<>
+                    <select defaultValue="" onChange={e => { if (e.target.value) setRole(a.email, e.target.value, []); e.target.value = ""; }}><option value="">Đổi vai trò…</option>{ROLE_IDS.filter(r => r !== a.role).map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}</select>
+                    <button className="ad-btn danger" onClick={() => setRole(a.email, "none")}>Gỡ quyền</button></>)}</td></tr>
+              ))}</tbody></table></div>
+            {isSuper && (
+              <div className="v4-grant">
+                <h4>Cấp quyền admin</h4>
+                <input className="cc-input" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} placeholder="Email tài khoản ONTA" />
+                <select value={f.role} onChange={e => setF({ ...f, role: e.target.value, grants: [] })}>{ROLE_IDS.map(r => <option key={r} value={r}>{ROLES[r].name}</option>)}</select>
+                {(GRANTABLE[f.role] || []).map(g => <label key={g} className="cc-check"><input type="checkbox" checked={f.grants.includes(g)} onChange={e => setF({ ...f, grants: e.target.checked ? [...f.grants, g] : f.grants.filter(x => x !== g) })} /> Cấp thêm: {CAPS[g]}</label>)}
+                <button className="ad-btn primary" disabled={!/@/.test(f.email)} onClick={() => setRole(f.email.trim(), f.role, f.grants)}>Cấp quyền</button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+      <div className="cc-grid2">
+        <section className="cc-card"><h3>Giám sát an ninh (7 ngày)</h3>
+          <p className="cc-row"><span>Đăng nhập thất bại</span><b>{lf.length}</b></p>
+          {codes.slice(0, 5).map(([c, n]) => <p key={c} className="cc-row"><span><code>{c}</code></span><b>{n}</b></p>)}
+          <p className="cc-row"><span>Thao tác admin bị từ chối</span><b className={L.some(l => l.action === "denied" && Date.parse(l.at) > now - 7 * DAY) ? "cc-err" : ""}>{L.filter(l => l.action === "denied" && Date.parse(l.at) > now - 7 * DAY).length}</b></p>
+          <p className="cc-row"><span>Tài khoản bị vô hiệu hoá</span><b>{L.filter(l => l.action === "user_disable" && Date.parse(l.at) > now - 7 * DAY).length}</b></p>
+          <p className="cc-row"><span>Thay đổi quyền admin</span><b>{L.filter(l => l.action === "permission_changed" && Date.parse(l.at) > now - 7 * DAY).length}</b></p>
+        </section>
+        <section className="cc-card"><h3>Quyền riêng tư & yêu cầu dữ liệu</h3>
+          <p className="cc-note">Admin không xem nội dung bài, tài liệu hay tin nhắn của nhóm. Mỗi lần mở hồ sơ người dùng và xuất dữ liệu đều được ghi vào Audit Log (người xem, thời điểm, đối tượng).</p>
+          <p className="cc-row"><span>Lượt xem hồ sơ người dùng (7 ngày)</span><b>{L.filter(l => l.action === "view_profile" && Date.parse(l.at) > now - 7 * DAY).length}</b></p>
+          <p className="cc-row"><span>Lượt xuất dữ liệu (7 ngày)</span><b>{L.filter(l => l.action === "export" && Date.parse(l.at) > now - 7 * DAY).length}</b></p>
+        </section>
+      </div>
+      <section className="cc-card"><h3>Audit Log</h3>
+        <div className="v4-filters"><select value={kind} onChange={e => setKind(e.target.value)}>{LOG_KIND.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select><select value={by} onChange={e => setBy(e.target.value)}><option value="">Mọi admin</option>{admins.map(a => <option key={a} value={a}>{a}</option>)}</select></div>
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Thời điểm</th><th>Admin</th><th>Vai trò</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+          <tbody>{shown.slice(0, 200).map(l => <tr key={l.id} className={l.action === "denied" ? "v4-denied" : ""}><td>{formatDateTime(l.at)}</td><td>{l.adminEmail}</td><td>{l.role ? ROLES[l.role]?.name : "—"}</td><td><code>{l.action}</code></td><td>{l.targetEmail || l.targetId || "—"}</td><td>{l.detail}</td></tr>)}
+            {!shown.length && <tr><td colSpan={6} className="ad-empty">Không có bản ghi phù hợp.</td></tr>}</tbody></table></div>
+        <p className="v4-foot">Nhật ký chỉ thêm, không sửa / xoá được (Firestore Rules). Hiển thị 100 bản ghi gần nhất.</p>
+      </section>
+    </div>
+  );
+}
+
+// ===================== 8. Dữ liệu – Chất lượng, danh mục sự kiện, lịch sử backfill =====================
+export function DataCenter({ journey, biz, users, authCount, sync, history, presenceCount }) {
+  const now = Date.now();
+  const q = useMemo(() => dataQuality({ journey, biz, users, authCount, sync, now }), [journey, biz, users, authCount, sync]); // eslint-disable-line react-hooks/exhaustive-deps
+  const since = new Date(now - 30 * DAY).toISOString();
+  const cnt = (list, key, at) => { const m = {}; list.filter(e => e[at] >= since).forEach(e => { const k = e[key]; m[k] ||= { n: 0, last: "" }; m[k].n++; if (e[at] > m[k].last) m[k].last = e[at]; }); return m; };
+  const jc = cnt(journey, "e", "at"), bc = cnt(biz, "eventName", "occurredAt");
+  const recorded = new Set([...EVENTS, ...BIZ_EVENTS.map(e => `bizEvents ${e}`)]);
+  const covered = m => !!m && (m.split(/ \+ |, /).some(x => recorded.has(x.trim()) || /^(presence|payments|adminLogs)/.test(x.trim())));
+  const sample = biz[0];
+  const QL = { ok: "Đạt", warn: "Cần kiểm tra", bad: "Lỗi", na: "Chưa đo" };
+  return (
+    <div className="v4">
+      <div className="cc-h"><div><h1>Chất lượng dữ liệu & danh mục sự kiện</h1><p>Sự kiện nào thiếu, trùng, sai định dạng, được dựng lại từ lịch sử và cập nhật lúc nào.</p></div></div>
+      <section className="cc-card"><h3>Kiểm tra chất lượng dữ liệu</h3>
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Kiểm tra</th><th>Kết quả</th><th>Chi tiết</th></tr></thead>
+          <tbody>{q.map(c => <tr key={c.k}><td><b>{c.name}</b></td><td><span className={`cc-sev ${SEV[c.status]}`}>{QL[c.status]}</span></td><td>{c.detail}</td></tr>)}</tbody></table></div>
+      </section>
+      <section className="cc-card"><h3>Lịch sử backfill / đồng bộ sự kiện nghiệp vụ</h3>
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Thời điểm</th><th>Người chạy</th><th>Quét</th><th>Mới</th><th>Đã có (không ghi trùng)</th><th>Bỏ qua</th></tr></thead>
+          <tbody>{(history || []).map((h, i) => <tr key={i}><td>{formatDateTime(h.at)}</td><td>{h.byEmail || h.by || "—"}</td><td>{h.scanned}</td><td>{h.created}</td><td>{h.existing}</td><td>{Object.values(h.skipped || {}).reduce((s, n) => s + n, 0)}</td></tr>)}
+            {!(history || []).length && <tr><td colSpan={6} className="ad-empty">{sync ? "Lịch sử bắt đầu lưu từ bản cập nhật này – lần đồng bộ tiếp theo sẽ xuất hiện ở đây." : "Chưa đồng bộ lần nào."}</td></tr>}</tbody></table></div>
+        <p className="v4-foot">Mỗi sự kiện có mã ổn định (vd <code>user_&lt;uid&gt;:signup</code>), chạy lại không sinh trùng. Bản ghi dựng từ lịch sử có <code>source: "backfill"</code>, sau lần đồng bộ đầu là <code>"live"</code>. Không tự tạo thời điểm cho bản ghi thiếu dữ liệu.</p>
+        {Object.keys(sync?.skipped || {}).length > 0 && <div className="bz-skip"><b>Không khôi phục được ở lần gần nhất:</b><ul>{Object.entries(sync.skipped).map(([w, n]) => <li key={w}>{w}: {n}</li>)}</ul></div>}
+      </section>
+      <section className="cc-card"><h3>Danh mục sự kiện (Event Registry) – 30 ngày</h3>
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Sự kiện</th><th>Ý nghĩa</th><th>Nguồn ghi</th><th>Số lượng</th><th>Gần nhất</th></tr></thead>
+          <tbody>
+            {BIZ_EVENTS.map(e => <tr key={e}><td><code>{e}</code></td><td>{REGISTRY_BIZ[e]}</td><td><span className="cc-sev ok">Máy chủ · nghiệp vụ</span></td><td>{bc[e]?.n || 0}</td><td>{bc[e] ? formatDateTime(bc[e].last) : "—"}</td></tr>)}
+            {EVENTS.map(e => <tr key={e}><td><code>{e}</code></td><td>{LABEL[e]}</td><td><span className="cc-sev info">Trình duyệt · quan sát</span></td><td>{jc[e]?.n || 0}</td><td>{jc[e] ? formatDateTime(jc[e].last) : "—"}</td></tr>)}
+            <tr><td><code>presence</code></td><td>Heartbeat phiên (Live Monitor)</td><td><span className="cc-sev info">Trình duyệt · heartbeat</span></td><td>{presenceCount} phiên (6 giờ)</td><td>—</td></tr>
+          </tbody></table></div>
+        <p className="v4-foot">Sự kiện nghiệp vụ (giao việc, bàn giao, duyệt…) do máy chủ dựng từ dữ liệu đã lưu – đáng tin cậy. Sự kiện trình duyệt (mở trang, bấm nút) do máy người dùng gửi – chỉ dùng để quan sát hành vi, không dùng tính KPI nghiệp vụ. Schema v{sample?.schemaVersion ?? 1}.</p>
+        {sample && <details><summary>Ví dụ một bản ghi sự kiện nghiệp vụ thật</summary><pre className="v4-pre">{JSON.stringify(sample, null, 2)}</pre></details>}
+      </section>
+      <section className="cc-card"><h3>Đối chiếu danh sách sự kiện tối thiểu (đặc tả V4.0)</h3>
+        <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Nhóm</th><th>Sự kiện đặc tả</th><th>ONTA đang ghi bằng</th><th>Trạng thái</th></tr></thead>
+          <tbody>{SPEC_EVENTS.flatMap(([g, list]) => list.map(([spec, ours]) => <tr key={spec}><td>{g}</td><td><code>{spec}</code></td><td>{ours ? <code>{ours}</code> : "—"}</td><td>{covered(ours) ? <span className="cc-sev ok">Đang ghi</span> : <span className="cc-sev warn">Chưa ghi</span>}</td></tr>))}</tbody></table></div>
+      </section>
+    </div>
+  );
+}

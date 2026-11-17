@@ -9,6 +9,7 @@ import { untilMsOf } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
 import { decideJoin } from "../lib/joinGate.js";
 import { deriveEvents } from "../lib/bizMetrics.js";
+import { can, roleOf, checkRoleChange, ROLES } from "../lib/adminRoles.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
 const SESSION_KEY = "uniplan_demo_session";
@@ -527,7 +528,7 @@ export const backend = {
   async deleteItem(wsId, id) { ensureWs(); if (db.wsItems[wsId]) delete db.wsItems[wsId][id]; persist(); },
 
   // ---------- Gói dịch vụ & quản trị (demo: db.admins chỉ đặt bằng tay trong localStorage, giống Firebase Console) ----------
-  watchAdmin(userId, cb) { ensureAdmin(); return subscribe(() => Boolean(db.admins[userId]), cb); },
+  watchAdmin(userId, cb) { ensureAdmin(); return subscribe(() => { const a = db.admins[userId]; return a === true ? { role: "super" } : a ? clone(a) : false; }, cb); },
   watchGroupPlan(bid, cb) { ensureAdmin(); return subscribe(() => clone(db.billing[bid] || null), cb); },
   async adminListUsers() { ensureAdmin(); await delay(); return clone(Object.values(db.users)); },
   async adminListGroups() {
@@ -541,18 +542,47 @@ export const backend = {
   async adminSetGroupPlan(admin, group, plan, detail) {
     ensureAdmin();
     if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
+    needRole(["super", "ops"]);
     db.billing[group.bid] = { ...clone(plan), untilMs: untilMsOf(plan.until), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
     db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     persist();
   },
-  async adminUserAction(action, id) {
+  async adminUserAction(action, id, extra = {}) {
     ensureAdmin(); db.authState ||= {};
+    // Cùng luật vai trò với máy chủ thật (api/admin-users.js): bị từ chối → ghi nhật ký "denied"
+    const me = currentUser(); const a = me && db.admins[me.id];
+    if (!a) throw new Error("Bạn không có quyền quản trị");
+    const role = a === true ? "super" : roleOf(a), grants = a === true ? [] : a.grants || [];
+    const owner = a === true;
+    const log = (targetId, targetEmail, act, detail) => db.adminLogs.unshift({ id: uid("log"), adminId: me.id, adminEmail: me.email, targetId, targetEmail, action: act, detail, role, at: nowIso() });
+    const deny = why => { log(id || "", db.users[id]?.email || "", "denied", `Từ chối "${action}" (${ROLES[role].name}): ${why}`); persist(); throw new Error(why); };
+    const need = { disable: "disable", enable: "disable", revoke: "disable", setrole: "grant" }[action];
+    if (need && !can(role, need, grants)) deny(`Vai trò ${ROLES[role].name} không có quyền này`);
+    if (action === "admins") {
+      if (!["super", "ops"].includes(role)) deny("Chỉ Super Admin / Operations xem danh sách quyền admin");
+      return { me: { uid: me.id, role, grants, owner }, admins: Object.entries(db.admins).map(([k, v]) => ({ uid: k, email: db.users[k]?.email || "", owner: v === true, role: v === true ? "super" : roleOf(v), grants: v === true ? [] : v.grants || [], since: v.since || "", by: v.by || "" })) };
+    }
+    if (action === "setrole") {
+      const key = String(extra.email || id || "").trim().toLowerCase();
+      const t = Object.values(db.users).find(u => u.id === key || (u.email || "").toLowerCase() === key);
+      if (!t) throw new Error("Không tìm thấy tài khoản ONTA với email / UID này");
+      const cur = db.admins[t.id];
+      const next = { role: String(extra.role || ""), grants: Array.isArray(extra.grants) ? extra.grants : [] };
+      const why = checkRoleChange({ uid: me.id, role, owner }, { uid: t.id, owner: cur === true, role: cur ? (cur === true ? "super" : roleOf(cur)) : null }, next);
+      if (why) { id = t.id; deny(why); }
+      const prev = cur ? (cur === true ? "super" : roleOf(cur)) : null;
+      if (next.role === "none") delete db.admins[t.id]; else db.admins[t.id] = { role: next.role, grants: next.grants, since: cur?.since || nowIso(), by: me.id };
+      log(t.id, t.email || "", "permission_changed", next.role === "none" ? `Gỡ quyền admin (trước: ${prev ? ROLES[prev].name : "không"})` : `${prev ? "Đổi" : "Cấp"} quyền ${ROLES[next.role].name}${next.grants.length ? ` + ${next.grants.join(", ")}` : ""}${prev ? ` (trước: ${ROLES[prev].name})` : ""}`);
+      persist(); return { ok: true, uid: t.id, email: t.email };
+    }
     if (action === "purge") throw new Error("Làm trắng dữ liệu chỉ chạy trên web thật – bản demo tự nạp lại dữ liệu mẫu.");
     if (action === "list") return { users: Object.values(db.users).map(u => ({ uid: u.id, disabled: Boolean(db.authState[u.id]?.disabled), lastSignIn: db.authState[u.id]?.lastSignIn || "", created: u.createdAt || "" })) };
     if (action === "disable" || action === "enable") db.authState[id] = { ...(db.authState[id] || {}), disabled: action === "disable" };
-    db.adminLogs.unshift({ id: uid("log"), adminId: "demo", adminEmail: "admin (demo)", targetId: id, targetEmail: db.users[id]?.email || "", action: `user_${action}`, detail: { disable: "Vô hiệu hoá tài khoản", enable: "Mở lại tài khoản", revoke: "Thu hồi mọi phiên đăng nhập" }[action] || action, at: nowIso() });
+    db.adminLogs.unshift({ id: uid("log"), adminId: me.id, adminEmail: me.email, role, targetId: id, targetEmail: db.users[id]?.email || "", action: `user_${action}`, detail: { disable: "Vô hiệu hoá tài khoản", enable: "Mở lại tài khoản", revoke: "Thu hồi mọi phiên đăng nhập" }[action] || action, at: nowIso() });
     persist(); return { ok: true };
   },
+  async savePresence(d) { ensureAdmin(); db.presence ||= {}; db.presence[d.sid] = clone(d); persist(); },
+  adminWatchPresence(sinceIso, cb) { ensureAdmin(); return subscribe(() => Object.values(db.presence || {}).filter(p => p.lastAt >= sinceIso), cb); },
   async logJourney(e) { ensureAdmin(); db.journey.push(clone(e)); if (db.journey.length > 8000) db.journey.splice(0, db.journey.length - 8000); persist(); },
   async adminBizSync() {
     ensureAdmin(); ensureWs();
@@ -566,19 +596,23 @@ export const backend = {
     const firstSyncAt = db.analytics.firstSyncAt || nowIso();
     let created = 0, existing = 0;
     for (const e of events) { if (db.bizEvents[e.eventId]) { existing++; continue; } created++; db.bizEvents[e.eventId] = { ...e, source: e.occurredAt < firstSyncAt ? "backfill" : "live", syncedAt: nowIso() }; }
-    const result = { at: nowIso(), scanned: events.length, created, existing, skipped };
-    db.analytics = { ...db.analytics, firstSyncAt, lastSync: result };
+    const me = currentUser();
+    const result = { at: nowIso(), scanned: events.length, created, existing, skipped, by: me?.id || "", byEmail: me?.email || "" };
+    db.analytics = { ...db.analytics, firstSyncAt, lastSync: result, history: [result, ...(db.analytics.history || [])].slice(0, 30) };
     persist(); return { ok: true, ...result };
   },
   async adminListBizEvents(sinceIso) { ensureAdmin(); return clone(Object.values(db.bizEvents || {}).filter(e => e.occurredAt >= sinceIso)); },
+  async adminGetActions() { ensureAdmin(); return clone(db.adminActions || {}); },
+  async adminSetAction(key, v) { ensureAdmin(); needRole(["super", "ops", "support"]); db.adminActions = { ...(db.adminActions || {}), [key]: clone(v) }; persist(); },
+  adminWatchJourney(n, cb) { ensureAdmin(); return subscribe(() => db.journey.slice(-n).reverse(), cb); },
   async adminGetAnalytics() { ensureAdmin(); return clone(db.analytics || {}); },
-  async adminSetAnalytics(patch) { ensureAdmin(); db.analytics = { ...(db.analytics || {}), ...clone(patch) }; persist(); },
+  async adminSetAnalytics(patch) { ensureAdmin(); needRole(["super", "ops"]); db.analytics = { ...(db.analytics || {}), ...clone(patch) }; persist(); },
   async adminListJourney(sinceIso) { ensureAdmin(); await delay(); return clone(db.journey.filter(e => e.at >= sinceIso)); },
   async sendFeedback(f) { ensureAdmin(); db.feedback.unshift({ ...clone(f), id: uid("fb"), status: "open", at: nowIso() }); persist(); },
   async adminListFeedback() { ensureAdmin(); return clone(db.feedback); },
-  async adminUpdateFeedback(id, patch) { ensureAdmin(); const f = db.feedback.find(x => x.id === id); if (f) Object.assign(f, clone(patch)); persist(); },
+  async adminUpdateFeedback(id, patch) { ensureAdmin(); needRole(["super", "ops", "support"]); const f = db.feedback.find(x => x.id === id); if (f) Object.assign(f, clone(patch)); persist(); },
   watchAppConfig(cb) { ensureAdmin(); return subscribe(() => clone(db.appConfig || {}), cb); },
-  async adminSetAppConfig(admin, patch, detail) { ensureAdmin(); db.appConfig = { ...(db.appConfig || {}), ...clone(patch), updatedAt: nowIso(), updatedBy: admin.id }; db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, at: nowIso() }); persist(); },
+  async adminSetAppConfig(admin, patch, detail) { ensureAdmin(); needRole(["super", "ops"]); db.appConfig = { ...(db.appConfig || {}), ...clone(patch), updatedAt: nowIso(), updatedBy: admin.id }; db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, at: nowIso() }); persist(); },
   async adminLog(admin, action, target, detail) { ensureAdmin(); db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, at: nowIso() }); persist(); },
   async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
@@ -600,6 +634,7 @@ export const backend = {
   async listMyOrders(userId) { ensureAdmin(); return clone(Object.values(db.orders).filter(o => o.by === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
   async adminActivateOrder(admin, order, note) {
     ensureAdmin(); if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
+    if (needRevenue().role === "analyst") throw new Error("Analyst không bật gói thủ công");
     const bid = `${order.kind === "project" ? "project" : "workspace"}_${order.targetId}`;
     const d = decidePayment({ tx: { id: "admin", transferType: "in", code: order.code, transferAmount: order.amount }, order: { ...order, status: "pending" }, current: db.billing[bid] || null });
     if (d.action !== "activate") throw new Error(d.reason || "Không bật được gói cho đơn này.");
@@ -608,8 +643,8 @@ export const backend = {
     db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: bid, targetEmail: order.groupName || "", action: `set_${d.billing.tier}`, detail: `Bật tay cho đơn ${order.code}`, at: nowIso() });
     persist();
   },
-  async adminListOrders() { ensureAdmin(); return clone(Object.values(db.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
-  async adminListPayments() { ensureAdmin(); return clone(db.payments); },
+  async adminListOrders() { ensureAdmin(); needRevenue(); return clone(Object.values(db.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
+  async adminListPayments() { ensureAdmin(); needRevenue(); return clone(db.payments); },
   async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); },
 
   // ---------- Tính năng trả phí của nhóm học tập ----------
@@ -657,6 +692,10 @@ function paidGuard(pid, need) {
 }
 function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
 
+/** Giống firestore.rules: vai trò admin của người đang đăng nhập (demo). */
+function demoRole() { const me = currentUser(); const a = me && db.admins?.[me.id]; return a ? { role: a === true ? "super" : roleOf(a), grants: a === true ? [] : a.grants || [] } : null; }
+function needRole(roles, msg = "Vai trò của bạn không được thực hiện thao tác này") { const r = demoRole(); if (!r || !roles.includes(r.role)) throw new Error(msg); return r; }
+function needRevenue() { const r = demoRole(); if (!r || !(r.role === "super" || (["ops", "analyst"].includes(r.role) && r.grants.includes("revenue")))) throw new Error("Vai trò của bạn không được xem doanh thu / thanh toán"); return r; }
 function ensureAdmin() {
   db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= []; db.orders ||= {}; db.payments ||= []; db.journey ||= []; db.feedback ||= [];
 }

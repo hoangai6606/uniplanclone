@@ -1,0 +1,291 @@
+// ONTA Admin V4.0 – tính các khối của Trang Tổng quan, Action Center, sức khỏe hệ thống và chất lượng dữ liệu.
+// Nguồn: journey (sự kiện trình duyệt – quan sát), bizEvents (sự kiện nghiệp vụ dựng trên máy chủ), presence (Live),
+// users / groups / billing / orders / payments / feedback / adminLogs. Không có mẫu → null ("Chưa đo được"), không trả 0 giả.
+import { PASSIVE, funnel } from "./journey.js";
+import { bizKpis, BIZ_EVENTS } from "./bizMetrics.js";
+
+const DAY = 86400000;
+const iso = t => new Date(t).toISOString();
+const ms = s => Date.parse(s);
+const pct = (k, n) => (n ? Math.round((k / n) * 1000) / 10 : null);
+const ddmm = t => { const d = new Date(t); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
+
+/** Hoạt động hợp lệ của một người: hành động có ý nghĩa trên trình duyệt (không tính chỉ mở trang / bấm / lỗi) hoặc sự kiện nghiệp vụ. */
+export function activityLog(journey = [], biz = []) {
+  const out = [];
+  for (const e of journey) if (e.uid && !PASSIVE.has(e.e)) out.push([e.uid, ms(e.at)]);
+  for (const e of biz) if (e.userId && e.eventName !== "signup_completed") out.push([e.userId, ms(e.occurredAt)]);
+  return out.filter(([, t]) => Number.isFinite(t));
+}
+export const activeIn = (log, from, to) => new Set(log.filter(([, t]) => t >= from && t < to).map(([u]) => u));
+
+/** 01 – Chỉ số điều hành (6 thẻ) + các chỉ số bizKpis dùng lại cho mục 04. */
+export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now() }) {
+  const from = now - days * DAY;
+  const bk = Object.fromEntries(bizKpis(biz, { from: iso(from), to: iso(now + 1), now }).map(k => [k.id, k]));
+  const log = activityLog(journey, biz);
+  const active = activeIn(log, from, now + 1);
+  const a2h = bk.assign2hand;
+  const k = (id, label, value, sub, def, formula, tab, extra = {}) => ({ id, label, value, sub, def, formula, tab, ...extra });
+  return {
+    biz: bk,
+    cards: [
+      k("total", "Tổng tài khoản", users.length, "Lũy kế hợp lệ", "Tài khoản hiện có trong phạm vi báo cáo (đã loại nội bộ / thử nghiệm nếu đang xem Người dùng thực). Không phụ thuộc kỳ.", "Số hồ sơ người dùng trong tập dữ liệu", "users"),
+      k("signups", "Đăng ký mới", bk.signups.value, "Trong kỳ", bk.signups.def, bk.signups.formula, "users"),
+      k("active", "Người hoạt động", active.size, "Trong kỳ", "Người đã đăng nhập có ít nhất một hoạt động hợp lệ trong kỳ: hành động có ý nghĩa (tạo / tham gia nhóm, tạo việc, chọn không gian, thanh toán…) hoặc sự kiện nghiệp vụ. Chỉ mở trang, bấm hay gặp lỗi không tính.", "Số UID duy nhất có hoạt động hợp lệ trong kỳ", "users"),
+      k("workspaces", "Workspace hoạt động", bk.groups.value, "Trong kỳ", bk.groups.def, bk.groups.formula, "spaces"),
+      k("north", "Nhóm có bàn giao được duyệt", bk.north.value, "North Star", bk.north.def, bk.north.formula, "spaces", { star: true }),
+      k("a2h", "Tỷ lệ bàn giao", a2h.value, a2h.value == null ? "Chưa có việc được giao trong kỳ" : `${a2h.num}/${a2h.n} nhiệm vụ`, a2h.def, a2h.formula, "spaces", { unit: "pct" })
+    ]
+  };
+}
+
+/** 04 – Hiệu quả sử dụng ONTA (từ cùng bizKpis, không đếm trùng nhiệm vụ bàn giao nhiều lần). */
+export function usageEffect(bk) {
+  return [
+    ["Nhiệm vụ đã giao", bk.assign2hand.n, "Việc được giao trong kỳ"],
+    ["Đã bàn giao", bk.assign2hand.num ?? 0, "Trong số việc giao trong kỳ, đã có ít nhất 1 lần bàn giao (mỗi việc tính 1 lần)"],
+    ["Đúng hạn", bk.onTime.n ? bk.onTime.num : null, "Lần bàn giao đầu tiên trước 23:59 ngày hạn (giờ Việt Nam)"],
+    ["Tỷ lệ đúng hạn", bk.onTime.value, "Đúng hạn ÷ số lần bàn giao đầu của việc có hạn", "pct"],
+    ["Rescue hoàn tất", bk.rescue.value, "Hồ sơ Rescue xử lý xong trong kỳ"],
+    ["Nhóm được duyệt", bk.north.value, "North Star – nhóm có việc bàn giao được duyệt"],
+    ["Tỷ lệ kích hoạt", bk.activation.value, bk.activation.note ? `Tạo / tham gia nhóm trong 7 ngày đầu · ${bk.activation.note}` : "Tạo / tham gia nhóm trong 7 ngày đầu", "pct"]
+  ].map(([label, value, def, unit]) => ({ label, value, def, unit }));
+}
+
+/** DAU / WAU / MAU (UID duy nhất có hoạt động hợp lệ trong 1 / 7 / 30 ngày). Không phải số trực tuyến. */
+export function dauWauMau(journey, biz, now = Date.now()) {
+  const log = activityLog(journey, biz);
+  return { dau: activeIn(log, now - DAY, now + 1).size, wau: activeIn(log, now - 7 * DAY, now + 1).size, mau: activeIn(log, now - 30 * DAY, now + 1).size };
+}
+
+/** Biểu đồ 1 – người hoạt động và đăng ký mới theo ngày (90 ngày → theo tuần). */
+export function trendSeries({ journey = [], biz = [], users = [], days = 30, now = Date.now() }) {
+  const log = activityLog(journey, biz);
+  const step = days > 30 ? 7 * DAY : DAY;
+  const n = Math.ceil((days * DAY) / step);
+  const end0 = new Date(now); end0.setHours(24, 0, 0, 0);
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const to = end0.getTime() - i * step, from = to - step;
+    out.push({ day: ddmm(from), active: activeIn(log, from, to).size, signups: users.filter(u => u.createdAt && ms(u.createdAt) >= from && ms(u.createdAt) < to).length });
+  }
+  return out;
+}
+
+/**
+ * Biểu đồ 2 – giữ chân theo nhóm đăng ký (cohort theo tuần đăng ký).
+ * D7 = có hoạt động hợp lệ trong ngày 7–13 sau đăng ký; D30 = trong ngày 30–36. Chỉ tính người đã đủ thời gian quan sát.
+ */
+export function cohortRetention({ journey = [], biz = [], users = [], weeks = 6, now = Date.now() }) {
+  const log = activityLog(journey, biz);
+  const byUser = new Map();
+  for (const [u, t] of log) { if (!byUser.has(u)) byUser.set(u, []); byUser.get(u).push(t); }
+  const back = d => { const x = new Date(now); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) - d * 7); return x.getTime(); };
+  const hit = (u, t0, a, b) => (byUser.get(u) || []).some(t => t >= t0 + a * DAY && t < t0 + b * DAY);
+  const out = [];
+  for (let w = weeks - 1; w >= 0; w--) {
+    const from = back(w), to = from + 7 * DAY;
+    const cohort = users.filter(u => u.createdAt && ms(u.createdAt) >= from && ms(u.createdAt) < to);
+    const rate = (a, b) => { const el = cohort.filter(u => ms(u.createdAt) + b * DAY <= now); return { n: el.length, v: el.length ? pct(el.filter(u => hit(u.id, ms(u.createdAt), a, b)).length, el.length) : null }; };
+    const d7 = rate(7, 14), d30 = rate(30, 37);
+    out.push({ week: `Tuần ${ddmm(from)}`, size: cohort.length, d7: d7.v, d7n: d7.n, d30: d30.v, d30n: d30.n });
+  }
+  return out;
+}
+
+/** Biểu đồ 3 – tình trạng workspace: hoạt động ≤ 7 ngày, ít hoạt động 8–30, ngừng > 30 ngày, chưa kích hoạt (chưa giao việc nào). */
+export function workspaceStatus({ groups = [], biz = [], groupEvents = [], now = Date.now() }) {
+  const last = {}, assigned = new Set();
+  const seen = (bid, t) => { if (Number.isFinite(t) && (!last[bid] || t > last[bid])) last[bid] = t; };
+  for (const e of biz) if (e.workspaceId) { seen(e.workspaceId, ms(e.occurredAt)); if (e.eventName === "task_assigned") assigned.add(e.workspaceId); }
+  for (const e of groupEvents) seen(`project_${e.pid}`, ms(e.at));
+  const by = { active: [], low: [], stopped: [], none: [] };
+  for (const g of groups) {
+    if (!assigned.has(g.bid)) { by.none.push(g); continue; }
+    const age = now - (last[g.bid] || 0);
+    (age <= 7 * DAY ? by.active : age <= 30 * DAY ? by.low : by.stopped).push(g);
+  }
+  return [["active", "Hoạt động", "Có sự kiện nghiệp vụ trong 7 ngày"], ["low", "Ít hoạt động", "Lần cuối 8–30 ngày trước"], ["stopped", "Ngừng 30 ngày", "Không có sự kiện hơn 30 ngày"], ["none", "Chưa kích hoạt", "Chưa giao việc nào"]]
+    .map(([k, label, def]) => ({ k, label, def, n: by[k].length, list: by[k] }));
+}
+
+/** Người dùng chưa kích hoạt (đủ 7 ngày, chưa tạo / tham gia nhóm) và không hoạt động 30 ngày (tài khoản ≥ 30 ngày tuổi). */
+export function userHealth({ users = [], journey = [], biz = [], now = Date.now() }) {
+  const log = activityLog(journey, biz);
+  const act30 = activeIn(log, now - 30 * DAY, now + 1);
+  const joined = new Map();
+  for (const e of biz) if ((e.eventName === "group_created" || e.eventName === "workspace_joined") && e.userId) { const t = ms(e.occurredAt); if (!joined.has(e.userId) || t < joined.get(e.userId)) joined.set(e.userId, t); }
+  const notActivated = users.filter(u => u.createdAt && ms(u.createdAt) + 7 * DAY <= now && !(joined.has(u.id) && joined.get(u.id) <= ms(u.createdAt) + 7 * DAY));
+  const inactive30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now && !act30.has(u.id));
+  const returned = users.filter(u => { const ts = log.filter(([x]) => x === u.id).map(([, t]) => t).sort((a, b) => a - b); for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] >= 14 * DAY && ts[i] >= now - 30 * DAY) return true; return false; });
+  return { notActivated, inactive30, returned };
+}
+
+/** Tính năng: [id, tên, khu vực, sự kiện bắt đầu, sự kiện hoàn tất, sự kiện lỗi, nguồn]. Không có sự kiện bắt đầu → không tính tỷ lệ hoàn thành. */
+export const FEATURES = [
+  ["signup", "Đăng ký", "Chung", ["signup_open"], ["signup_ok"], ["signup_fail"], "journey"],
+  ["login", "Đăng nhập", "Chung", ["login_open"], ["login_ok"], ["login_fail"], "journey"],
+  ["group_create", "Tạo nhóm", "Education", [], ["group_create"], ["group_fail"], "journey"],
+  ["group_join", "Vào nhóm bằng mã", "Education", [], ["group_join", "group_join_request"], [], "journey"],
+  ["task_create", "Tạo công việc", "Education", [], ["task_create"], [], "journey"],
+  ["task_assigned", "Giao việc", "Mọi không gian", [], ["task_assigned"], [], "biz"],
+  ["task_handed_over", "Bàn giao", "Mọi không gian", [], ["task_handed_over"], [], "biz"],
+  ["task_approved", "Duyệt bàn giao", "Mọi không gian", [], ["task_approved"], [], "biz"],
+  ["rescue", "Rescue", "Education", ["rescue_detail"], ["rescue_done"], [], "journey"],
+  ["upgrade", "Nâng cấp gói", "Bảng giá", ["checkout_start"], ["pay_ok"], [], "journey"],
+  ["feedback", "Góp ý / báo lỗi", "Chung", [], ["feedback"], [], "journey"]
+];
+
+/** 6 chỉ số cho mỗi tính năng: người dùng duy nhất, lượt dùng, hoàn thành, lỗi, tỷ lệ hoàn thành / bắt đầu, tỷ lệ quay lại dùng. */
+export function featureUsage({ journey = [], biz = [], from, to }) {
+  const J = journey.filter(e => e.at >= from && e.at < to);
+  const B = biz.filter(e => e.occurredAt >= from && e.occurredAt < to).map(e => ({ e: e.eventName, uid: e.userId, at: e.occurredAt }));
+  return FEATURES.map(([id, name, area, start, done, fail, src]) => {
+    const L = src === "biz" ? B : J;
+    const pick = names => L.filter(e => names.includes(e.e));
+    const S = pick(start), D = pick(done), F = pick(fail);
+    const usedBy = new Set([...S, ...D].map(e => e.uid || `s:${e.sid}`));
+    const daysBy = {}; [...S, ...D].forEach(e => { const k = e.uid || `s:${e.sid}`; (daysBy[k] ||= new Set()).add(e.at.slice(0, 10)); });
+    const back = Object.values(daysBy).filter(s => s.size >= 2).length;
+    return {
+      id, name, area, src,
+      users: usedBy.size, uses: S.length || D.length, done: D.length, errors: fail.length ? F.length : null,
+      completion: start.length ? (S.length ? pct(Math.min(D.length, S.length), S.length) : null) : undefined,
+      returning: usedBy.size ? pct(back, usedBy.size) : null
+    };
+  });
+}
+
+/** Hành trình bỏ dở theo đặc tả. Hành trình chưa có sự kiện bắt đầu → "Chưa đo" kèm sự kiện còn thiếu. */
+export const DROP_JOURNEYS = [
+  ["signup", "Đăng ký", [["Mở đăng ký", ["signup_open"]], ["Đăng ký thành công", ["signup_ok"], ["signup_fail"]], ["Vào trang chính", ["dashboard"]]]],
+  ["login", "Đăng nhập", [["Mở đăng nhập", ["login_open"]], ["Đăng nhập thành công", ["login_ok"], ["login_fail"]], ["Vào trang chính", ["dashboard"]]]],
+  ["workspace", "Tạo workspace", null, "Chưa ghi sự kiện mở biểu mẫu tạo nhóm (group_create_open) – chỉ có sự kiện tạo xong"],
+  ["invite", "Mời thành viên", null, "Chưa ghi sự kiện tạo / gửi lời mời và người nhận chấp nhận (invite_sent, invite_accepted)"],
+  ["assign", "Giao việc", null, "Chưa ghi sự kiện mở biểu mẫu giao việc (assign_open) – chỉ có việc đã giao"],
+  ["handover", "Bàn giao", null, "Chưa ghi sự kiện bắt đầu bàn giao (handover_started) – chỉ có bàn giao đã gửi"],
+  ["payment", "Thanh toán", [["Xem bảng giá", ["pricing_view"]], ["Chọn gói", ["plan_pick"]], ["Tạo mã QR", ["checkout_qr"]], ["Thanh toán thành công", ["pay_ok"]]]]
+];
+export function dropoffs(journey, { from, to }) {
+  const ev = journey.filter(e => e.at >= from && e.at < to);
+  return DROP_JOURNEYS.map(([id, name, steps, missing]) => {
+    if (!steps) return { id, name, measured: false, why: missing };
+    const st = funnel(ev, { steps }, 24);
+    if (!st[0].reached) return { id, name, measured: false, why: `Chưa có sự kiện bắt đầu “${steps[0][0]}” trong kỳ` };
+    let worst = null;
+    for (let i = 0; i < st.length - 1; i++) { const lost = st[i].reached ? Math.round(((st[i].reached - st[i + 1].reached) / st[i].reached) * 100) : 0; if (!worst || lost > worst.lost) worst = { at: `${st[i].label} → ${st[i + 1].label}`, lost }; }
+    const done = st[st.length - 1].reached;
+    return { id, name, measured: true, start: st[0].reached, done, drop: Math.round(((st[0].reached - done) / st[0].reached) * 100), worst };
+  });
+}
+
+/** 08 – Gói & tài chính. Doanh thu chỉ tính từ đơn đã thanh toán thật (không suy ra từ bảng giá / gói tặng). */
+export function finance({ groups = [], plans = {}, effectivePlan, orders = null, payments = null, from, now = Date.now() }) {
+  const byPlan = { free: 0, plus: 0, pro: 0 };
+  for (const g of groups) byPlan[effectivePlan(plans[g.bid]).tier] = (byPlan[effectivePlan(plans[g.bid]).tier] || 0) + 1;
+  if (!orders) return { byPlan, upgrades: null, mrr: null, failed: null, noAccess: true };
+  const paid = orders.filter(o => o.status === "paid" && o.paidAt);
+  const upgrades = paid.filter(o => o.paidAt >= from).length;
+  const mrr = Math.round(paid.filter(o => ms(o.paidAt) + (o.months || 1) * 30 * DAY > now).reduce((s, o) => s + (o.paidAmount || o.amount || 0) / (o.months || 1), 0));
+  const failed = (payments || []).filter(p => (p.at || "") >= from && ["underpaid", "unmatched"].includes(p.result)).length;
+  return { byPlan, upgrades, mrr: paid.length ? mrr : null, paidCount: paid.length, failed };
+}
+
+/**
+ * 09 – Sức khỏe hệ thống. status: ok | warn | bad | nomon (không có kết nối giám sát / chưa đủ dữ liệu) | none (chưa triển khai).
+ * Không bao giờ mặc định xanh cho thứ chưa kiểm tra.
+ */
+export function healthRows({ journey = [], svc = {}, sync = null, payEnabled = false, now = Date.now() }) {
+  const d1 = journey.filter(e => ms(e.at) > now - DAY);
+  const n = name => d1.filter(e => e.e === name).length;
+  const rows = [];
+  const authTry = n("login_ok") + n("login_fail") + n("signup_ok") + n("signup_fail"), authFail = n("login_fail") + n("signup_fail");
+  const codes = Object.entries(d1.filter(e => /^(login|signup)_fail$/.test(e.e)).reduce((m, e) => { m[e.err || "?"] = (m[e.err || "?"] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([c, k]) => `${c} (${k})`).join(", ");
+  const fr = authTry ? authFail / authTry : null;
+  rows.push(["auth", "Firebase Auth", fr == null ? "nomon" : fr > 0.2 ? "bad" : fr > 0.05 ? "warn" : "ok", fr == null ? "Chưa có lượt đăng nhập / đăng ký trong 24 giờ để đánh giá" : `Thất bại ${Math.round(fr * 100)}% (${authFail}/${authTry}) trong 24 giờ${codes ? ` · mã lỗi: ${codes}` : ""}`]);
+  const fsErr = n("fs_error"), meaningful = d1.filter(e => !PASSIVE.has(e.e)).length;
+  rows.push(["firestore", "Firestore", !meaningful && !fsErr ? "nomon" : fsErr >= 20 ? "bad" : fsErr >= 3 ? "warn" : "ok", `${fsErr} lỗi lưu / bị từ chối quyền trong 24 giờ · độ trễ và mức sử dụng: chưa kết nối Google Cloud Monitoring`]);
+  rows.push(["functions", "Cloud Functions", "none", "ONTA không dùng Cloud Functions – máy chủ chạy trên Vercel Functions"]);
+  const api = ["users", "pay", "mail"].map(k => svc[k]);
+  rows.push(["vercel", "Vercel (API máy chủ)", api.some(v => v === undefined) ? "nomon" : api.includes("bad") ? "bad" : "ok", api.some(v => v === undefined) ? "Đang kiểm tra các API…" : `${api.filter(v => v !== "bad").length}/3 API phản hồi · trạng thái deploy: chưa kết nối Vercel API`]);
+  const js = d1.filter(e => e.e === "js_error"), jsS = new Set(js.map(e => e.sid)).size;
+  rows.push(["frontend", "Frontend", !d1.length ? "nomon" : js.length >= 20 || jsS >= 5 ? "bad" : js.length ? "warn" : "ok", !d1.length ? "Chưa có lượt truy cập trong 24 giờ" : `${js.length} lỗi JavaScript · ${jsS} phiên bị ảnh hưởng (24 giờ) · hiệu năng trang: chưa đo`]);
+  const lastJ = journey.reduce((m, e) => (e.at > m ? e.at : m), "");
+  const syncAge = sync?.at ? (now - ms(sync.at)) / 3600000 : null;
+  rows.push(["analytics", "Analytics", syncAge == null ? "bad" : syncAge > 24 ? "warn" : "ok", `${syncAge == null ? "Sự kiện nghiệp vụ chưa đồng bộ" : `Đồng bộ nghiệp vụ ${syncAge < 1 ? "dưới 1 giờ" : `${Math.round(syncAge)} giờ`} trước`} · sự kiện trình duyệt gần nhất: ${lastJ ? new Date(lastJ).toLocaleString("vi-VN") : "chưa có"}`]);
+  rows.push(["payment", "Thanh toán (SePay)", !payEnabled ? "none" : svc.pay === undefined ? "nomon" : svc.pay === "ok" ? "ok" : svc.pay === "warn" ? "warn" : "bad", !payEnabled ? "Chưa bật thanh toán tự động trên web" : svc.pay === "ok" ? "Webhook sẵn sàng nhận giao dịch" : "Webhook chưa cấu hình đủ hoặc không phản hồi"]);
+  rows.push(["notify", "Thông báo (email nhắc việc)", svc.mail === undefined ? "nomon" : svc.mail === "ok" ? "ok" : svc.mail === "warn" ? "warn" : "bad", svc.mail === "ok" ? "Đã cấu hình gửi email · số gửi thành công / thất bại xem ở mục Cấu hình" : "Email nhắc việc chưa cấu hình đủ hoặc không phản hồi"]);
+  return rows.map(([k, name, status, detail]) => ({ k, name, status, detail }));
+}
+export const HEALTH_LABEL = { ok: "Hoạt động ổn định", warn: "Cảnh báo", bad: "Sự cố", nomon: "Không có kết nối giám sát", none: "Chưa triển khai" };
+
+/** 05 – Action Center: việc Admin cần xử lý, chỉ hiện khi có dấu hiệu thật. */
+export function actionItems({ users = [], biz = [], journey = [], sync = null, feedback = [], payments = null, plansExpiring = 0, logs = [], authCount = null, now = Date.now() }) {
+  const out = [];
+  const add = (key, level, title, tag, count, cause, impact, tab) => out.push({ key, level, title, tag, count, cause, impact, tab });
+  const signupEv = biz.filter(e => e.eventName === "signup_completed").length;
+  const base = authCount ?? signupEv;
+  if (sync && Math.abs(users.length - base) > 0) add("signup_mismatch", "warn", "Chênh lệch sự kiện đăng ký", "Cần đối soát", Math.abs(users.length - base), `Hồ sơ người dùng (${users.length}) khác ${authCount != null ? "tài khoản Firebase Auth" : "sự kiện đăng ký"} (${base}).`, "Số đăng ký mới và tổng tài khoản có thể lệch giữa các màn hình.", "data");
+  const d1 = journey.filter(e => ms(e.at) > now - DAY);
+  const errs = d1.filter(e => e.e === "js_error" || e.e === "fs_error");
+  if (errs.length) add("errors_24h", errs.length >= 10 ? "bad" : "warn", "Lỗi API hoặc thao tác thất bại", "Điều tra", errs.length, `${errs.filter(e => e.e === "js_error").length} lỗi giao diện, ${errs.filter(e => e.e === "fs_error").length} lỗi lưu dữ liệu trong 24 giờ.`, `${new Set(errs.map(e => e.sid)).size} phiên bị ảnh hưởng.`, "monitor");
+  const lf = d1.filter(e => e.e === "login_fail").length;
+  if (lf >= 5) add("login_fail", lf >= 20 ? "bad" : "warn", "Đăng nhập thất bại tăng", "An ninh", lf, `${lf} lần đăng nhập thất bại trong 24 giờ.`, "Có thể là người dùng quên mật khẩu hoặc thử mật khẩu hàng loạt.", "security");
+  const open = feedback.filter(f => f.status === "open" && !f.assignee);
+  if (open.length) add("tickets_unassigned", open.length >= 5 ? "bad" : "warn", "Ticket hỗ trợ chưa có người phụ trách", "Cần phân công", open.length, `${open.length} góp ý / báo lỗi đang mở chưa ai nhận.`, "Người dùng chờ phản hồi.", "support");
+  const sk = Object.values(sync?.skipped || {}).reduce((s, n) => s + n, 0);
+  if (sk) add("skipped_events", "info", "Sự kiện thiếu thời điểm gốc", "Chất lượng dữ liệu", sk, "Bản ghi cũ thiếu thời điểm / người thực hiện nên không dựng được sự kiện (không tạo thời điểm giả).", "Một số chỉ số lịch sử (vd kích hoạt) thiếu mẫu.", "data");
+  if (!sync) add("sync_missing", "bad", "Sự kiện nghiệp vụ chưa đồng bộ", "Dữ liệu", 1, "Chưa có lần đồng bộ nào thành công.", "Các KPI nghiệp vụ hiển thị “Chưa đo được”.", "data");
+  else if (now - ms(sync.at) > DAY) add("sync_stale", "warn", "Đồng bộ nghiệp vụ đã cũ", "Dữ liệu", Math.round((now - ms(sync.at)) / 3600000), `Lần đồng bộ gần nhất cách đây ${Math.round((now - ms(sync.at)) / 3600000)} giờ.`, "Số liệu Tổng quan chưa phản ánh hoạt động mới.", "data");
+  if (payments) { const bad = payments.filter(p => ms(p.at) > now - 7 * DAY && ["underpaid", "unmatched"].includes(p.result)); if (bad.length) add("payments", "bad", "Giao dịch cần đối soát", "Thanh toán", bad.length, "Chuyển thiếu hoặc không khớp mã đơn trong 7 ngày.", "Khách đã chuyển tiền nhưng chưa được bật gói.", "billing"); }
+  if (plansExpiring) add("plans_expiring", "info", "Gói sắp hết hạn", "Gia hạn", plansExpiring, "Nhóm trả phí hết hạn trong ≤ 7 ngày.", "Nhóm có thể mất tính năng Plus / Pro.", "billing");
+  const den = logs.filter(l => l.action === "denied" && ms(l.at) > now - 7 * DAY);
+  if (den.length) add("denied", "bad", "Thao tác admin bị từ chối", "Bảo mật", den.length, "Có admin thử thao tác vượt quyền vai trò.", "Xem Audit Log để xác minh.", "security");
+  const rank = { bad: 0, warn: 1, info: 2 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level]);
+}
+
+/** Danh mục sự kiện (Event Registry): nguồn, độ tin cậy, mô tả. */
+export const REGISTRY_BIZ = {
+  signup_completed: "Tài khoản tạo trên Firebase Authentication", group_created: "Nhóm / workspace được tạo", workspace_joined: "Thành viên vào nhóm (có thời điểm tham gia)",
+  task_assigned: "Việc được giao cho người phụ trách", task_handed_over: "Một lần bàn giao (nộp) việc", task_approved: "Bàn giao được duyệt",
+  task_changes_requested: "Bàn giao bị yêu cầu sửa", rescue_opened: "Hồ sơ Rescue mở", rescue_resolved: "Hồ sơ Rescue xử lý xong"
+};
+/** Danh sách sự kiện tối thiểu của đặc tả → sự kiện ONTA đang ghi (hoặc chưa ghi). */
+export const SPEC_EVENTS = [
+  ["Truy cập", [["page_view", "page"], ["session_started", "visit"], ["session_ended", "presence: state=ended"]]],
+  ["Đăng ký", [["signup_started", "signup_open"], ["signup_completed", "signup_ok + bizEvents"], ["signup_failed", "signup_fail"]]],
+  ["Đăng nhập", [["login_started", "login_open"], ["login_success", "login_ok"], ["login_failed", "login_fail"], ["logout", "logout"]]],
+  ["Workspace", [["workspace_created", "bizEvents group_created"], ["workspace_joined", "bizEvents workspace_joined"]]],
+  ["Công việc", [["task_created", "task_create"], ["task_assigned", "bizEvents task_assigned"], ["task_handed_over", "bizEvents task_handed_over"]]],
+  ["Phê duyệt", [["task_approved", "bizEvents task_approved"], ["task_revision_requested", "bizEvents task_changes_requested"]]],
+  ["Rescue", [["rescue_opened", "bizEvents rescue_opened"], ["rescue_action_selected", "rescue_option"], ["rescue_resolved", "bizEvents rescue_resolved"]]],
+  ["Thanh toán", [["upgrade_started", "checkout_start"], ["payment_succeeded", "pay_ok + payments (webhook)"], ["payment_failed", "payments: underpaid / unmatched"]]],
+  ["Hệ thống", [["app_error", "js_error"], ["api_error", "fs_error"], ["notification_failed", ""]]],
+  ["Admin", [["admin_login", "adminLogs admin_login"], ["admin_action", "adminLogs"], ["permission_changed", "adminLogs permission_changed"]]]
+];
+
+/** Chất lượng dữ liệu: mỗi kiểm tra có trạng thái ok | warn | bad | na và chi tiết. */
+export function dataQuality({ journey = [], biz = [], users = [], authCount = null, sync = null, now = Date.now() }) {
+  const ids = new Set(users.map(u => u.id));
+  const bad = journey.filter(e => !Number.isFinite(ms(e.at)));
+  const future = journey.filter(e => ms(e.at) > now + 5 * 60000);
+  const ghost = journey.filter(e => e.uid && !ids.has(e.uid));
+  const keyOf = e => `${e.sid}|${e.e}|${e.at}|${e.path || ""}|${e.meta || ""}`;
+  const seen = new Set(); let dup = 0; for (const e of journey) { const k = keyOf(e); if (seen.has(k)) dup++; else seen.add(k); }
+  const bizBad = biz.filter(e => !e.eventId || !e.eventName || !e.userId || !Number.isFinite(ms(e.occurredAt)) || e.schemaVersion == null || !e.source);
+  const bizUnknown = biz.filter(e => !BIZ_EVENTS.includes(e.eventName));
+  const sk = Object.values(sync?.skipped || {}).reduce((s, n) => s + n, 0);
+  const signupEv = biz.filter(e => e.eventName === "signup_completed").length;
+  const c = (k, name, status, detail) => ({ k, name, status, detail });
+  return [
+    c("recon", "Đối soát tài khoản", authCount == null ? "na" : authCount === users.length && users.length === signupEv ? "ok" : "warn", `Firebase Auth: ${authCount ?? "chưa lấy được"} · hồ sơ Firestore: ${users.length} · sự kiện đăng ký: ${signupEv}`),
+    c("sync", "Độ mới sự kiện nghiệp vụ", !sync ? "bad" : now - ms(sync.at) > DAY ? "warn" : "ok", sync ? `Đồng bộ lúc ${new Date(sync.at).toLocaleString("vi-VN")} · quét ${sync.scanned}, mới ${sync.created}, đã có ${sync.existing}` : "Chưa đồng bộ lần nào"),
+    c("skipped", "Bản ghi không dựng được", sk ? "warn" : sync ? "ok" : "na", sk ? `${sk} bản ghi thiếu thời điểm / người thực hiện – không tạo thời điểm giả` : "Không có"),
+    c("biz_schema", "Sự kiện nghiệp vụ đúng định dạng", bizBad.length || bizUnknown.length ? "bad" : biz.length ? "ok" : "na", `${biz.length} sự kiện · thiếu trường bắt buộc: ${bizBad.length} · tên lạ: ${bizUnknown.length}`),
+    c("time", "Thời điểm hợp lệ (trình duyệt)", bad.length || future.length ? "warn" : journey.length ? "ok" : "na", `${bad.length} sai định dạng · ${future.length} ở tương lai (> 5 phút, đồng hồ máy người dùng lệch)`),
+    c("dup", "Sự kiện trình duyệt trùng lặp", dup ? "warn" : journey.length ? "ok" : "na", `${dup} bản ghi trùng hoàn toàn (cùng phiên, sự kiện, thời điểm, trang)`),
+    c("ghost", "Sự kiện của tài khoản không còn", ghost.length ? "warn" : journey.length ? "ok" : "na", `${ghost.length} sự kiện gắn UID không có hồ sơ (tài khoản đã xoá hoặc chưa tạo hồ sơ)`)
+  ];
+}

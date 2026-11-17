@@ -583,7 +583,7 @@ export const backend = {
   // ---------- Gói dịch vụ & quản trị ----------
   // admins/{uid}: chỉ tạo trong Firebase Console. billing/{billingWorkspaceId}: gói của nhóm, chỉ admin ghi. adminLogs: nhật ký.
   watchAdmin(userId, cb) {
-    return onSnapshot(doc(fs, "admins", userId), snap => cb(snap.exists()), () => cb(false));
+    return onSnapshot(doc(fs, "admins", userId), snap => cb(snap.exists() ? { ...(snap.data() || {}) } : false), () => cb(false));
   },
   watchGroupPlan(bid, cb) {
     return onSnapshot(doc(fs, "billing", bid), snap => cb(snap.exists() ? snap.data() : null), () => cb(null));
@@ -610,6 +610,11 @@ export const backend = {
   async logEvent(e) { await addDoc(collection(fs, "events"), e); },
   // ---------- Admin Control Center: hành trình người dùng, góp ý, cấu hình vận hành ----------
   async logJourney(e) { await addDoc(collection(fs, "journey"), e); },
+  /** Live Monitor: heartbeat của phiên này (ghi đè cả bản ghi, chỉ trường cho phép). */
+  async savePresence(d) { await setDoc(doc(fs, "presence", d.sid), d); },
+  adminWatchPresence(sinceIso, cb, onErr) {
+    return onSnapshot(query(collection(fs, "presence"), where("lastAt", ">=", sinceIso), orderBy("lastAt", "desc"), limit(2000)), snap => cb(snap.docs.map(d => d.data())), e => { cb([]); onErr?.(e); });
+  },
   /** Thao tác tài khoản qua máy chủ (Admin SDK): list | disable | enable | revoke. Máy chủ tự kiểm tra quyền admin. */
   async adminUserAction(action, uid, extra = {}) {
     const token = await auth.currentUser?.getIdToken();
@@ -624,6 +629,9 @@ export const backend = {
     const snap = await guard(getDocs(query(collection(fs, "bizEvents"), where("occurredAt", ">=", sinceIso), orderBy("occurredAt", "desc"), limit(max))));
     return snap.docs.map(d => d.data());
   },
+  async adminGetActions() { const s = await guard(getDoc(doc(fs, "adminConfig", "actions"))); return s.exists() ? s.data() : {}; },
+  async adminSetAction(key, v) { await guard(setDoc(doc(fs, "adminConfig", "actions"), { [key]: v }, { merge: true })); },
+  adminWatchJourney(n, cb) { return onSnapshot(query(collection(fs, "journey"), orderBy("at", "desc"), limit(n)), s => cb(s.docs.map(d => d.data())), () => cb([])); },
   async adminGetAnalytics() { const s = await guard(getDoc(doc(fs, "adminConfig", "analytics"))); return s.exists() ? s.data() : {}; },
   async adminSetAnalytics(patch) { await guard(setDoc(doc(fs, "adminConfig", "analytics"), patch, { merge: true })); },
   async adminListJourney(sinceIso, max = 20000) {
