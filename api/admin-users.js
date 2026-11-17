@@ -1,8 +1,10 @@
 // Admin Control Center – thao tác tài khoản Firebase Auth trên máy chủ. Trình duyệt KHÔNG tự quản lý tài khoản người khác.
-// POST { action: "list" | "disable" | "enable" | "revoke" | "purge", uid?, confirm? }
+// POST { action: "list" | "disable" | "enable" | "revoke" | "purge" | "bizsync", uid?, confirm? }
 // kèm header Authorization: Bearer <Firebase ID token của admin>. Máy chủ xác minh token, kiểm tra quyền admin, thực hiện, ghi adminLogs.
 // Gọi thẳng Identity Toolkit REST bằng khoá dịch vụ (FIREBASE_SERVICE_ACCOUNT) – không dùng firebase-admin/auth
 // (thư viện jose dạng ESM không chạy được trên Node 20 của Vercel).
+import { deriveEvents } from "../src/lib/bizMetrics.js";
+
 const OWNER_UIDS = ["gmXrJXEAmchTTgce1PQILmLV4lN2"]; // phải khớp src/lib/plans.js
 
 let ctx;
@@ -91,6 +93,37 @@ export default async function handler(req, res) {
       }
       await log("all", "Toàn bộ dữ liệu", "purge", `Làm trắng dữ liệu: ${done.collections} nhóm dữ liệu, ${done.accounts} tài khoản đã xoá; giữ tài khoản chủ sở hữu và cấu hình`);
       return res.status(200).json({ ok: true, ...done });
+    }
+
+    // Sự kiện nghiệp vụ: dựng từ dữ liệu thật (tài khoản, nhóm, việc, bàn giao, duyệt, Rescue) – chạy lại không sinh trùng.
+    if (action === "bizsync") {
+      const users = (await listAll()).map(u => ({ uid: u.localId, email: u.email || "", createdAt: u.createdAt ? new Date(Number(u.createdAt)).toISOString() : "" }));
+      const projects = (await db.collection("projects").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const tasks = {};
+      for (const p of projects) tasks[p.id] = (await db.collection("projects").doc(p.id).collection("tasks").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const workspaces = (await db.collection("workspaces").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const items = {};
+      for (const w of workspaces) items[w.id] = (await db.collection("workspaces").doc(w.id).collection("items").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const { events, skipped } = deriveEvents({ users, projects, tasks, workspaces, items });
+      const cfgRef = db.collection("adminConfig").doc("analytics");
+      const cfg = (await cfgRef.get()).data() || {};
+      const firstSyncAt = cfg.firstSyncAt || new Date().toISOString();
+      let created = 0, existing = 0;
+      for (let i = 0; i < events.length; i += 300) {
+        const chunk = events.slice(i, i + 300);
+        const refs = chunk.map(e => db.collection("bizEvents").doc(e.eventId.replace(/\//g, "_")));
+        const snaps = await db.getAll(...refs);
+        const batch = db.batch();
+        snaps.forEach((s, k) => {
+          if (s.exists) { existing++; return; }
+          created++;
+          batch.set(refs[k], { ...chunk[k], source: chunk[k].occurredAt < firstSyncAt ? "backfill" : "live", syncedAt: new Date().toISOString() });
+        });
+        await batch.commit();
+      }
+      const result = { at: new Date().toISOString(), scanned: events.length, created, existing, skipped, by: caller.uid };
+      await cfgRef.set({ firstSyncAt, lastSync: result }, { merge: true });
+      return res.status(200).json({ ok: true, ...result });
     }
 
     if (!uid || typeof uid !== "string") return res.status(400).json({ error: "Thiếu uid" });

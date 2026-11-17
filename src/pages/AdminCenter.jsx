@@ -38,7 +38,7 @@ function Chart({ data, keys, height = 180, type = "line", unit = "" }) {
 }
 
 // ===================== 01. Tổng quan =====================
-export function OverviewSection({ events, users, extra, days, setDays, since }) {
+export function OverviewSection({ events, users, extra, days, setDays, since, embedded = false }) {
   const now = Date.now();
   const o = useMemo(() => overview(events, users, days, now, extra), [events, users, days, extra]); // eslint-disable-line react-hooks/exhaustive-deps
   const series = useMemo(() => dailySeries(events, users, Math.min(days, 30), now), [events, users, days]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,7 +47,8 @@ export function OverviewSection({ events, users, extra, days, setDays, since }) 
   const fmt = k => (k.value == null ? "—" : k.money ? vnd(k.value) : `${k.value.toLocaleString("vi-VN")}${k.unit || ""}`);
   return (
     <>
-      <div className="cc-h"><div><h1>Tổng quan ONTA</h1><p>Tình hình hoạt động nền tảng · dữ liệu thật{since ? ` · bắt đầu đo từ ${formatDateTime(since)}` : ""}</p></div><Period days={days} setDays={setDays} /></div>
+      {embedded ? <p className="cc-note">Các chỉ số dưới đây tính từ sự kiện trình duyệt (journey){since ? `, bắt đầu đo từ ${formatDateTime(since)}` : ""}. DAU tính theo 24 giờ gần nhất; MRR tính theo tháng – không theo bộ lọc {days} ngày.</p>
+        : <div className="cc-h"><div><h1>Tổng quan ONTA</h1><p>Tình hình hoạt động nền tảng · dữ liệu thật{since ? ` · bắt đầu đo từ ${formatDateTime(since)}` : ""}</p></div><Period days={days} setDays={setDays} /></div>}
       <div className="cc-kpis">
         {o.kpis.map(k => {
           const better = k.change == null || k.change === 0 ? "" : (k.change > 0) === (k.good === "up") ? "up" : "down";

@@ -195,3 +195,10 @@ export function excludeUsers(events, uids) {
   const sids = new Set(events.filter(e => e.uid && ids.has(e.uid) && e.sid).map(e => e.sid));
   return events.filter(e => !(e.uid && ids.has(e.uid)) && !(e.sid && sids.has(e.sid)));
 }
+
+/** Ngược với excludeUsers: chỉ giữ hoạt động (kể cả phần ẩn danh cùng phiên) của các tài khoản trong danh sách. */
+export function onlyUsers(events, uids) {
+  const ids = new Set(uids);
+  const sids = new Set(events.filter(e => e.uid && ids.has(e.uid) && e.sid).map(e => e.sid));
+  return events.filter(e => (e.uid && ids.has(e.uid)) || (e.sid && sids.has(e.sid)));
+}

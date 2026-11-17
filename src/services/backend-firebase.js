@@ -283,7 +283,7 @@ export const backend = {
     try {
       await updateDoc(doc(fs, "projects", projectId), {
         memberIds: arrayUnion(user.id),
-        [`members.${user.id}`]: { name: user.name, email: user.email, role },
+        [`members.${user.id}`]: { name: user.name, email: user.email, role, joinedAt: nowIso() },
         lastJoinCode: code
       });
       const snap = await getDoc(doc(fs, "projects", projectId));
@@ -321,7 +321,7 @@ export const backend = {
     const batch = writeBatch(fs);
     batch.update(doc(fs, "projects", projectId), {
       memberIds: arrayUnion(req.uid),
-      [`members.${req.uid}`]: { name: req.name, email: req.email, role: req.role === "teacher" ? "teacher" : "member" },
+      [`members.${req.uid}`]: { name: req.name, email: req.email, role: req.role === "teacher" ? "teacher" : "member", joinedAt: nowIso() },
       updatedAt: nowIso()
     });
     batch.delete(doc(fs, "projects", projectId, "joinRequests", req.uid));
@@ -417,7 +417,7 @@ export const backend = {
     if (!inv.exists()) throw new Error("Mã mời không đúng hoặc đã được đổi.");
     const { workspaceId } = inv.data();
     try {
-      await updateDoc(doc(fs, "workspaces", workspaceId), { memberIds: arrayUnion(user.id), [`members.${user.id}`]: { name: user.name, email: user.email, role: "member" }, lastJoinCode: code });
+      await updateDoc(doc(fs, "workspaces", workspaceId), { memberIds: arrayUnion(user.id), [`members.${user.id}`]: { name: user.name, email: user.email, role: "member", joinedAt: nowIso() }, lastJoinCode: code });
       return { id: workspaceId };
     } catch (e) {
       if (e?.code !== "permission-denied") throw friendly(e);
@@ -446,7 +446,7 @@ export const backend = {
   },
   async approveWsJoin(wsId, req) {
     const batch = writeBatch(fs);
-    batch.update(doc(fs, "workspaces", wsId), { memberIds: arrayUnion(req.uid), [`members.${req.uid}`]: { name: req.name, email: req.email, role: "member" }, updatedAt: nowIso() });
+    batch.update(doc(fs, "workspaces", wsId), { memberIds: arrayUnion(req.uid), [`members.${req.uid}`]: { name: req.name, email: req.email, role: "member", joinedAt: nowIso() }, updatedAt: nowIso() });
     batch.delete(doc(fs, "workspaces", wsId, "joinRequests", req.uid));
     await guard(batch.commit());
   },
@@ -618,6 +618,14 @@ export const backend = {
     if (!r.ok) throw new Error(j.error || "Máy chủ không xử lý được yêu cầu");
     return j;
   },
+  /** Dựng sự kiện nghiệp vụ trên máy chủ từ dữ liệu thật (chạy lại không trùng). */
+  async adminBizSync() { return this.adminUserAction("bizsync", ""); },
+  async adminListBizEvents(sinceIso, max = 20000) {
+    const snap = await guard(getDocs(query(collection(fs, "bizEvents"), where("occurredAt", ">=", sinceIso), orderBy("occurredAt", "desc"), limit(max))));
+    return snap.docs.map(d => d.data());
+  },
+  async adminGetAnalytics() { const s = await guard(getDoc(doc(fs, "adminConfig", "analytics"))); return s.exists() ? s.data() : {}; },
+  async adminSetAnalytics(patch) { await guard(setDoc(doc(fs, "adminConfig", "analytics"), patch, { merge: true })); },
   async adminListJourney(sinceIso, max = 20000) {
     const snap = await guard(getDocs(query(collection(fs, "journey"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(max))));
     return snap.docs.map(withId);

@@ -5,7 +5,9 @@ import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face, Sheet } from "../spaces/shared.jsx";
 import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS, OWNER_UIDS } from "../lib/plans.js";
-import { excludeUsers } from "../lib/journey.js";
+import { excludeUsers, onlyUsers } from "../lib/journey.js";
+import { segmenter, bySegment } from "../lib/bizMetrics.js";
+import { BizOverview, ClassifyCard, SEGMENTS } from "./AdminBiz.jsx";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
@@ -218,7 +220,10 @@ export default function AdminPage() {
   const [days, setDays] = useState(30);
   const [journey, setJourney] = useState(null);
   const [gEvents, setGEvents] = useState([]);
-  const [hideAdmin, setHideAdmin] = useState(true);
+  const [seg, setSeg] = useState("real"); // Người dùng thực | Nội bộ & thử nghiệm | Tất cả – chỉ lọc khi xem, không xoá dữ liệu
+  const [biz, setBiz] = useState(null);
+  const [analytics, setAnalytics] = useState({});
+  const [syncing, setSyncing] = useState(false);
   const [data, setData] = useState(null);
   const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
@@ -235,8 +240,22 @@ export default function AdminPage() {
       const since = new Date(Date.now() - 180 * 86400000).toISOString();
       backend.adminListJourney?.(since).then(setJourney, () => setJourney([]));
       backend.adminListEvents?.(new Date(Date.now() - 90 * 86400000).toISOString()).then(setGEvents, () => setGEvents([]));
+      const cfg = (await (backend.adminGetAnalytics ? backend.adminGetAnalytics() : Promise.resolve({})).catch(() => ({}))) || {};
+      setAnalytics(cfg);
+      // Đồng bộ sự kiện nghiệp vụ nếu lần gần nhất đã hơn 10 phút (máy chủ dựng lại từ dữ liệu thật, không sinh trùng)
+      const stale = !cfg.lastSync || Date.now() - Date.parse(cfg.lastSync.at) > 10 * 60000;
+      if (stale && backend.adminBizSync) {
+        try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); } catch (e) { setError(`Chưa đồng bộ được sự kiện nghiệp vụ: ${e?.message || "lỗi máy chủ"}`); }
+      }
+      backend.adminListBizEvents?.(new Date(Date.now() - 400 * 86400000).toISOString()).then(setBiz, () => setBiz([]));
     } catch (e) { setError(e?.message || "Không tải được dữ liệu."); }
   }, [backend]);
+  const resync = async () => {
+    setSyncing(true);
+    try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); setBiz(await backend.adminListBizEvents(new Date(Date.now() - 400 * 86400000).toISOString())); notify(`Đã đồng bộ: ${r.created} sự kiện mới, ${r.existing} đã có – không sinh trùng`, "success"); }
+    catch (e) { notify(e?.message || "Không đồng bộ được", "error"); } finally { setSyncing(false); }
+  };
+  const saveAnalytics = async patch => { await backend.adminSetAnalytics(patch); setAnalytics(a => ({ ...a, ...patch })); };
   useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
 
   const stats = useMemo(() => (data ? groupStats(data.groups, data.plans) : null), [data]);
@@ -266,11 +285,17 @@ export default function AdminPage() {
   const go = t => { setQ(""); navigate(`/admin?tab=${t}`, { replace: true }); };
   // Mặc định không đếm hoạt động của admin (chủ sở hữu + người đang xem) để báo cáo chỉ phản ánh người dùng thật
   const adminIds = [...OWNER_UIDS, user.id];
-  const ev = hideAdmin ? excludeUsers(journey || [], adminIds) : journey || [];
-  const gEv = hideAdmin ? gEvents.filter(e => !adminIds.includes(e.uid)) : gEvents;
+  const segm = segmenter({ internalUsers: analytics.internalUsers, testGroups: analytics.testGroups, users: (users || []).map(u => ({ uid: u.id, email: u.email })), autoInternal: adminIds });
+  const internalIds = [...segm.internal];
+  const ev = seg === "all" ? journey || [] : seg === "internal" ? onlyUsers(journey || [], internalIds) : excludeUsers(journey || [], internalIds);
+  const gEv = bySegment(gEvents, seg, e => segm.internal.has(e.uid) || segm.test.has(`project_${e.pid}`));
+  const usersSeg = bySegment(users || [], seg, u => segm.internal.has(u.id));
+  const bizSeg = bySegment(biz || [], seg, segm.isInternalEvent);
+  const segLabel = SEGMENTS.find(s => s[0] === seg)[1];
+  const autoWhy = u => (OWNER_UIDS.includes(u.id) ? "chủ sở hữu" : u.id === user.id ? "admin đang đăng nhập" : /@uniplan-test\.dev$/i.test(u.email || "") ? "email thử nghiệm" : "");
   const extra = data ? { activeGroups: activity(gEv, Date.now()).activeGroups7, mrr: business(data.groups, data.plans, effectivePlan, undefined, new Date().toISOString().slice(0, 10)).mrr } : {};
   const since = ev.length ? ev.reduce((m, e) => (e.at < m ? e.at : m), ev[0].at) : "";
-  const loading = !data || !users || journey === null;
+  const loading = !data || !users || journey === null || biz === null;
   const groupsTable = (
     <>
       <div className="ad-tools">
@@ -310,12 +335,19 @@ export default function AdminPage() {
       </aside>
       <main className="cc-main">
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
-        <label className="cc-hideadmin"><input type="checkbox" checked={hideAdmin} onChange={e => setHideAdmin(e.target.checked)} /> Không tính hoạt động của admin vào số liệu</label>
+        <div className="cc-seg" role="group" aria-label="Tập dữ liệu">
+          <small>Tập dữ liệu:</small>{SEGMENTS.map(([id, t]) => <button key={id} className={seg === id ? "on" : ""} onClick={() => setSeg(id)}>{t}</button>)}
+          <em>{seg === "real" ? `đã loại ${segm.internal.size} người nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "chỉ người nội bộ & nhóm thử nghiệm" : "toàn bộ dữ liệu"} · đánh dấu ở mục 08 Cài đặt</em>
+        </div>
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
-            {tab === "overview" && <OverviewSection events={ev} users={users} extra={extra} days={days} setDays={setDays} since={since} />}
-            {tab === "journey" && <JourneySection events={ev} users={users} days={days} setDays={setDays} />}
+            {tab === "overview" && (
+              <BizOverview bizEvents={bizSeg} days={days} setDays={setDays} segLabel={segLabel} sync={analytics.lastSync} onSync={resync} syncing={syncing} users={usersSeg} journeyCount={ev.filter(e => Date.parse(e.at) >= Date.now() - days * 86400000).length}>
+                <OverviewSection embedded events={ev} users={usersSeg} extra={extra} days={days} setDays={setDays} since={since} />
+              </BizOverview>
+            )}
+            {tab === "journey" && <JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} />}
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
             {tab === "users" && <UsersSection users={users} groups={data.groups} plans={data.plans} events={ev} me={user} />}
             {tab === "spaces" && (
@@ -340,7 +372,7 @@ export default function AdminPage() {
               </>
             )}
             {tab === "monitor" && <MonitorSection events={ev} logs={logs} />}
-            {tab === "settings" && <SettingsSection><h2 className="cc-h2">Hệ thống email nhắc việc</h2><NudgeAdmin /></SettingsSection>}
+            {tab === "settings" && <SettingsSection><ClassifyCard users={users} groups={data.groups} cfg={analytics} auto={autoWhy} onSave={saveAnalytics} /><h2 className="cc-h2">Hệ thống email nhắc việc</h2><NudgeAdmin /></SettingsSection>}
             {tab === "support" && <SupportSection events={ev} users={users} />}
             {tab === "reports" && (
               <ReportsSection events={ev} users={users} groups={data.groups} plans={data.plans}>

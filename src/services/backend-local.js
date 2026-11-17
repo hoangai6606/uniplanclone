@@ -8,6 +8,7 @@ import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
 import { decideJoin } from "../lib/joinGate.js";
+import { deriveEvents } from "../lib/bizMetrics.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
 const SESSION_KEY = "uniplan_demo_session";
@@ -352,7 +353,7 @@ export const backend = {
       return { projectId: p.id, pending: true, role: invite.role, code };
     }
     p.memberIds.push(user.id);
-    p.members[user.id] = { name: user.name, email: user.email, role: invite.role };
+    p.members[user.id] = { name: user.name, email: user.email, role: invite.role, joinedAt: nowIso() };
     persist();
     return { projectId: p.id, name: p.name, role: invite.role };
   },
@@ -367,7 +368,7 @@ export const backend = {
   async approveJoin(projectId, req) {
     const p = requireProject(projectId);
     if (!p.memberIds.includes(req.uid)) p.memberIds.push(req.uid);
-    p.members[req.uid] = { name: req.name, email: req.email, role: req.role === "teacher" ? "teacher" : "member" };
+    p.members[req.uid] = { name: req.name, email: req.email, role: req.role === "teacher" ? "teacher" : "member", joinedAt: nowIso() };
     delete db.joinRequests[projectId][req.uid];
     persist();
   },
@@ -467,7 +468,7 @@ export const backend = {
     const d = decideJoin(w, user.id, w && { projectId: id, role: "member" }, reqs[user.id]);
     if (d.kind === "error") throw new Error(d.msg.replace(/nhóm trưởng/g, "chủ không gian").replace(/Nhóm/g, "Không gian").replace(/nhóm/g, "không gian"));
     if (d.kind === "request") { reqs[user.id] = { name: user.name, email: user.email, code, at: nowIso() }; persist(); return { id, pending: true, code }; }
-    w.memberIds.push(user.id); w.members[user.id] = { name: user.name, email: user.email, role: "member" };
+    w.memberIds.push(user.id); w.members[user.id] = { name: user.name, email: user.email, role: "member", joinedAt: nowIso() };
     persist(); return { id };
   },
   async checkWsJoinRequest(user, wsId) {
@@ -481,7 +482,7 @@ export const backend = {
   async approveWsJoin(wsId, req) {
     const w = db.workspaces[wsId];
     if (!w.memberIds.includes(req.uid)) w.memberIds.push(req.uid);
-    w.members[req.uid] = { name: req.name, email: req.email, role: "member" };
+    w.members[req.uid] = { name: req.name, email: req.email, role: "member", joinedAt: nowIso() };
     delete db.wsJoinRequests[wsId][req.uid]; persist();
   },
   async rejectWsJoin(wsId, uid) { if (db.wsJoinRequests?.[wsId]) delete db.wsJoinRequests[wsId][uid]; persist(); },
@@ -553,6 +554,25 @@ export const backend = {
     persist(); return { ok: true };
   },
   async logJourney(e) { ensureAdmin(); db.journey.push(clone(e)); if (db.journey.length > 8000) db.journey.splice(0, db.journey.length - 8000); persist(); },
+  async adminBizSync() {
+    ensureAdmin(); ensureWs();
+    const users = Object.values(db.users).map(u => ({ uid: u.id, email: u.email, createdAt: u.createdAt }));
+    const projects = Object.values(db.projects);
+    const tasks = Object.fromEntries(projects.map(p => [p.id, Object.values(db.tasks[p.id] || {})]));
+    const workspaces = Object.values(db.workspaces || {});
+    const items = Object.fromEntries(workspaces.map(w => [w.id, Object.values(db.wsItems[w.id] || {})]));
+    const { events, skipped } = deriveEvents({ users, projects, tasks, workspaces, items });
+    db.bizEvents ||= {}; db.analytics ||= {};
+    const firstSyncAt = db.analytics.firstSyncAt || nowIso();
+    let created = 0, existing = 0;
+    for (const e of events) { if (db.bizEvents[e.eventId]) { existing++; continue; } created++; db.bizEvents[e.eventId] = { ...e, source: e.occurredAt < firstSyncAt ? "backfill" : "live", syncedAt: nowIso() }; }
+    const result = { at: nowIso(), scanned: events.length, created, existing, skipped };
+    db.analytics = { ...db.analytics, firstSyncAt, lastSync: result };
+    persist(); return { ok: true, ...result };
+  },
+  async adminListBizEvents(sinceIso) { ensureAdmin(); return clone(Object.values(db.bizEvents || {}).filter(e => e.occurredAt >= sinceIso)); },
+  async adminGetAnalytics() { ensureAdmin(); return clone(db.analytics || {}); },
+  async adminSetAnalytics(patch) { ensureAdmin(); db.analytics = { ...(db.analytics || {}), ...clone(patch) }; persist(); },
   async adminListJourney(sinceIso) { ensureAdmin(); await delay(); return clone(db.journey.filter(e => e.at >= sinceIso)); },
   async sendFeedback(f) { ensureAdmin(); db.feedback.unshift({ ...clone(f), id: uid("fb"), status: "open", at: nowIso() }); persist(); },
   async adminListFeedback() { ensureAdmin(); return clone(db.feedback); },
