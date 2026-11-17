@@ -424,11 +424,15 @@ service cloud.firestore {
         allow create: if isWsMember(wid) && (
           (!recordKind(request.resource.data.get('kind', ''))
             && request.resource.data.get('kind', '') != 'workflow'
+            && request.resource.data.get('kind', '') != 'change'
             && (request.resource.data.get('mode', 'quick') != 'managed'
                 || (wsPlanActive(wid) && request.resource.data.stepIdx == 0 && request.resource.data.get('level', 0) == 0
                     && request.resource.data.get('approverId', '') == ''
                     && request.resource.data.assigneeId == request.resource.data.flow.steps[0].ownerId)))
           || (request.resource.data.get('kind', '') == 'workflow' && isMgr() && wsPlanActive(wid))
+          // Kiểm soát thay đổi (Pro): thành viên đề xuất, đứng tên mình, trạng thái chờ duyệt
+          || (request.resource.data.get('kind', '') == 'change' && wsProActive(wid)
+              && request.resource.data.by == request.auth.uid && request.resource.data.status == 'pending')
           || (request.resource.data.kind == 'event' && request.resource.data.by == request.auth.uid)
           || (request.resource.data.kind == 'deliverable' && request.resource.data.by == request.auth.uid
               && get(itemPath(request.resource.data.issueId)).data.assigneeId == request.auth.uid)
@@ -444,8 +448,15 @@ service cloud.firestore {
           && !recordKind(resource.data.get('kind', ''))
           && request.resource.data.get('kind', '') == resource.data.get('kind', '')
           && (resource.data.get('kind', '') != 'workflow' || (isMgr() && wsPlanActive(wid)))
+          // Đề xuất thay đổi: chỉ chủ workspace quyết định 1 lần; không sửa nội dung đề xuất
+          && (resource.data.get('kind', '') != 'change'
+              || (isMgr() && resource.data.status == 'pending'
+                  && request.resource.data.status in ['approved', 'rejected']
+                  && request.resource.data.decidedBy == request.auth.uid
+                  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedBy', 'decidedAt', 'decisionNote', 'updatedAt'])))
           && (resource.data.get('kind', '') != 'issue' || issueUpdateOk(resource.data, request.resource.data));
         allow delete: if isWsMember(wid) && !recordKind(resource.data.get('kind', ''))
+          && resource.data.get('kind', '') != 'change'
           && (resource.data.get('kind', '') != 'workflow' || isMgr());
       }
 
@@ -473,6 +484,11 @@ service cloud.firestore {
     function wsPlanActive(wid) {
       return exists(/databases/$(database)/documents/billing/$("workspace_" + wid))
         && get(/databases/$(database)/documents/billing/$("workspace_" + wid)).data.tier in ["plus", "pro"]
+        && get(/databases/$(database)/documents/billing/$("workspace_" + wid)).data.untilMs > request.time.toMillis();
+    }
+    function wsProActive(wid) {
+      return exists(/databases/$(database)/documents/billing/$("workspace_" + wid))
+        && get(/databases/$(database)/documents/billing/$("workspace_" + wid)).data.tier == "pro"
         && get(/databases/$(database)/documents/billing/$("workspace_" + wid)).data.untilMs > request.time.toMillis();
     }
     function formOk(d) {

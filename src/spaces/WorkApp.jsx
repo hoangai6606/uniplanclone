@@ -18,6 +18,7 @@ import { MODES, modeOf, moveCheck, dueChange, approverIdOf, limitsOf } from "../
 import { useApp } from "../context/AppContext.jsx";
 import { startFlow } from "../lib/workflow.js";
 import WorkFlowStudio from "./WorkFlowStudio.jsx";
+import WorkCommand from "./WorkCommand.jsx";
 import { uid } from "../lib/utils.js";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
@@ -98,6 +99,7 @@ function IssueForm({ w, initial, onClose, tier = "free" }) {
           <label><span>Dự án</span><select value={f.projectId} onChange={set("projectId")}><option value="">Không thuộc dự án</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label><span>Hạn</span><input type="date" value={f.due} onChange={set("due")} /></label>
           <label><span>Giờ (tuỳ chọn)</span><input type="time" value={f.dueTime || ""} onChange={set("dueTime")} /></label>
+          <label><span>Ước lượng (giờ công)</span><input type="number" min="0" max="500" step="0.5" value={f.estimate || ""} onChange={set("estimate")} placeholder="VD: 6" /></label>
           {!mg && <label><span>Người duyệt</span><select value={f.approverId || ""} onChange={set("approverId")}><option value="">Chủ workspace</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         </div>
         {editing && mg && <p className="wt-mute">Việc theo quy trình: người phụ trách, người duyệt và trạng thái do quy trình tự chuyển theo từng bước.</p>}
@@ -173,12 +175,24 @@ export function ProjectForm({ w, initial, onClose }) {
   const depts = [...new Set(w.items.filter(i => i.kind === "project").map(p => (p.dept || "").trim()).filter(Boolean))];
   return (
     <Sheet title={f.id ? "Sửa dự án" : "Dự án mới"} onClose={onClose} className="w-theme">
-      <form className="w-form" onSubmit={async e => { e.preventDefault(); if (f.id) { const { id, kind, createdAt, by, ...patch } = f; await w.update(id, patch, "Đã lưu dự án"); } else await w.add({ kind: "project", ...f }, "Đã tạo dự án"); onClose(); }}>
+      <form className="w-form" onSubmit={async e => { e.preventDefault(); f.milestones = (f.milestones || []).filter(m => m.name.trim() && m.date).map(m => ({ ...m, name: m.name.trim() })); if (f.id) { const { id, kind, createdAt, by, ...patch } = f; await w.update(id, patch, "Đã lưu dự án"); } else await w.add({ kind: "project", ...f }, "Đã tạo dự án"); onClose(); }}>
         <input className="w-title-in" required autoFocus value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Tên dự án – VD: Chiến dịch 11/11" />
         <div className="w-props">
           <label><span>Phòng ban</span><input list="wx-depts" value={f.dept || ""} onChange={e => setF({ ...f, dept: e.target.value })} placeholder="VD: Marketing" /><datalist id="wx-depts">{depts.map(d => <option key={d} value={d} />)}</datalist></label>
           <label><span>Hạn</span><input type="date" value={f.due || ""} onChange={e => setF({ ...f, due: e.target.value })} /></label>
           <label><span>Màu</span><div className="w-colors">{PCOLORS.map(c => <button type="button" key={c} className={c === f.color ? "on" : ""} style={{ background: c }} onClick={() => setF({ ...f, color: c })} />)}</div></label>
+        </div>
+        <div className="wp-ms">
+          <span>Mốc dự án</span>
+          {(f.milestones || []).map((m, k) => (
+            <div key={k} className="wp-ms-row">
+              <input type="checkbox" checked={!!m.done} onChange={e => setF({ ...f, milestones: f.milestones.map((x, j) => (j === k ? { ...x, done: e.target.checked } : x)) })} aria-label="Đã đạt" />
+              <input value={m.name} onChange={e => setF({ ...f, milestones: f.milestones.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)) })} placeholder="Tên mốc – VD: Duyệt concept" />
+              <input type="date" value={m.date} onChange={e => setF({ ...f, milestones: f.milestones.map((x, j) => (j === k ? { ...x, date: e.target.value } : x)) })} />
+              <button type="button" className="w-btn ghost" onClick={() => setF({ ...f, milestones: f.milestones.filter((_, j) => j !== k) })} aria-label="Xoá mốc">×</button>
+            </div>
+          ))}
+          <button type="button" className="w-btn ghost" onClick={() => setF({ ...f, milestones: [...(f.milestones || []), { name: "", date: "", done: false }] })}>＋ Thêm mốc</button>
         </div>
         <div className="w-form-foot"><span /><button type="button" className="w-btn ghost" onClick={onClose}>Huỷ</button><button className="w-btn primary">{f.id ? "Lưu" : "Tạo dự án"}</button></div>
       </form>
@@ -220,7 +234,7 @@ export default function WorkApp() {
   const w = useWorkspace("work");
   const plan = useGroupPlan("work", w.ws?.id);
   const { query } = useRoute();
-  const VIEWS = ["home", "requests", "my", "projects", "board", "load", "reports", "standup", "team", "settings"];
+  const VIEWS = ["command", "home", "requests", "my", "projects", "board", "load", "reports", "standup", "team", "settings"];
   const view = VIEWS.includes(query.v) ? query.v : "home";
   const [open, setOpen] = useState(null);
   const [editIssue, setEditIssue] = useState(null);
@@ -280,7 +294,8 @@ export default function WorkApp() {
     ["my", "list", "Công việc của tôi", mine.length],
     ["projects", "folder", "Dự án & Quy trình"],
     ["load", "calendar", "Lịch & Nguồn lực"],
-    ["reports", "bars", "Báo cáo"]
+    ["reports", "bars", "Báo cáo"],
+    ["command", "building", "Điều hành (Pro)"]
   ];
   const NAV2 = [["settings", "gear", "Cài đặt workspace"]];
   const active = view === "board" ? "projects" : view === "team" ? "settings" : view;
@@ -369,8 +384,9 @@ export default function WorkApp() {
 
         {view === "requests" && <WorkRequests w={w} onOpen={setOpen} tier={tier.id} />}
         {view === "reports" && <WorkReports w={w} onOpen={setOpen} />}
+        {view === "command" && <WorkCommand w={w} tier={tier.id} onOpen={setOpen} onOpenProject={id => { setProj(id); go("board", `&p=${id}`); }} />}
 
-        {!["home", "requests", "reports"].includes(view) && (
+        {!["home", "requests", "reports", "command"].includes(view) && (
           <div className="wx-legacy">
             <div className="wx-head slim"><div><h1>{title}</h1></div>
               {(view === "my" || view === "projects" || (view === "board" && (query.t || "work") === "work")) && <button className="wx-btn teal" onClick={() => setOpen({})}>＋ Việc mới</button>}</div>

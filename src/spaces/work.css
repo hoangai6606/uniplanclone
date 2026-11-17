@@ -543,3 +543,53 @@
 .wk-rows button:disabled { color: #12302c; cursor: default; }
 .wk-rows span { color: #4b5d5a; }
 @media (max-width: 640px) { .wk-detail dl { grid-template-columns: 1fr; } }
+
+/* Điều hành (Pro) */
+.wc-body { display: grid; gap: 12px; }
+.wc-list { display: grid; gap: 10px; }
+.wc-proj, .wc-change, .wc-conf { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid #e2ebe9; border-radius: 14px; background: #fff; }
+.wc-proj-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.wc-proj-h small { color: #6b7f7c; }
+.wc-proj-h .w-btn { margin-left: auto; }
+.wc-tag { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.wc-tag.ok { background: #e8f7ef; color: #11744a; } .wc-tag.warn { background: #fff4e5; color: #9a5b00; } .wc-tag.bad { background: #fdecea; color: #b42318; } .wc-tag.mute { background: #f2f5f5; color: #4b5d5a; }
+.wc-bar { height: 7px; border-radius: 99px; background: #e6eeec; overflow: hidden; } .wc-bar i { display: block; height: 100%; background: #0f7d71; }
+.wc-meta { margin: 0; color: #4b5d5a; font-size: 13px; }
+.wc-ms { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wc-ms li { display: grid; padding: 4px 9px; border-radius: 9px; background: #eef6f4; font-size: 12.5px; font-weight: 700; }
+.wc-ms li small { font-weight: 500; color: #6b7f7c; }
+.wc-ms li.done { background: #e8f7ef; color: #11744a; } .wc-ms li.late { background: #fdecea; color: #b42318; }
+.wc-why { margin: 0; padding-left: 18px; color: #8a5300; font-size: 13px; }
+.wc-cap { display: grid; gap: 0; border: 1px solid #e2ebe9; border-radius: 12px; overflow: auto; }
+.wc-cap-row, .wc-dept-row { display: grid; grid-template-columns: minmax(160px, 1.6fr) 90px repeat(4, minmax(80px, 1fr)); gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid #edf2f1; font-size: 13px; min-width: 620px; }
+.wc-dept-row { grid-template-columns: minmax(140px, 1.5fr) repeat(5, minmax(60px, .7fr)) minmax(120px, 1.1fr); }
+.wc-cap-h { border-top: 0; background: #f6f9f8; color: #6b7f7c; font-weight: 700; font-size: 12px; }
+.wc-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .wc-who small { width: 100%; color: #9a5b00; font-size: 11.5px; }
+.wc-cap-row input { width: 56px; padding: 4px 6px; border: 1px solid #d8e2e0; border-radius: 8px; font: inherit; }
+.wc-cap-row .over { color: #b42318; font-weight: 800; } .wc-cap-row .near { color: #9a5b00; }
+.wc-dept-row .bad { color: #b42318; font-weight: 800; }
+.wc-h4 { margin: 8px 0 0; font-size: 14.5px; }
+.wc-conf.multi { border-color: #f5c2bc; background: #fff7f6; }
+.wc-conf ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.wc-conf small { color: #6b7f7c; }
+.wc-attn { margin: 0; font-size: 13.5px; }
+.wc-row-end { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.wc-row-end .wt-mute { margin-right: auto; }
+.wc-form { display: grid; gap: 8px; padding: 14px; border: 1px solid #b9e3dd; background: #f3fbfa; border-radius: 14px; }
+.wc-form textarea, .wc-form input, .wc-form select { padding: 8px 10px; border: 1px solid #d8e2e0; border-radius: 10px; font: inherit; background: #fff; color: #12302c; }
+.wc-form .w-props { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.wc-form label { display: grid; gap: 4px; font-size: 12.5px; color: #4b5d5a; }
+.wc-impact { padding: 9px 12px; border-radius: 10px; background: #fff8ec; border: 1px solid #f3c98b; font-size: 13px; }
+.wc-impact ul { margin: 4px 0 0; padding-left: 18px; }
+.wc-change.approved { border-color: #b7e4cb; } .wc-change.rejected { opacity: .8; }
+.wc-change p { margin: 0; font-size: 13.5px; }
+.wp-ms { display: grid; gap: 6px; }
+.wp-ms > span { font-size: 12.5px; color: #5d716e; }
+.wp-ms-row { display: grid; grid-template-columns: 22px 1fr 150px 36px; gap: 6px; align-items: center; }
+.wp-ms-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #0f7d71; }
+.wc .w-btn { padding: 7px 14px; border: 0; border-radius: 10px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.wc .w-btn.primary { color: #fff; background: #0f7d71; }
+.wc .w-btn.ghost { color: #1f3d39; background: #eef4f3; }
+.wc .w-btn.ghost.wt-bad { color: #b42318 !important; background: #fdecea; }
+.wc .w-btn:disabled { opacity: .55; cursor: default; }
+.wc .w-link { padding: 0; border: 0; background: none; color: #0f7d71; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
