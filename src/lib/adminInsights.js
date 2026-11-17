@@ -231,9 +231,10 @@ export function healthRows({ journey = [], svc = {}, sync = null, payEnabled = f
 export const HEALTH_LABEL = { ok: "Hoạt động ổn định", warn: "Cảnh báo", bad: "Sự cố", nomon: "Không có kết nối giám sát", none: "Chưa triển khai" };
 
 /** 05 – Action Center: việc Admin cần xử lý, chỉ hiện khi có dấu hiệu thật. */
-export function actionItems({ users = [], biz = [], journey = [], sync = null, feedback = [], payments = null, plansExpiring = 0, logs = [], authCount = null, now = Date.now() }) {
+export function actionItems({ users = [], biz = [], journey = [], sync = null, feedback = [], payments = null, plansExpiring = 0, logs = [], authCount = null, p1Errors = 0, now = Date.now() }) {
   const out = [];
   const add = (key, level, title, tag, count, cause, impact, tab) => out.push({ key, level, title, tag, count, cause, impact, tab });
+  if (p1Errors) add("errors_p1", "bad", "Lỗi P1 chưa xử lý", "Trung tâm lỗi", p1Errors, "Lỗi ảnh hưởng ≥ 5 phiên trong 24 giờ, chưa được đánh dấu đã sửa.", "Nhiều người dùng đang gặp lỗi cùng lúc.", "errors");
   const signupEv = biz.filter(e => e.eventName === "signup_completed").length;
   const base = authCount ?? signupEv;
   if (sync && Math.abs(users.length - base) > 0) add("signup_mismatch", "warn", "Chênh lệch sự kiện đăng ký", "Cần đối soát", Math.abs(users.length - base), `Hồ sơ người dùng (${users.length}) khác ${authCount != null ? "tài khoản Firebase Auth" : "sự kiện đăng ký"} (${base}).`, "Số đăng ký mới và tổng tài khoản có thể lệch giữa các màn hình.", "data");

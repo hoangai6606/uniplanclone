@@ -629,6 +629,8 @@ export const backend = {
     const snap = await guard(getDocs(query(collection(fs, "bizEvents"), where("occurredAt", ">=", sinceIso), orderBy("occurredAt", "desc"), limit(max))));
     return snap.docs.map(d => d.data());
   },
+  async adminGetErrorStates() { const s = await guard(getDoc(doc(fs, "adminConfig", "errors"))); return s.exists() ? s.data() : {}; },
+  async adminSetErrorState(id, v) { await guard(setDoc(doc(fs, "adminConfig", "errors"), { [id]: v }, { merge: true })); },
   async adminGetActions() { const s = await guard(getDoc(doc(fs, "adminConfig", "actions"))); return s.exists() ? s.data() : {}; },
   async adminSetAction(key, v) { await guard(setDoc(doc(fs, "adminConfig", "actions"), { [key]: v }, { merge: true })); },
   adminWatchJourney(n, cb) { return onSnapshot(query(collection(fs, "journey"), orderBy("at", "desc"), limit(n)), s => cb(s.docs.map(d => d.data())), () => cb([])); },

@@ -15,6 +15,8 @@ import { JourneySection, BehaviorSection, SpacesSection, MonitorSection, Setting
 import { ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
 import { actionItems } from "../lib/adminInsights.js";
 import { UsersCenter, RetentionSection, GlobalSearch } from "./AdminUsers.jsx";
+import { ErrorCenter, ReleasesSection, errorState } from "./AdminOps.jsx";
+import { groupErrors, versionStats } from "../lib/errorCenter.js";
 import { can, ROLES } from "../lib/adminRoles.js";
 import "./admin-center.css";
 
@@ -24,7 +26,7 @@ const MENU = [
   ["2. NGƯỜI DÙNG", [["users", "2.1", "Quản lý tài khoản", "Hồ sơ, trạng thái, hành trình"]]],
   ["3. PHÂN TÍCH SỬ DỤNG", [["behavior", "3.1", "Truy cập & nguồn", "Trang, nguồn, thiết bị, lỗi"], ["journey", "3.2", "Hành trình & phễu", "Phễu chuyển đổi, điểm bỏ dở"], ["features", "3.3", "Hành vi & tính năng", "Tính năng nào tạo giá trị"], ["retention", "3.4", "Giữ chân & rời bỏ", "Cohort D1/D7/D30, churn"]]],
   ["4. KHÁCH HÀNG & KINH DOANH", [["spaces", "4.1", "Workspace", "Education, Work và Family"], ["billing", "4.2", "Gói đăng ký & thanh toán", "Gói, giao dịch, MRR"], ["support", "4.3", "Hỗ trợ khách hàng", "Góp ý, báo lỗi, ticket"]]],
-  ["5. KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & lỗi", "Dịch vụ, lỗi giao diện / dữ liệu"]]],
+  ["5. KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & dịch vụ", "Trạng thái dịch vụ, lỗi theo loại"], ["errors", "5.2", "Trung tâm lỗi", "Mã lỗi, ưu tiên, người phụ trách"], ["releases", "5.3", "Triển khai & phiên bản", "Lỗi trước / sau mỗi lần deploy"]]],
   ["6. BẢO MẬT", [["security", "6.1", "Quyền Admin & Audit Log", "Phân quyền, an ninh, nhật ký"]]],
   ["8. DỮ LIỆU & HỆ THỐNG", [["data", "8.1", "Chất lượng dữ liệu", "Danh mục sự kiện, backfill"], ["settings", "8.2", "Cấu hình", "Bảo trì, phân loại nội bộ, email"], ["reports", "8.3", "Báo cáo & xuất dữ liệu", "CSV theo quyền"]]]
 ];
@@ -234,6 +236,7 @@ export default function AdminPage() {
   const [authCount, setAuthCount] = useState(null);
   const [tick, setTick] = useState(0);
   const svc = useServiceHealth();
+  const [errStates, setErrStates] = useState({});
   const [days, setDays] = useState(30);
   const [journey, setJourney] = useState(null);
   const [gEvents, setGEvents] = useState([]);
@@ -278,6 +281,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!isAdmin || !adminRole) return;
     backend.adminListFeedback?.().then(setFeedback, () => setFeedback([]));
+    backend.adminGetErrorStates?.().then(setErrStates, () => setErrStates({}));
     backend.adminUserAction?.("list").then(r => setAuthCount((r.users || []).length), () => setAuthCount(null));
     if (can(adminRole, "revenue", adminGrants)) { backend.adminListOrders?.().then(setOrders, () => setOrders([])); backend.adminListPayments?.().then(setPayments, () => setPayments([])); }
     // Nhật ký: mỗi phiên trình duyệt ghi một lần "admin_login"
@@ -331,7 +335,9 @@ export default function AdminPage() {
   const keepJourney = e => { const internal = (e.uid && segm.internal.has(e.uid)) || internalSids.has(e.sid); return seg === "all" ? true : seg === "internal" ? internal : !internal; };
   const segInfo = seg === "real" ? `Người dùng thực · đã loại ${segm.internal.size} tài khoản nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "Chỉ nội bộ & thử nghiệm" : "Tất cả dữ liệu (gồm nội bộ)";
   const groupsSeg = data ? bySegment(data.groups, seg, g => segm.test.has(g.bid)) : [];
-  const acts = data ? actionItems({ users: usersSeg, biz: bizSeg, journey: ev, sync: analytics.lastSync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs: logs || [], authCount: seg === "all" ? authCount : null, now: Date.now() }) : [];
+  const errGroups = groupErrors(ev);
+  const p1Errors = errGroups.filter(g => { const s = errorState(g, errStates); return s.priority === "P1" && !["fixed", "ignored"].includes(s.status); }).length;
+  const acts = data ? actionItems({ p1Errors, users: usersSeg, biz: bizSeg, journey: ev, sync: analytics.lastSync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs: logs || [], authCount: seg === "all" ? authCount : null, now: Date.now() }) : [];
   const loading = !data || !users || journey === null || biz === null;
   const groupsTable = (
     <>
@@ -389,6 +395,8 @@ export default function AdminPage() {
                 feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} setDays={setDays} segInfo={segInfo}
                 onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} />
             )}
+            {tab === "errors" && <ErrorCenter groups={errGroups} states={errStates} journey={ev} canEdit={["super", "ops"].includes(adminRole)} onSave={async (id, v) => { try { await backend.adminSetErrorState(id, v); setErrStates(s => ({ ...s, [id]: v })); notify("Đã lưu", "success"); } catch (e) { notify(e.message, "error"); } }} />}
+            {tab === "releases" && <ReleasesSection stats={versionStats(ev, errGroups)} />}
             {tab === "live" && <LiveMonitor presence={presence} keepSession={keepSession} go={go} tick={tick} />}
             {tab === "actions" && <ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} />}
             {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setDays} />}

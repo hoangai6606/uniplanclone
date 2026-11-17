@@ -3,6 +3,8 @@
 // nhãn nút (data-track), mã lỗi. KHÔNG ghi nội dung bài, tên nhóm, mật khẩu, token, email.
 import { areaOf, featureOf, deviceOf, browserOf, HEARTBEAT_MS, IDLE_STOP_MS } from "./live.js";
 
+/* global __APP_VERSION__ */
+export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
 let sink = null;
 let presenceSink = null;
 let uid = "";
@@ -53,7 +55,7 @@ function send(ev) {
 export function track(e, opts = {}) {
   if (typeof window === "undefined") return;
   if (opts.onceKey) { const k = `${e}:${opts.onceKey}`; if (once.has(k)) return; once.add(k); }
-  const ev = { e, sid: sid(), at: new Date().toISOString(), dev: devNow(), src: SRC };
+  const ev = { e, sid: sid(), at: new Date().toISOString(), dev: devNow(), src: SRC, v: APP_VERSION };
   if (uid) ev.uid = uid;
   const path = opts.path ?? (location.hash ? location.hash.slice(1) : "/");
   if (path) ev.path = cleanPath(path);

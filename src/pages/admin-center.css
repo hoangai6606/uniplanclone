@@ -157,3 +157,7 @@
 .v4-search-r button { display: grid; grid-template-columns: 90px 1fr; gap: 0 10px; width: 100%; padding: 9px 12px; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #f1f5f9; font: inherit; cursor: pointer; }
 .v4-search-r button:hover { background: #f8fafc; } .v4-search-r small { grid-row: span 2; color: #0f766e; font-weight: 800; font-size: 11.5px; padding-top: 2px; }
 .v4-search-r b { font-size: 13.5px; overflow-wrap: anywhere; } .v4-search-r span { color: #64748b; font-size: 12px; overflow-wrap: anywhere; } .v4-search-r p { margin: 0; padding: 12px; color: #64748b; }
+/* Admin V4.0 – giai đoạn 4 */
+.v4-errmsg { margin: 4px 0 12px; padding: 10px 12px; background: #fef2f2; border-radius: 10px; color: #991b1b; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.v4-spark { display: flex; gap: 6px; align-items: flex-end; height: 90px; margin-bottom: 10px; }
+.v4-spark span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; } .v4-spark i { display: block; min-height: 2px; background: #dc2626; border-radius: 4px 4px 0 0; } .v4-spark small { color: #94a3b8; font-size: 10.5px; }

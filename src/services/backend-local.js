@@ -602,6 +602,8 @@ export const backend = {
     persist(); return { ok: true, ...result };
   },
   async adminListBizEvents(sinceIso) { ensureAdmin(); return clone(Object.values(db.bizEvents || {}).filter(e => e.occurredAt >= sinceIso)); },
+  async adminGetErrorStates() { ensureAdmin(); return clone(db.errorStates || {}); },
+  async adminSetErrorState(id, v) { ensureAdmin(); needRole(["super", "ops"]); db.errorStates = { ...(db.errorStates || {}), [id]: clone(v) }; persist(); },
   async adminGetActions() { ensureAdmin(); return clone(db.adminActions || {}); },
   async adminSetAction(key, v) { ensureAdmin(); needRole(["super", "ops", "support"]); db.adminActions = { ...(db.adminActions || {}), [key]: clone(v) }; persist(); },
   adminWatchJourney(n, cb) { ensureAdmin(); return subscribe(() => db.journey.slice(-n).reverse(), cb); },
