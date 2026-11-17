@@ -18,8 +18,26 @@ import {
 } from "firebase/auth";
 import {
   getFirestore, collection, doc, query, where, orderBy, limit, onSnapshot, getDoc, setDoc,
-  updateDoc, deleteDoc, addDoc, writeBatch, arrayUnion, arrayRemove, deleteField, getDocs
+  updateDoc, deleteDoc, addDoc, writeBatch, arrayUnion, arrayRemove, deleteField, getDocs, startAfter
 } from "firebase/firestore";
+
+/**
+ * Đọc nhiều bản ghi theo trang (Firestore từ chối limit quá lớn – limit(20000) trả "invalid-argument").
+ * Mỗi trang 5.000 bản ghi, mới nhất trước, dừng khi đủ max hoặc hết dữ liệu.
+ */
+async function pagedSince(fs, col, field, sinceIso, max, map) {
+  const PAGE = 5000;
+  const out = [];
+  let last = null;
+  while (out.length < max) {
+    const parts = [collection(fs, col), where(field, ">=", sinceIso), orderBy(field, "desc"), ...(last ? [startAfter(last)] : []), limit(Math.min(PAGE, max - out.length))];
+    const snap = await guard(getDocs(query(...parts)));
+    snap.docs.forEach(d => out.push(map(d)));
+    if (snap.docs.length < PAGE) break;
+    last = snap.docs[snap.docs.length - 1];
+  }
+  return out;
+}
 import { firebaseConfig } from "./config.js";
 import { fileToBase64, splitChunks, base64ToBlob } from "../lib/fileStore.js";
 import { inviteCode, nowIso } from "../lib/utils.js";
@@ -626,8 +644,7 @@ export const backend = {
   /** Dựng sự kiện nghiệp vụ trên máy chủ từ dữ liệu thật (chạy lại không trùng). */
   async adminBizSync() { return this.adminUserAction("bizsync", ""); },
   async adminListBizEvents(sinceIso, max = 20000) {
-    const snap = await guard(getDocs(query(collection(fs, "bizEvents"), where("occurredAt", ">=", sinceIso), orderBy("occurredAt", "desc"), limit(max))));
-    return snap.docs.map(d => d.data());
+    return pagedSince(fs, "bizEvents", "occurredAt", sinceIso, max, d => d.data());
   },
   async adminGetErrorStates() { const s = await guard(getDoc(doc(fs, "adminConfig", "errors"))); return s.exists() ? s.data() : {}; },
   async adminSetErrorState(id, v) { await guard(setDoc(doc(fs, "adminConfig", "errors"), { [id]: v }, { merge: true })); },
@@ -637,8 +654,7 @@ export const backend = {
   async adminGetAnalytics() { const s = await guard(getDoc(doc(fs, "adminConfig", "analytics"))); return s.exists() ? s.data() : {}; },
   async adminSetAnalytics(patch) { await guard(setDoc(doc(fs, "adminConfig", "analytics"), patch, { merge: true })); },
   async adminListJourney(sinceIso, max = 20000) {
-    const snap = await guard(getDocs(query(collection(fs, "journey"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(max))));
-    return snap.docs.map(withId);
+    return pagedSince(fs, "journey", "at", sinceIso, max, withId);
   },
   async sendFeedback(f) { await guard(addDoc(collection(fs, "feedback"), { ...f, status: "open", at: nowIso() })); },
   async adminListFeedback() { const snap = await guard(getDocs(query(collection(fs, "feedback"), orderBy("at", "desc"), limit(500)))); return snap.docs.map(withId); },
