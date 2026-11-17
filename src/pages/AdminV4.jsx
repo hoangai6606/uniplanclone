@@ -6,6 +6,41 @@ import { formatDateTime } from "../lib/date.js";
 import { Period, Chart } from "./AdminCenter.jsx";
 import { EVENTS, LABEL } from "../lib/journey.js";
 import { BIZ_EVENTS } from "../lib/bizMetrics.js";
+import { APP_VERSION } from "../lib/tracker.js";
+
+/**
+ * Tự kiểm tra ghi nhận hoạt động trên hệ thống đang chạy: ghi 1 sự kiện thử (đứng tên admin – nội bộ, không tính vào người dùng thực)
+ * vào "journey" và "presence", rồi đọc lại. Cho biết chính xác khâu nào hỏng thay vì để màn hình trống.
+ */
+export function TrackingSelfTest() {
+  const { backend, user } = useApp();
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    const out = [];
+    const now = Date.now(), at = new Date(now).toISOString(), sid = `selftest${now.toString(36)}`;
+    const step = async (name, fn) => { try { const m = await fn(); out.push({ name, ok: true, m }); return true; } catch (e) { out.push({ name, ok: false, m: e?.code || e?.message || String(e) }); return false; } };
+    await step("Ghi sự kiện hành trình (journey)", () => backend.logJourney({ e: "click", sid, at, dev: "d", src: "direct", path: "/admin", meta: "admin_selftest", uid: user.id, v: APP_VERSION }).then(() => "Firestore chấp nhận"));
+    await step("Ghi heartbeat phiên (presence)", () => backend.savePresence?.({ sid, uid: user.id, area: "admin", page: "/admin", feature: "Admin", lastEvent: "click:admin_selftest", lastAt: at, startedAt: at, dev: "d", br: "Chrome", state: "ended" }).then(() => "Firestore chấp nhận"));
+    await step("Đọc lại sự kiện vừa ghi", async () => { const list = await backend.adminListJourney(new Date(now - 120000).toISOString(), 500); if (!list.some(e => e.sid === sid)) throw new Error("Ghi xong nhưng không đọc lại được"); return "Đọc lại được"; });
+    await step("Hoạt động thật của người dùng (7 ngày)", async () => {
+      const list = (await backend.adminListJourney(new Date(now - 7 * 86400000).toISOString(), 20000)).filter(e => !String(e.sid).startsWith("selftest") && e.uid !== user.id);
+      const signed = list.filter(e => e.uid);
+      const lastAt = list.reduce((m, e) => (e.at > m ? e.at : m), "");
+      if (!list.length) throw new Error("0 sự kiện từ người khác trong 7 ngày – nếu có người đăng ký trong 7 ngày qua thì việc ghi đang hỏng ở trình duyệt người dùng");
+      return `${list.length} sự kiện · ${new Set(list.map(e => e.sid)).size} phiên · ${new Set(signed.map(e => e.uid)).size} người đã đăng nhập · gần nhất ${formatDateTime(lastAt)}`;
+    });
+    setRes({ at, out }); setBusy(false);
+  };
+  return (
+    <section className="cc-card v4-selftest">
+      <div className="v4-sec-h"><h3>Kiểm tra ghi nhận hoạt động (trên hệ thống thật)</h3><button className="ad-btn primary" disabled={busy} onClick={run}>{busy ? "Đang kiểm tra…" : "Chạy kiểm tra"}</button></div>
+      <p className="cc-note">Ghi 1 sự kiện thử đứng tên bạn (tài khoản nội bộ – không tính vào số liệu người dùng thực), đọc lại, rồi đếm hoạt động thật của người khác trong 7 ngày. Dùng khi màn hình báo “chưa có lượt truy cập” để biết hỏng ở khâu nào.</p>
+      {res && <div className="ad-table-w"><table className="ad-table"><tbody>{res.out.map(s => <tr key={s.name}><td><b>{s.name}</b></td><td><span className={`cc-sev ${s.ok ? "ok" : "bad"}`}>{s.ok ? "Đạt" : "Lỗi"}</span></td><td>{s.m}</td></tr>)}</tbody></table><small className="cc-sub">Chạy lúc {formatDateTime(res.at)} · phiên bản {APP_VERSION}</small></div>}
+    </section>
+  );
+}
 import { AREAS, areaOf, liveSummary, featureOf, DEVICE, STATE_LABEL, dur, ONLINE_MS, HEARTBEAT_MS } from "../lib/live.js";
 import { ROLES, MATRIX, ROLE_IDS, GRANTABLE, CAPS, cellLabel } from "../lib/adminRoles.js";
 import { execKpis, usageEffect, dauWauMau, trendSeries, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, HEALTH_LABEL, actionItems, dataQuality, REGISTRY_BIZ, SPEC_EVENTS, progressMap, MILESTONES, NEXT_HINT } from "../lib/adminInsights.js";

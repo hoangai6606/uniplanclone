@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { formatDateTime } from "../lib/date.js";
 import { effectivePlan, tierOf } from "../lib/plans.js";
-import { timelineOf, eventLabel } from "../lib/journey.js";
+import { timelineOf, eventLabel, subjectsOf } from "../lib/journey.js";
 import { AREAS, DEVICE, liveSummary, STATE_LABEL, dur } from "../lib/live.js";
 import { can } from "../lib/adminRoles.js";
 import { userStatuses, USER_STATUS, cohortRetention, userHealth, workspaceStatus, searchAll, REGISTRY_BIZ } from "../lib/adminInsights.js";
@@ -38,6 +38,8 @@ export function UsersCenter({ users, groups, plans, events, biz, presence, feedb
   const em = x => (masked ? "ẩn với Analyst" : x.email);
   const groupsOf = id => groups.filter(g => (g.memberIds || []).includes(id));
   const bestPlan = id => groupsOf(id).map(g => effectivePlan(plans[g.bid]).tier).sort((a, b) => tierOf(b).rank - tierOf(a).rank)[0] || "free";
+  // Lần mở ONTA gần nhất: mọi sự kiện của người đó, kể cả chỉ xem trang (phiên được gắn tài khoản qua sự kiện "identify")
+  const seen = useMemo(() => { const m = {}; for (const [k, list] of subjectsOf(events)) if (!k.startsWith("s:") && list.length) m[k] = { at: list[list.length - 1].at, n: list.length }; return m; }, [events]);
   const errs7 = useMemo(() => { const m = {}; events.filter(e => e.uid && /error|fail/.test(e.e) && Date.parse(e.at) > Date.now() - 7 * DAY).forEach(e => { m[e.uid] = (m[e.uid] || 0) + 1; }); return m; }, [events]);
   const k = q.trim().toLowerCase();
   const rows = users.filter(u => (filter === "all" || st[u.id]?.status === filter) && (!k || (masked ? u.id : `${u.name || ""} ${u.email || ""} ${u.id}`).toLowerCase().includes(k)))
@@ -63,20 +65,21 @@ export function UsersCenter({ users, groups, plans, events, biz, presence, feedb
       </div>
       <div className="ad-table-w">
         <table className="ad-table">
-          <thead><tr><th>Tài khoản</th><th>Trạng thái</th><th>Đăng ký</th><th>Hoạt động hợp lệ gần nhất</th><th>Nhóm</th><th>Gói</th><th>Lỗi 7 ngày</th></tr></thead>
+          <thead><tr><th>Tài khoản</th><th>Trạng thái</th><th>Đăng ký</th><th>Lần mở ONTA gần nhất</th><th>Thao tác có ý nghĩa gần nhất</th><th>Nhóm</th><th>Gói</th><th>Lỗi 7 ngày</th></tr></thead>
           <tbody>
             {rows.map(x => (
               <tr key={x.id} className="cc-click" onClick={() => setSel(x.id)}>
                 <td><b>{nm(x)}</b><small className="cc-sub">{em(x)}<br /><code>{x.id}</code></small></td>
                 <td><span className={`cc-sev ${ST_CLS[st[x.id]?.status] || "info"}`}>{USER_STATUS[st[x.id]?.status] || "—"}</span></td>
                 <td>{x.createdAt ? formatDateTime(x.createdAt) : "—"}</td>
+                <td>{seen[x.id] ? <>{formatDateTime(seen[x.id].at)}<small className="cc-sub">{seen[x.id].n} sự kiện được ghi</small></> : <span className="v4-na" title="ONTA chưa ghi lần mở nào của người này (đăng ký trước khi có ghi hành trình, hoặc chưa quay lại)">Chưa ghi nhận</span>}</td>
                 <td>{st[x.id]?.lastActive ? formatDateTime(st[x.id].lastActive) : "—"}</td>
                 <td>{groupsOf(x.id).length}</td>
                 <td>{tierOf(bestPlan(x.id)).name}</td>
                 <td className={errs7[x.id] ? "cc-err" : ""}>{errs7[x.id] || 0}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="ad-empty">{users.length ? "Không có tài khoản khớp bộ lọc." : "Chưa có tài khoản trong tập dữ liệu này."}</td></tr>}
+            {!rows.length && <tr><td colSpan={8} className="ad-empty">{users.length ? "Không có tài khoản khớp bộ lọc." : "Chưa có tài khoản trong tập dữ liệu này."}</td></tr>}
           </tbody>
         </table>
       </div>

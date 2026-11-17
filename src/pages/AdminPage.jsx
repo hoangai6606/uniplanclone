@@ -12,7 +12,7 @@ import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
 import { JourneySection, BehaviorSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
-import { UsageProgress, ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
+import { TrackingSelfTest, UsageProgress, ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
 import { actionItems } from "../lib/adminInsights.js";
 import { UsersCenter, RetentionSection, GlobalSearch } from "./AdminUsers.jsx";
 import { ErrorCenter, ReleasesSection, errorState } from "./AdminOps.jsx";
@@ -248,6 +248,7 @@ export default function AdminPage() {
   const [users, setUsers] = useState(null);
   const [logs, setLogs] = useState(null);
   const [error, setError] = useState("");
+  const [srcErr, setSrcErr] = useState({});
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(null);
@@ -258,8 +259,11 @@ export default function AdminPage() {
       const [g, u, l] = await Promise.all([backend.adminListGroups(), backend.adminListUsers(), backend.adminListLogs()]);
       setData(g); setUsers(u); setLogs(l);
       const since = new Date(Date.now() - 180 * 86400000).toISOString();
-      backend.adminListJourney?.(since).then(setJourney, () => setJourney([]));
-      backend.adminListEvents?.(new Date(Date.now() - 90 * 86400000).toISOString()).then(setGEvents, () => setGEvents([]));
+      // Không nuốt lỗi đọc: nếu đọc hỏng, Admin phải thấy "đọc lỗi" chứ không hiện như "chưa có ai dùng"
+      setSrcErr({});
+      const fail = k => e => setSrcErr(s => ({ ...s, [k]: e?.code || e?.message || "lỗi không rõ" }));
+      backend.adminListJourney?.(since).then(setJourney, e => { setJourney([]); fail("journey")(e); });
+      backend.adminListEvents?.(new Date(Date.now() - 90 * 86400000).toISOString()).then(setGEvents, e => { setGEvents([]); fail("groupEvents")(e); });
       const cfg = (await (backend.adminGetAnalytics ? backend.adminGetAnalytics() : Promise.resolve({})).catch(() => ({}))) || {};
       setAnalytics(cfg);
       // Đồng bộ sự kiện nghiệp vụ nếu lần gần nhất đã hơn 10 phút (máy chủ dựng lại từ dữ liệu thật, không sinh trùng)
@@ -267,7 +271,7 @@ export default function AdminPage() {
       if (stale && backend.adminBizSync) {
         try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); } catch (e) { setError(`Chưa đồng bộ được sự kiện nghiệp vụ: ${e?.message || "lỗi máy chủ"}`); }
       }
-      backend.adminListBizEvents?.(new Date(Date.now() - 400 * 86400000).toISOString()).then(setBiz, () => setBiz([]));
+      backend.adminListBizEvents?.(new Date(Date.now() - 400 * 86400000).toISOString()).then(setBiz, e => { setBiz([]); fail("biz")(e); });
     } catch (e) { setError(e?.message || "Không tải được dữ liệu."); }
   }, [backend]);
   const resync = async () => {
@@ -388,6 +392,7 @@ export default function AdminPage() {
           <em>{seg === "real" ? `đã loại ${segm.internal.size} người nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "chỉ người nội bộ & nhóm thử nghiệm" : "toàn bộ dữ liệu"} · đánh dấu ở mục 08 Cài đặt</em>
         </div>
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
+        {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ" }[k]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && (
@@ -401,6 +406,7 @@ export default function AdminPage() {
             {tab === "actions" && <ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} />}
             {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setDays} />}
             {tab === "security" && <SecurityCenter logs={logs} journey={ev} reload={async () => setLogs(await backend.adminListLogs())} />}
+            {tab === "data" && <TrackingSelfTest />}
             {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} />}
             {tab === "journey" && <><div className="cc-h"><div><h1>Hành trình & phễu</h1><p>Mỗi người đã đi tới đâu, bao nhiêu người tới từng mốc và dừng lại ở đâu.</p></div></div><div className="v4"><UsageProgress users={usersSeg} journey={ev} biz={bizSeg} days={days} go={go} /></div><h2 className="cc-h2">Phễu chi tiết theo từng hành trình</h2><JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} /></>}
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}

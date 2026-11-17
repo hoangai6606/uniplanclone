@@ -111,6 +111,9 @@ export function setTrackedUser(id) {
   uid = next;
   // Vừa đăng nhập trong cùng phiên → gắn tài khoản cho phiên ngay (không chờ sự kiện kế tiếp)
   if (uid && pres && !pres.uid) { pres.uid = uid; pres.area = areaOf(pres.page, true); pres.feature = cut(featureOf(pres.page, pres.view), 40); writePresence(true); }
+  // Gắn phiên với tài khoản: các sự kiện ghi trước khi biết người dùng (vào web, mở trang) được Admin tính cho đúng người.
+  // Thiếu sự kiện này thì người chỉ xem trang sẽ hiện như "đã đăng nhập nhưng không có hoạt động nào".
+  if (uid && typeof window !== "undefined") track("identify", { onceKey: `${sid()}:${uid}` });
 }
 
 let installed = false;
