@@ -11,7 +11,7 @@ export const MODES = {
   managed: { id: "managed", label: "Managed Workflow", short: "Quy trình nhiều bước", tier: "plus", text: "Nhiều bước, nhiều người phụ trách, điều kiện chuyển bước và phê duyệt.", example: "Tiếp nhận brief → Viết nội dung → Thiết kế → Duyệt → Xuất bản" }
 };
 /** Việc tạo trước V3 không có mode: coi là Quick để không đổi cách làm cũ. */
-export const modeOf = i => (i?.mode === "standard" ? "standard" : "quick");
+export const modeOf = i => (i?.mode === "standard" || i?.mode === "managed" ? i.mode : "quick");
 
 export const PROGRESS = {
   backlog: "Chưa làm", todo: "Chưa làm", doing: "Đang làm", review: "Chờ duyệt", changes: "Cần sửa", done: "Hoàn thành"
@@ -41,7 +41,9 @@ export function dimensionsOf(issue, items, today) {
   const last = vs[vs.length - 1];
   const progress = PROGRESS[issue.status] || "Chưa làm";
   const blocker = issue.status === "done" || !issue.blocked ? "normal" : issue.blockHandlerId ? "handling" : "blocked";
-  const approval = !last ? (issue.status === "review" ? "pending" : "none") : last.decision ? last.decision.decision : "pending";
+  const approval = issue.mode === "managed"
+    ? ({ review: "pending", changes: "changes", done: "approved" }[issue.status] || "none")
+    : !last ? (issue.status === "review" ? "pending" : "none") : last.decision ? last.decision.decision : "pending";
   let deadline = "none";
   if (issue.due) {
     if (issue.status === "done") deadline = issue.doneAt && issue.doneAt > issue.due ? "late_done" : "ok";
@@ -59,6 +61,7 @@ export const DEADLINE_LABEL = { none: "Không có hạn", ok: "Đúng kế hoạ
 /** Kiểm tra chuyển trạng thái (kéo thả / chọn). Trả về thông báo lỗi hoặc "". */
 export function moveCheck(issue, to, uid, approverId) {
   if (to === issue.status) return "";
+  if (modeOf(issue) === "managed" && to !== "doing") return "Việc theo quy trình chuyển bước bằng nút trong chi tiết việc (Nộp kết quả bước / Duyệt).";
   if (modeOf(issue) === "standard") {
     if (to === "done" && uid !== approverId) return "Việc có bàn giao chỉ hoàn thành khi người duyệt chấp nhận bản bàn giao. Mở việc → Bàn giao kết quả.";
     if (to === "review") return "Mở việc → bấm “Bàn giao kết quả” để nộp bản bàn giao (có ghi chú, tệp / link) rồi mới chờ duyệt.";

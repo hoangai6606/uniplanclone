@@ -374,30 +374,79 @@ service cloud.firestore {
           || (issue.get('approverId', '') == '' && get(wsPath(wid)).data.ownerId == request.auth.uid);
       }
       function recordKind(k) { return k in ['deliverable', 'approval', 'event']; }
+      function isMgr() { return get(wsPath(wid)).data.ownerId == request.auth.uid; }
+      // Managed Workflow: bước hiện tại, người duyệt cấp cuối, bước không cần duyệt
+      function wfStep(r) { return r.flow.steps[r.stepIdx]; }
+      function managed(r) { return r.get('mode', 'quick') == 'managed'; }
+      function finalApprover(r) {
+        return managed(r) && wfStep(r).approvers.size() > 0
+          && r.get('approverId', '') == request.auth.uid
+          && r.get('level', 0) == wfStep(r).approvers.size() - 1
+          && wfStep(r).approvers[wfStep(r).approvers.size() - 1] == request.auth.uid;
+      }
+      function selfStep(r) { return managed(r) && wfStep(r).approvers.size() == 0 && r.assigneeId == request.auth.uid; }
+      function issueUpdateOk(o, n) {
+        return (
+          // Hoàn thành: Standard qua người duyệt; Managed qua người duyệt cấp cuối / người làm ở bước không cần duyệt
+          !(n.get('status', '') == 'done' && o.get('status', '') != 'done'
+            && ((o.get('mode', 'quick') == 'standard' && !approverOk(o))
+                || (managed(o) && !(finalApprover(o) || (selfStep(o) && o.stepIdx == o.flow.steps.size() - 1) || isMgr()))))
+          // Không tự đổi chế độ
+          && !(n.get('mode', 'quick') != o.get('mode', 'quick') && !approverOk(o) && !isMgr())
+          // Không đổi định nghĩa quy trình đã chụp
+          && (n.get('flow', null) == o.get('flow', null) || isMgr())
+          // Đổi người duyệt / cấp duyệt
+          && ((n.get('approverId', '') == o.get('approverId', '') && n.get('level', 0) == o.get('level', 0))
+              || isMgr()
+              || (!managed(o) && approverOk(o))
+              || (managed(o) && (
+                   // người làm nộp bản → cấp 1
+                   (o.assigneeId == request.auth.uid && o.get('status', '') != 'review' && n.get('level', 0) == 0
+                     && n.get('approverId', '') == wfStep(o).approvers[0])
+                   // người duyệt cấp hiện tại → cấp kế tiếp
+                   || (o.get('approverId', '') == request.auth.uid && n.get('level', 0) == o.get('level', 0) + 1
+                     && n.get('level', 0) < wfStep(o).approvers.size()
+                     && n.get('approverId', '') == wfStep(o).approvers[n.get('level', 0)])
+                   // người duyệt cấp hiện tại trả về / người duyệt cấp cuối chuyển bước
+                   || (o.get('approverId', '') == request.auth.uid && n.get('approverId', '') == '' && n.get('level', 0) == 0)
+                   // người làm ở bước không cần duyệt chuyển bước
+                   || (selfStep(o) && n.get('approverId', '') == '' && n.get('level', 0) == 0))))
+          // Chuyển bước: +1, do người duyệt cấp cuối / người làm ở bước không cần duyệt / quản lý
+          && (n.get('stepIdx', 0) == o.get('stepIdx', 0)
+              || (managed(o) && n.stepIdx == o.stepIdx + 1 && n.stepIdx < o.flow.steps.size() && (finalApprover(o) || selfStep(o) || isMgr())))
+          // Managed: người phụ trách luôn là người của bước hiện tại
+          && (!managed(o) || n.get('assigneeId', '') == o.get('assigneeId', '') || isMgr()
+              || n.assigneeId == n.flow.steps[n.stepIdx].ownerId)
+        );
+      }
       match /items/{iid} {
         allow read: if isWsMember(wid);
         allow create: if isWsMember(wid) && (
-          !recordKind(request.resource.data.get('kind', ''))
+          (!recordKind(request.resource.data.get('kind', ''))
+            && request.resource.data.get('kind', '') != 'workflow'
+            && (request.resource.data.get('mode', 'quick') != 'managed'
+                || (wsPlanActive(wid) && request.resource.data.stepIdx == 0 && request.resource.data.get('level', 0) == 0
+                    && request.resource.data.get('approverId', '') == ''
+                    && request.resource.data.assigneeId == request.resource.data.flow.steps[0].ownerId)))
+          || (request.resource.data.get('kind', '') == 'workflow' && isMgr() && wsPlanActive(wid))
           || (request.resource.data.kind == 'event' && request.resource.data.by == request.auth.uid)
           || (request.resource.data.kind == 'deliverable' && request.resource.data.by == request.auth.uid
               && get(itemPath(request.resource.data.issueId)).data.assigneeId == request.auth.uid)
           || (request.resource.data.kind == 'approval' && request.resource.data.by == request.auth.uid
               && request.resource.data.decision in ['approved', 'changes', 'rejected']
               && get(itemPath(request.resource.data.deliverableId)).data.issueId == request.resource.data.issueId
-              && approverOk(get(itemPath(request.resource.data.issueId)).data))
+              && approverOk(get(itemPath(request.resource.data.issueId)).data)
+              // Managed: đúng người duyệt cấp hiện tại (không lấy chủ workspace thay)
+              && (!managed(get(itemPath(request.resource.data.issueId)).data)
+                  || get(itemPath(request.resource.data.issueId)).data.get('approverId', '') == request.auth.uid))
         );
         allow update: if isWsMember(wid)
           && !recordKind(resource.data.get('kind', ''))
           && request.resource.data.get('kind', '') == resource.data.get('kind', '')
-          && !(resource.data.get('kind', '') == 'issue'
-               && resource.data.get('mode', 'quick') == 'standard'
-               && request.resource.data.get('status', '') == 'done'
-               && resource.data.get('status', '') != 'done'
-               && !approverOk(resource.data))
-          && !(resource.data.get('kind', '') == 'issue'
-               && request.resource.data.get('mode', 'quick') != resource.data.get('mode', 'quick')
-               && !approverOk(resource.data));
-        allow delete: if isWsMember(wid) && !recordKind(resource.data.get('kind', ''));
+          && (resource.data.get('kind', '') != 'workflow' || (isMgr() && wsPlanActive(wid)))
+          && (resource.data.get('kind', '') != 'issue' || issueUpdateOk(resource.data, request.resource.data));
+        allow delete: if isWsMember(wid) && !recordKind(resource.data.get('kind', ''))
+          && (resource.data.get('kind', '') != 'workflow' || isMgr());
       }
 
       // Yêu cầu vào Work / Family: người có mã gửi yêu cầu, chỉ chủ xem & duyệt.

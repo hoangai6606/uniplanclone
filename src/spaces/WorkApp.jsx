@@ -16,6 +16,8 @@ import { STATUSES, SMAP, PRIOS, PMAP, PREFIX, withDoneAt, Workload, Standup } fr
 import { TaskDetail, ModePicker, logEvent } from "./WorkTask.jsx";
 import { MODES, modeOf, moveCheck, dueChange, approverIdOf, limitsOf } from "../lib/workTask.js";
 import { useApp } from "../context/AppContext.jsx";
+import { startFlow } from "../lib/workflow.js";
+import WorkFlowStudio from "./WorkFlowStudio.jsx";
 import { uid } from "../lib/utils.js";
 
 const PCOLORS = ["#6366f1", "#06b6d4", "#22c55e", "#f59e0b", "#ec4899", "#ef4444"];
@@ -28,15 +30,29 @@ function Due({ due, done }) {
   return <span className={`w-due ${!done && n < 0 ? "late" : !done && n <= 1 ? "soon" : ""}`}>{shortDate(due)}</span>;
 }
 
-function IssueForm({ w, initial, onClose }) {
+function IssueForm({ w, initial, onClose, tier = "free" }) {
   const projects = w.items.filter(i => i.kind === "project");
   const { notify } = useApp();
   const editing = Boolean(initial?.id);
   const [f, setF] = useState({ title: "", status: "todo", priority: "medium", assigneeId: w.user.id, projectId: projects[0]?.id || "", due: "", desc: "", mode: editing ? modeOf(initial) : "quick", expected: "", checkText: "", ...Object.fromEntries(Object.entries(initial || {}).filter(([, v]) => v !== undefined && v !== "")) });
   const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
   const std = f.mode === "standard";
+  const mg = f.mode === "managed";
+  const wfs = w.items.filter(i => i.kind === "workflow");
+  const tpl = wfs.find(x => x.id === f.wfId) || wfs[0];
+  const managedState = !["plus", "pro"].includes(tier) ? "plus" : wfs.length ? "ok" : "empty";
   const save = async e => {
     e.preventDefault();
+    if (mg && !editing) {
+      try {
+        const seq = Math.max(0, ...w.items.filter(i => i.kind === "issue").map(i => i.seq || 0)) + 1;
+        const issue = startFlow(tpl, { kind: "issue", seq, title: f.title.trim(), expected: (f.expected || "").trim(), desc: f.desc, priority: f.priority, projectId: f.projectId, due: f.due, dueTime: f.dueTime || "", owners: f.owners || {}, createdAt: new Date().toISOString() });
+        const id = await w.add(issue, `Đã tạo ${PREFIX}-${seq} theo quy trình “${tpl.name}”`);
+        if (id) await logEvent(w, id, `tạo việc theo quy trình “${tpl.name}” (phiên bản ${tpl.version || 1})`);
+        onClose();
+      } catch (x) { notify(x?.message || "Không tạo được.", "error"); }
+      return;
+    }
     const now = new Date().toISOString();
     const stamp = x => ({ ...flowPatch(initial || {}, x, now), ...(x.blocked && !initial?.blocked ? { blockedAt: now } : {}) });
     if (std && !f.expected?.trim()) { notify("Việc có bàn giao cần ghi yêu cầu đầu ra – người duyệt sẽ đối chiếu với nó.", "error"); return; }
@@ -60,20 +76,31 @@ function IssueForm({ w, initial, onClose }) {
   return (
     <Sheet title={editing ? `${PREFIX}-${initial.seq}` : "Việc mới"} onClose={onClose} className="w-theme">
       <form className="w-form" onSubmit={save}>
-        {!editing && <ModePicker value={f.mode} onChange={mode => setF(x => ({ ...x, mode }))} />}
+        {!editing && <ModePicker value={f.mode} managed={managedState} onChange={mode => setF(x => ({ ...x, mode }))} />}
+        {mg && !editing && tpl && (
+          <div className="wfs-pick">
+            <label><span>Quy trình</span><select value={tpl.id} onChange={e => setF(x => ({ ...x, wfId: e.target.value, owners: {} }))}>{wfs.map(x => <option key={x.id} value={x.id}>{x.name} (phiên bản {x.version || 1})</option>)}</select></label>
+            {tpl.steps.map((s, i) => (
+              <label key={s.id}><span>Bước {i + 1}: {s.name}{s.approvers.length ? ` · duyệt ${s.approvers.length} cấp` : ""}</span>
+                <select value={(f.owners || {})[s.id] || s.ownerId || ""} onChange={e => setF(x => ({ ...x, owners: { ...(x.owners || {}), [s.id]: e.target.value } }))}><option value="">— Chọn người phụ trách —</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+            ))}
+          </div>
+        )}
         <input className="w-title-in" required autoFocus value={f.title} onChange={set("title")} placeholder={std ? "Tên việc – VD: Thiết kế banner chiến dịch tháng 12" : "Tên việc – VD: Cập nhật bảng giá trước 17 giờ"} />
+        {mg && !editing && <textarea value={f.expected || ""} onChange={set("expected")} placeholder="Yêu cầu đầu ra của cả quy trình (tuỳ chọn)" rows={2} />}
         {std && <textarea required value={f.expected || ""} onChange={set("expected")} placeholder="Yêu cầu đầu ra – kết quả thế nào là đạt (kích thước, định dạng, nội dung bắt buộc…)" rows={3} />}
         {std && !editing && <textarea value={f.checkText || ""} onChange={set("checkText")} placeholder={"Checklist – mỗi dòng một mục\nVD: Đúng bộ nhận diện\nĐủ 3 kích thước"} rows={3} />}
         <textarea value={f.desc} onChange={set("desc")} placeholder={std ? "Ghi chú thêm (tuỳ chọn)" : "Mô tả (tuỳ chọn)"} rows={std ? 2 : 3} />
         <div className="w-props">
-          <label><span>Trạng thái</span><select value={f.status} onChange={set("status")}>{STATUSES.filter(s => !std || !["review", "done", "changes"].includes(s.id) || s.id === f.status).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+          {!mg && <label><span>Trạng thái</span><select value={f.status} onChange={set("status")}>{STATUSES.filter(s => !std || !["review", "done", "changes"].includes(s.id) || s.id === f.status).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
           <label><span>Ưu tiên</span><select value={f.priority} onChange={set("priority")}>{PRIOS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
-          <label><span>Phụ trách</span><select value={f.assigneeId} onChange={set("assigneeId")}><option value="">— Chưa giao —</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          {!mg && <label><span>Phụ trách</span><select value={f.assigneeId} onChange={set("assigneeId")}><option value="">— Chưa giao —</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
           <label><span>Dự án</span><select value={f.projectId} onChange={set("projectId")}><option value="">Không thuộc dự án</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label><span>Hạn</span><input type="date" value={f.due} onChange={set("due")} /></label>
           <label><span>Giờ (tuỳ chọn)</span><input type="time" value={f.dueTime || ""} onChange={set("dueTime")} /></label>
-          <label><span>Người duyệt</span><select value={f.approverId || ""} onChange={set("approverId")}><option value="">Chủ workspace</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          {!mg && <label><span>Người duyệt</span><select value={f.approverId || ""} onChange={set("approverId")}><option value="">Chủ workspace</option>{w.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         </div>
+        {editing && mg && <p className="wt-mute">Việc theo quy trình: người phụ trách, người duyệt và trạng thái do quy trình tự chuyển theo từng bước.</p>}
         {editing && std && <p className="wt-mute">Việc có bàn giao: “Chờ duyệt / Cần sửa / Hoàn thành” do luồng bàn giao – phê duyệt tự cập nhật.</p>}
         <div className="w-form-foot">
           {editing && <button type="button" className="w-btn danger" onClick={async () => { if (window.confirm("Xoá việc này?")) { await w.remove(initial.id, "Đã xoá"); onClose(); } }}>Xoá</button>}
@@ -377,6 +404,7 @@ export default function WorkApp() {
               return (
                 <div className="w-page">
                   <Projects w={w} onOpenProject={id => { setProj(id); go("board", `&p=${id}`); }} />
+                  <WorkFlowStudio w={w} tier={tier.id} />
                   <h3 className="wp-all">Tất cả công việc</h3>
                   <Board w={w} issues={all} onOpen={setOpen} />
                 </div>
@@ -432,8 +460,8 @@ export default function WorkApp() {
       </main>
       {projForm && <ProjectForm w={w} initial={projForm} onClose={() => setProjForm(null)} />}
       {open && open.id && !editIssue && <TaskDetail w={w} issue={open} onClose={() => setOpen(null)} onEdit={i => setEditIssue(i)} />}
-      {editIssue && <IssueForm w={w} initial={editIssue} onClose={() => setEditIssue(null)} />}
-      {open && !open.id && <IssueForm w={w} initial={{ projectId: proj || undefined, due: open.due || "" }} onClose={() => setOpen(null)} />}
+      {editIssue && <IssueForm w={w} tier={tier.id} initial={editIssue} onClose={() => setEditIssue(null)} />}
+      {open && !open.id && <IssueForm w={w} tier={tier.id} initial={{ projectId: proj || undefined, due: open.due || "" }} onClose={() => setOpen(null)} />}
     </div>
   );
 }

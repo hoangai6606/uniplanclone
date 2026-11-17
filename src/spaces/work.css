@@ -486,3 +486,36 @@
 .wf-new { display: grid; gap: 8px; padding: 14px; border: 1px dashed #b9cfcb; border-radius: 14px; }
 .wf-recv { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4b5d5a; }
 .wf-recv select { flex: 1; }
+
+/* Workflow Studio & việc theo quy trình */
+.wfs { display: grid; gap: 10px; margin: 22px 0; padding: 16px 18px; background: #fff; border: 1px solid #e2ebe9; border-radius: 16px; color: #12302c; }
+.wfs-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wfs-top h3 { margin: 0 0 2px; font-size: 16px; color: #0f2a27; }
+.wfs-card, .wfs-step { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #e2ebe9; border-radius: 14px; background: #fbfdfd; }
+.wfs-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wfs-h b { font-size: 14.5px; }
+.wfs-h > span { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.wfs-flow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: st; }
+.wfs-flow li { display: grid; padding: 6px 10px; border-radius: 10px; background: #eef6f4; font-size: 13px; counter-increment: st; }
+.wfs-flow li b::before { content: counter(st) ". "; color: #0f7d71; }
+.wfs-flow li small { color: #6b7f7c; font-size: 11.5px; }
+.wfs-step input:not([type=checkbox]) { width: 100%; padding: 9px 11px; border: 1px solid #d8e2e0; border-radius: 10px; font: inherit; }
+.wfs-pick { display: grid; gap: 8px; padding: 12px; border: 1px solid #b9e3dd; background: #f3fbfa; border-radius: 14px; }
+.wfs-pick label { display: grid; gap: 4px; font-size: 12.5px; color: #4b5d5a; }
+.wfs-pick select { padding: 8px 10px; border: 1px solid #d8e2e0; border-radius: 10px; font: inherit; background: #fff; color: #12302c; }
+.wt-flow { display: grid; gap: 10px; }
+.wt-steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wt-steps li { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #f6f9f8; }
+.wt-steps li i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-style: normal; font-weight: 800; font-size: 12.5px; background: #e2ebe9; color: #4b5d5a; }
+.wt-steps li span { display: grid; }
+.wt-steps li small { color: #6b7f7c; font-size: 12px; }
+.wt-steps li.ok i { background: #11744a; color: #fff; }
+.wt-steps li.cur { background: #e6f6f4; outline: 1.5px solid #0f7d71; } .wt-steps li.cur i { background: #0f7d71; color: #fff; }
+.wt-steps li.violet { background: #f1ecfe; } .wt-steps li.violet i { background: #5b3cc4; color: #fff; }
+.wt-steps li.warn { background: #fff4e5; } .wt-steps li.warn i { background: #b45309; color: #fff; }
+.wt-now { margin: 0; font-size: 13.5px; }
+.wt-stephist { display: grid; gap: 6px; }
+.wt-stephist > small { color: #6b7f7c; font-weight: 700; }
+.wt-ver.wait .wt-badge { background: #f1ecfe; color: #5b3cc4; }
+.w-form .wfs-step label.wt-check { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; font-weight: 600; color: #3f5552; }
+.w-form .wfs-step label.wt-check input { width: 16px; height: 16px; flex: none; margin-top: 2px; padding: 0; }

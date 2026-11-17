@@ -10,6 +10,80 @@ import {
   BLOCKER_LABEL, APPROVAL_LABEL, DEADLINE_LABEL, DECISIONS
 } from "../lib/workTask.js";
 import { uid } from "../lib/utils.js";
+import { stepOf, stepStates, stepVersions, submitStep, decideStep } from "../lib/workflow.js";
+
+const STEP_TONE = { done: "ok", current: "cur", review: "violet", changes: "warn", todo: "mute" };
+const DEC = { approved: "Duyệt", changes: "Yêu cầu sửa", rejected: "Từ chối" };
+
+/** Việc theo quy trình: thanh bước, nộp kết quả bước, duyệt nhiều cấp, lịch sử theo bước. */
+function FlowPanel({ w, it, notify }) {
+  const me = w.user.id;
+  const step = stepOf(it);
+  const states = stepStates(it);
+  const vs = step ? stepVersions(w.items, it.id, step.id) : [];
+  const last = vs[vs.length - 1];
+  const [sub, setSub] = useState({ note: "", link: "" });
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const name = id => w.members.find(m => m.id === id)?.name || "Chưa chọn";
+  const act = fn => async () => { setBusy(true); try { await fn(); } catch (e) { notify(e?.message || "Không thực hiện được.", "error"); } finally { setBusy(false); } };
+  const submit = act(async () => {
+    const { deliverable, patch } = submitStep(it, w.items, { by: me, ...sub });
+    if (deliverable) await w.add(deliverable);
+    await w.update(it.id, { ...patch, updatedAt: new Date().toISOString() }, deliverable && patch.status === "review" ? `Đã nộp bước “${step.name}” – chờ ${name(patch.approverId)} duyệt` : patch.status === "done" ? "Đã hoàn thành quy trình" : `Xong bước “${step.name}” – chuyển sang ${name(patch.assigneeId)}`);
+    await logEvent(w, it.id, deliverable ? `nộp kết quả bước “${step.name}” (V${deliverable.v})` : `hoàn thành bước “${step.name}”`);
+    setSub({ note: "", link: "" });
+  });
+  const decide = decision => act(async () => {
+    const { approval, patch } = decideStep(it, last, { decision, comment, by: me });
+    await w.add(approval);
+    await w.update(it.id, { ...patch, updatedAt: new Date().toISOString() }, `${DEC[decision]} – cấp ${(it.level || 0) + 1}/${step.approvers.length}`);
+    await logEvent(w, it.id, `${DEC[decision].toLowerCase()} bước “${step.name}” V${last.v} (cấp ${(it.level || 0) + 1}/${step.approvers.length})${comment.trim() ? `: “${comment.trim()}”` : ""}`);
+    setComment("");
+  });
+  if (!step) return null;
+  const mine = it.assigneeId === me && it.status !== "done" && it.status !== "review";
+  const myLevel = it.status === "review" && it.approverId === me;
+  return (
+    <section className="wt-sec wt-flow"><h3>Quy trình: {it.flow.name} <em>phiên bản {it.flow.version}</em></h3>
+      <ol className="wt-steps">{states.map((s, i) => (
+        <li key={s.id} className={STEP_TONE[s.state]}><i>{s.state === "done" ? "✓" : i + 1}</i><span><b>{s.name}</b><small>{name(s.ownerId)}{s.approvers.length ? ` · duyệt: ${s.approvers.map(name).join(" → ")}` : ""}</small></span></li>
+      ))}</ol>
+      {it.status !== "done" && <p className="wt-now">Bước hiện tại: <b>{step.name}</b> · phụ trách: <b>{name(it.assigneeId)}</b>{it.status === "review" ? <> · đang chờ <b>{name(it.approverId)}</b> duyệt cấp {(it.level || 0) + 1}/{step.approvers.length}</> : it.status === "changes" ? " · cần sửa theo nhận xét" : ""}</p>}
+      {mine && (step.output ? (
+        <div className="wt-submit">
+          <b>Nộp kết quả bước “{step.name}”{vs.length ? ` – V${vs.length + 1}` : ""}</b>
+          <textarea rows={3} value={sub.note} onChange={e => setSub({ ...sub, note: e.target.value })} placeholder="Đã làm gì, chỉnh gì so với bản trước" />
+          <input value={sub.link} onChange={e => setSub({ ...sub, link: e.target.value })} placeholder="Đường dẫn kết quả (Drive, Figma, …)" />
+          <div className="wt-row-end"><button className="w-btn primary" onClick={submit} disabled={busy}>{step.approvers.length ? "Gửi duyệt" : "Nộp & chuyển bước"}</button></div>
+        </div>
+      ) : <div className="wt-actions"><button className="w-btn primary" onClick={submit} disabled={busy}>Hoàn thành bước “{step.name}”</button></div>)}
+      {myLevel && last && (
+        <div className="wt-approve" id="wt-approve"><b>Duyệt cấp {(it.level || 0) + 1}/{step.approvers.length} – bước “{step.name}”, bản V{last.v}</b>
+          <p className="wt-pre">{last.note}</p>{last.link && <a href={last.link} target="_blank" rel="noopener noreferrer">{last.link}</a>}
+          <textarea rows={2} value={comment} onChange={e => setComment(e.target.value)} placeholder="Nhận xét – bắt buộc khi yêu cầu sửa hoặc từ chối" />
+          <div className="wt-row-end"><button className="w-btn ghost wt-bad" onClick={decide("rejected")} disabled={busy}>Từ chối</button><button className="w-btn ghost" onClick={decide("changes")} disabled={busy}>Yêu cầu sửa</button><button className="w-btn primary" onClick={decide("approved")} disabled={busy}>Duyệt{(it.level || 0) + 1 < step.approvers.length ? ` – chuyển cấp ${(it.level || 0) + 2}` : ""}</button></div>
+        </div>
+      )}
+      {it.flow.steps.map(s => {
+        const list = stepVersions(w.items, it.id, s.id);
+        return list.length ? (
+          <div key={s.id} className="wt-stephist"><small>Bước “{s.name}”</small>
+            {[...list].reverse().map(v => (
+              <div key={v.id} className={`wt-ver ${v.decisions.some(d => d.decision !== "approved") ? "warn" : v.decisions.length === s.approvers.length && s.approvers.length ? "ok" : v.decisions.length ? "wait" : s.approvers.length ? "wait" : "ok"}`}>
+                <div className="wt-ver-h"><b>Bản V{v.v}</b><span className="wt-badge">{v.decisions.length ? v.decisions.map(d => `Cấp ${d.level + 1}: ${DEC[d.decision]}`).join(" · ") : s.approvers.length ? "Chờ duyệt" : "Đã nộp"}</span></div>
+                <small>{name(v.by)} · {fmt(v.at)}</small>
+                {v.note && <p className="wt-pre">{v.note}</p>}
+                {v.link && <a href={v.link} target="_blank" rel="noopener noreferrer">{v.link}</a>}
+                {v.decisions.filter(d => d.comment).map(d => <div key={d.id} className="wt-review"><small>Cấp {d.level + 1} – {name(d.by)} · {fmt(d.at)}</small><p>{d.comment}</p></div>)}
+              </div>
+            ))}
+          </div>
+        ) : null;
+      })}
+    </section>
+  );
+}
 
 const fmt = s => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 const TONE = {
@@ -93,7 +167,7 @@ export function TaskDetail({ w, issue, onClose, onEdit }) {
     await logEvent(w, it.id, `đổi hạn ${it.due ? shortDate(it.due) : "–"} → ${to ? shortDate(to) : "không hạn"}${reason ? ` (${reason})` : ""}`);
   });
 
-  const pendingForMe = isApprover && dim.last && !dim.last.decision;
+  const pendingForMe = mode === "standard" && isApprover && dim.last && !dim.last.decision;
   const canSubmit = mode === "standard" && isAssignee && it.status !== "done" && !(dim.last && !dim.last.decision);
 
   return (
@@ -105,7 +179,7 @@ export function TaskDetail({ w, issue, onClose, onEdit }) {
           <h2>{it.title}</h2>
           <div className="wt-meta">
             <span><small>Phụ trách</small><b>{it.assigneeId && <Face id={it.assigneeId} name={name(it.assigneeId)} size={20} />}{name(it.assigneeId)}</b></span>
-            <span><small>Người duyệt</small><b>{name(approverId)}</b></span>
+            {mode !== "managed" ? <span><small>Người duyệt</small><b>{name(approverId)}</b></span> : <span><small>Bước</small><b>{(it.stepIdx || 0) + 1}/{it.flow?.steps?.length}</b></span>}
             <span><small>Hạn</small><b>{it.due ? shortDate(it.due) : "Không hạn"}{it.dueTime ? ` · ${it.dueTime}` : ""} <button className="wt-link" onClick={changeDue} disabled={busy}>Đổi hạn</button></b></span>
             {proj && <span><small>Dự án</small><b>{proj.name}</b></span>}
           </div>
@@ -118,6 +192,8 @@ export function TaskDetail({ w, issue, onClose, onEdit }) {
           <span className={`wt-dim ${TONE.approval[dim.approval]}`}><small>Phê duyệt</small>{APPROVAL_LABEL[dim.approval]}</span>
           <span className={`wt-dim ${TONE.deadline[dim.deadline]}`}><small>Deadline</small>{DEADLINE_LABEL[dim.deadline]}</span>
         </div>
+
+        {mode === "managed" && <FlowPanel w={w} it={it} notify={notify} />}
 
         {/* Hành động chính – không giấu trong menu */}
         <div className="wt-actions">
@@ -175,7 +251,7 @@ export function TaskDetail({ w, issue, onClose, onEdit }) {
         )}
 
         {/* 7. Bàn giao kết quả – mọi phiên bản, mỗi bản đúng quyết định của nó */}
-        {(mode === "standard" || dim.versions.length > 0) && (
+        {mode === "standard" && (
           <section className="wt-sec"><h3>Bàn giao kết quả <em>{dim.versions.length} phiên bản</em></h3>
             {!dim.versions.length && <p className="wt-mute">Chưa có bản bàn giao nào.</p>}
             {[...dim.versions].reverse().map(v => (
@@ -224,17 +300,17 @@ export function TaskDetail({ w, issue, onClose, onEdit }) {
 }
 
 /** Chọn cách tạo việc (đặc tả IV: 3 chế độ). */
-export function ModePicker({ value, onChange }) {
+export function ModePicker({ value, onChange, managed = "plus" }) {
   return (
     <div className="wt-modes" role="radiogroup" aria-label="Cách tạo việc">
       {Object.values(MODES).map((m, i) => {
-        const locked = m.id === "managed";
+        const locked = m.id === "managed" && managed !== "ok";
         return (
           <button type="button" key={m.id} role="radio" aria-checked={value === m.id} disabled={locked} className={`wt-mcard ${value === m.id ? "on" : ""} ${locked ? "locked" : ""}`} onClick={() => onChange(m.id)}>
             <b>Chế độ {"ABC"[i]} – {m.label}</b>
             <span>{m.text}</span>
             <small>VD: “{m.example}”</small>
-            <em className={m.tier}>{locked ? "Plus / Pro · đang phát triển" : "Free"}</em>
+            <em className={m.tier}>{m.id !== "managed" ? "Free" : managed === "ok" ? "Plus / Pro" : managed === "empty" ? "Tạo quy trình trước (Dự án & Quy trình)" : "Cần gói Plus / Pro"}</em>
           </button>
         );
       })}
