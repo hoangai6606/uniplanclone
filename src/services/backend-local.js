@@ -10,6 +10,7 @@ import { decidePayment } from "../lib/payment.js";
 import { decideJoin } from "../lib/joinGate.js";
 import { deriveEvents, SCHEMA_VERSION } from "../lib/bizMetrics.js";
 import { can, roleOf, checkRoleChange, ROLES } from "../lib/adminRoles.js";
+import { canEditCms, canPublishCms, pageOf } from "../lib/cms.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
 const SESSION_KEY = "uniplan_demo_session";
@@ -619,8 +620,43 @@ export const backend = {
   async adminListFeedback() { ensureAdmin(); return clone(db.feedback); },
   async adminUpdateFeedback(id, patch) { ensureAdmin(); needRole(["super", "ops", "support"]); const f = db.feedback.find(x => x.id === id); if (f) Object.assign(f, clone(patch)); persist(); },
   watchAppConfig(cb) { ensureAdmin(); return subscribe(() => clone(db.appConfig || {}), cb); },
-  async adminSetAppConfig(admin, patch, detail) { ensureAdmin(); needRole(["super", "ops"]); db.appConfig = { ...(db.appConfig || {}), ...clone(patch), updatedAt: nowIso(), updatedBy: admin.id }; db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, at: nowIso() }); persist(); },
-  async adminLog(admin, action, target, detail) { ensureAdmin(); db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, at: nowIso() }); persist(); },
+  async adminSetAppConfig(admin, patch, detail, extra = {}) {
+    ensureAdmin(); const r = needRole(["super", "ops"]);
+    if (r.role === "ops" && Object.keys(patch).some(k => ["security", "data"].includes(k))) throw new Error("Operations không được đổi cấu hình bảo mật / dữ liệu – cần Super Admin");
+    const merged = { ...(db.appConfig || {}) };
+    for (const [k, v] of Object.entries(clone(patch))) merged[k] = v && typeof v === "object" && !Array.isArray(v) && merged[k] && typeof merged[k] === "object" ? { ...merged[k], ...v } : v;
+    db.appConfig = { ...merged, updatedAt: nowIso(), updatedBy: admin.id };
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, role: extra.role || r.role, targetId: extra.target || "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, reason: extra.reason || "", changes: (extra.changes || []).slice(0, 40), result: "ok", traceId: traceId(), at: nowIso() }); persist();
+  },
+  async adminLog(admin, action, target, detail, extra = {}) { ensureAdmin(); db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, ...clone(extra), traceId: traceId(), at: nowIso() }); persist(); },
+  // ---------- CMS (giống firestore.rules: sửa = Super / được cấp "cms"; xuất bản nội dung pháp lý / giá = chỉ Super) ----------
+  watchCms(key, cb) { ensureAdmin(); return subscribe(() => clone((db.cms || {})[key] || null), cb); },
+  async adminListCmsDrafts() { ensureAdmin(); return clone(db.cmsDrafts || {}); },
+  async adminSaveCmsDraft(admin, key, content, { status = "draft", note = "", role = "" } = {}) {
+    ensureAdmin(); const r = demoRole();
+    if (!r || !canEditCms(r.role, r.grants)) throw new Error("Vai trò của bạn không được chỉnh nội dung CMS");
+    const at = nowIso(); db.cmsDrafts ||= {};
+    db.cmsDrafts[key] = { ...(db.cmsDrafts[key] || {}), key, content: clone(content), status, updatedAt: at, updatedBy: admin.email || admin.id, note: note.slice(0, 300), ...(status === "review" ? { submittedBy: admin.email || admin.id, submittedAt: at } : {}) };
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, role: role || r.role, targetId: `cms/${key}`, targetEmail: `Nội dung: ${key}`, action: status === "review" ? "cms_submit" : "cms_draft", detail: note || (status === "review" ? "Gửi duyệt" : "Lưu bản nháp"), result: "ok", traceId: traceId(), at }); persist();
+  },
+  async adminPublishCms(admin, key, content, { note = "", versions = [], version = 1, role = "", changes = [] } = {}) {
+    ensureAdmin(); const r = demoRole();
+    if (!r || !canPublishCms(r.role, r.grants, key)) throw new Error(pageOf(key)?.sensitive ? "Nội dung pháp lý / giá chỉ Super Admin được xuất bản" : "Vai trò của bạn không được xuất bản nội dung");
+    const at = nowIso(); db.cms ||= {}; db.cmsDrafts ||= {};
+    db.cms[key] = { key, content: clone(content), version, publishedAt: at };
+    db.cmsDrafts[key] = { ...(db.cmsDrafts[key] || {}), key, content: clone(content), status: "published", publishedAt: at, publishedBy: admin.email || admin.id, updatedAt: at, updatedBy: admin.email || admin.id, note: note.slice(0, 300), versions: clone(versions) };
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, role: role || r.role, targetId: `cms/${key}`, targetEmail: `Nội dung: ${key}`, action: "cms_publish", detail: `Xuất bản phiên bản ${version}${note ? ` – ${note}` : ""}`, reason: note, changes: clone(changes).slice(0, 40), result: "ok", traceId: traceId(), at }); persist();
+  },
+  async listMedia() { ensureAdmin(); return clone(Object.values(db.cmsMedia || {}).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))); },
+  async adminSaveMedia(admin, id, item, action = "media_upload") {
+    ensureAdmin(); const r = demoRole();
+    if (!r || !canEditCms(r.role, r.grants)) throw new Error("Vai trò của bạn không được quản lý Media Library");
+    db.cmsMedia ||= {}; const key = id || uid("media");
+    db.cmsMedia[key] = { ...(db.cmsMedia[key] || {}), ...clone(item), id: key, updatedAt: nowIso(), ...(id ? {} : { createdAt: nowIso(), createdBy: admin.email || admin.id }) };
+    db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: `cmsMedia/${key}`, targetEmail: item.name || "Media", action, detail: action, result: "ok", traceId: traceId(), at: nowIso() }); persist(); return key;
+  },
+  async adminGetDoc(col, id) { ensureAdmin(); return clone((db.adminDocs || {})[`${col}/${id}`] || null); },
+  async adminSetDoc(col, id, data) { ensureAdmin(); needRole(["super", "ops"]); db.adminDocs ||= {}; const k = `${col}/${id}`; db.adminDocs[k] = { ...(db.adminDocs[k] || {}), ...clone(data) }; persist(); },
   async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
   // ---------- Thanh toán (demo): giả lập webhook SePay bằng đúng logic của máy chủ ----------
@@ -652,7 +688,7 @@ export const backend = {
   },
   async adminListOrders() { ensureAdmin(); needRevenue(); return clone(Object.values(db.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt))); },
   async adminListPayments() { ensureAdmin(); needRevenue(); return clone(db.payments); },
-  async adminListLogs() { ensureAdmin(); return clone(db.adminLogs.slice(0, 100)); },
+  async adminListLogs() { ensureAdmin(); const r = demoRole(); if (!r || !(["super", "ops"].includes(r.role) || r.grants.includes("audit"))) throw new Error("Vai trò của bạn không được xem Audit Log"); return clone(db.adminLogs.slice(0, 500)); },
 
   // ---------- Tính năng trả phí của nhóm học tập ----------
   watchRequirements(pid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.requirements[pid] || {}).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))), cb); },
@@ -700,6 +736,7 @@ function paidGuard(pid, need) {
 function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
 
 /** Giống firestore.rules: vai trò admin của người đang đăng nhập (demo). */
+const traceId = () => `TR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 function demoRole() { const me = currentUser(); const a = me && db.admins?.[me.id]; return a ? { role: a === true ? "super" : roleOf(a), grants: a === true ? [] : a.grants || [] } : null; }
 function needRole(roles, msg = "Vai trò của bạn không được thực hiện thao tác này") { const r = demoRole(); if (!r || !roles.includes(r.role)) throw new Error(msg); return r; }
 function needRevenue() { const r = demoRole(); if (!r || !(r.role === "super" || (["ops", "analyst"].includes(r.role) && r.grants.includes("revenue")))) throw new Error("Vai trò của bạn không được xem doanh thu / thanh toán"); return r; }

@@ -97,7 +97,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /adminLogs/{id} {
-      allow read: if isAdmin();
+      // V5.0: Audit Log – Super Admin / Operations; Support / Analyst chỉ khi được cấp quyền "audit"
+      allow read: if adminRoleIn(['super', 'ops']) || (adminRoleIn(['support', 'analyst']) && granted('audit'));
       allow create: if isAdmin() && request.resource.data.adminId == request.auth.uid;
       allow update, delete: if false;
     }
@@ -122,7 +123,8 @@ service cloud.firestore {
     match /presence/{sid} {
       allow read: if isAdmin();
       allow create, update: if sid.size() < 40 && request.resource.data.sid == sid
-        && request.resource.data.keys().hasOnly(['sid', 'uid', 'area', 'page', 'view', 'feature', 'lastEvent', 'lastAt', 'startedAt', 'dev', 'br', 'err', 'errAt', 'state'])
+        && request.resource.data.keys().hasOnly(['sid', 'uid', 'area', 'page', 'view', 'feature', 'lastEvent', 'lastAt', 'startedAt', 'dev', 'br', 'err', 'errAt', 'state', 'env'])
+        && request.resource.data.get('env', 'prod') in ['prod', 'stg', 'dev']
         && request.resource.data.lastAt is string && request.resource.data.lastAt.size() < 40
         && request.resource.data.startedAt is string && request.resource.data.startedAt.size() < 40
         && request.resource.data.state in ['active', 'ended']
@@ -141,7 +143,8 @@ service cloud.firestore {
     }
     match /journey/{id} {
       allow read: if isAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['e', 'sid', 'uid', 'at', 'path', 'dev', 'src', 'meta', 'err', 'space', 'v'])
+      allow create: if request.resource.data.keys().hasOnly(['e', 'sid', 'uid', 'at', 'path', 'dev', 'src', 'meta', 'err', 'space', 'v', 'env'])
+        && request.resource.data.get('env', 'prod') in ['prod', 'stg', 'dev']
         && (!('v' in request.resource.data) || (request.resource.data.v is string && request.resource.data.v.size() <= 20))
         && request.resource.data.e in ['visit', 'identify', 'page', 'click', 'js_error', 'fs_error', 'signup_open', 'signup_ok', 'signup_fail', 'login_open', 'login_ok', 'login_fail', 'logout', 'dashboard', 'space_pick', 'group_create_open', 'group_create', 'group_join', 'invite_sent', 'assign_open', 'handover_start', 'group_join_request', 'group_fail', 'task_create', 'pricing_view', 'plan_pick', 'checkout_start', 'checkout_qr', 'pay_ok', 'rescue_alert', 'rescue_detail', 'rescue_option', 'rescue_done', 'feedback']
         && request.resource.data.sid is string && request.resource.data.sid.size() < 40
@@ -169,7 +172,40 @@ service cloud.firestore {
     // Cấu hình vận hành (thông báo bảo trì, email hỗ trợ): ai cũng đọc, chỉ admin ghi.
     match /config/{id} {
       allow read: if true;
-      allow write: if adminRoleIn(['super', 'ops']);
+      // Operations: cấu hình "theo phạm vi" – không đổi nhóm bảo mật / dữ liệu (chỉ Super Admin)
+      allow write: if adminRoleIn(['super'])
+        || (adminRoleIn(['ops']) && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['security', 'data'])));
+    }
+    // ---------- CMS (Admin V5.0 – mục VI) ----------
+    // cms/{key}: bản ĐÃ XUẤT BẢN – ai cũng đọc. cmsDrafts/{key}: nháp, trạng thái, lịch sử phiên bản – chỉ admin.
+    // Sửa / gửi duyệt: Super Admin, hoặc Operations / Support được cấp "cms". Xuất bản: Super Admin, hoặc Operations được cấp "cms";
+    // nội dung pháp lý / giá (pricing, terms, privacy) CHỈ Super Admin xuất bản.
+    function cmsKey(key) { return key in ['home', 'about', 'pricing', 'seo', 'faq', 'help', 'announcements', 'terms', 'privacy']; }
+    function cmsEditor() { return adminRoleIn(['super']) || (adminRoleIn(['ops', 'support']) && granted('cms')); }
+    function cmsPublisher(key) { return adminRoleIn(['super']) || (adminRoleIn(['ops']) && granted('cms') && !(key in ['pricing', 'terms', 'privacy'])); }
+    match /cms/{key} {
+      allow read: if true;
+      allow create, update: if cmsKey(key) && cmsPublisher(key)
+        && request.resource.data.keys().hasOnly(['key', 'content', 'version', 'publishedAt'])
+        && request.resource.data.key == key && request.resource.data.version is int;
+      allow delete: if false;
+    }
+    match /cmsDrafts/{key} {
+      allow read: if isAdmin();
+      allow create, update: if cmsKey(key) && cmsEditor()
+        && request.resource.data.status in ['draft', 'review', 'published']
+        && (request.resource.data.status != 'published' || cmsPublisher(key))
+        && request.resource.data.get('versions', []) is list && request.resource.data.get('versions', []).size() <= 20
+        // Người chỉ có quyền sửa không được đụng vào lịch sử phiên bản
+        && (cmsPublisher(key) || request.resource.data.get('versions', []) == (resource == null ? [] : resource.data.get('versions', [])));
+      allow delete: if false;
+    }
+    match /cmsMedia/{id} {
+      allow read: if true;
+      allow create, update: if cmsEditor()
+        && request.resource.data.url is string && request.resource.data.url.size() < 1000000
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 120;
+      allow delete: if false;
     }
     match /events/{id} {
       allow read: if isAdmin();

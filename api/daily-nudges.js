@@ -150,7 +150,13 @@ export default async function handler(req, res) {
       const data = await loadData(db);
       const expired = expiredGroups(data.projects);
       for (const p of expired) await purgeGroup(db, p);
-      data.projects = data.projects.filter(p => p.emailNudges !== false && !p.dissolvedAt);
+      // Admin → Cài đặt → Xác thực & tích hợp: tắt email toàn hệ thống thì lịch 8:00 không gửi thư nào (vẫn dọn nhóm giải tán)
+      const appCfg = (await db.collection("config").doc("app").get()).data() || {};
+      if (appCfg.notify?.email === false) {
+        await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: "0 email", action: "daily_nudges", detail: `Nhắc việc ${today}: KHÔNG gửi – email đang tắt trong Cài đặt hệ thống`, at: new Date().toISOString() });
+        return res.status(200).json({ mode: "send", today, disabled: true, purged: expired.length, sent: 0 });
+      }
+      data.projects =data.projects.filter(p => p.emailNudges !== false && !p.dissolvedAt);
       const plan = await prepare(data, today, appUrl);
       const emails = await buildEmails(plan, today, appUrl);
       const r = await deliver(db, emails, today, appUrl, { by: "onta-bot", byName: "ONTA (tự động)" });

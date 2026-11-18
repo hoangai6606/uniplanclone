@@ -5,6 +5,15 @@ import { areaOf, featureOf, deviceOf, browserOf, HEARTBEAT_MS, IDLE_STOP_MS } fr
 
 /* global __APP_VERSION__ */
 export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
+/**
+ * Môi trường phát sinh sự kiện (Admin V5.0 – quản trị đa môi trường): prod = onta-app.vercel.app, dev = máy lập trình,
+ * stg = mọi tên miền khác (bản preview của Vercel…). Số liệu Production KHÔNG cộng sự kiện stg / dev.
+ */
+export function envOf(host = "") { return host === "onta-app.vercel.app" ? "prod" : /^(localhost|127.|0.0.0.0|192.168.|10.)/.test(host) ? "dev" : "stg"; }
+export const ENV = typeof location !== "undefined" ? envOf(location.hostname) : "dev";
+// Admin → Cài đặt → Bảo trì & cấu hình vận hành → "Ghi nhận hành vi người dùng": tắt thì chỉ còn ghi lỗi kỹ thuật
+let trackingOn = true;
+export function setTrackingEnabled(on) { trackingOn = on !== false; }
 let sink = null;
 let presenceSink = null;
 let uid = "";
@@ -54,8 +63,9 @@ function send(ev) {
 /** Ghi một sự kiện. opts: { meta, err, path, space, onceKey } */
 export function track(e, opts = {}) {
   if (typeof window === "undefined") return;
+  if (!trackingOn && !/error/.test(e)) return;
   if (opts.onceKey) { const k = `${e}:${opts.onceKey}`; if (once.has(k)) return; once.add(k); }
-  const ev = { e, sid: sid(), at: new Date().toISOString(), dev: devNow(), src: SRC, v: APP_VERSION };
+  const ev = { e, sid: sid(), at: new Date().toISOString(), dev: devNow(), src: SRC, v: APP_VERSION, env: ENV };
   if (uid) ev.uid = uid;
   const path = opts.path ?? (location.hash ? location.hash.slice(1) : "/");
   if (path) ev.path = cleanPath(path);
@@ -71,7 +81,7 @@ const devNow = () => deviceOf(window.innerWidth, "ontouchstart" in window || nav
 let pres = null, lastWrite = 0, lastInput = Date.now(), pending = null;
 const viewNow = () => { try { const v = new URLSearchParams(location.hash.split("?")[1] || "").get("view") || ""; return /^[a-z0-9_-]{1,20}$/i.test(v) ? v : ""; } catch { return ""; } };
 function writePresence(force = false) {
-  if (!presenceSink || !pres) return;
+  if (!presenceSink || !pres || !trackingOn) return;
   const now = Date.now();
   if (!force && now - lastWrite < 20000) { if (!pending) pending = setTimeout(() => { pending = null; writePresence(true); }, 20000 - (now - lastWrite)); return; }
   clearTimeout(pending); pending = null;
@@ -89,7 +99,7 @@ function touch(ev) {
   const area = areaOf(path, Boolean(uid));
   const moved = !pres || pres.page !== path || pres.area !== area || pres.view !== view || pres.sid !== ev.sid;
   if (!pres || pres.sid !== ev.sid) pres = { sid: ev.sid, startedAt: ev.at, state: "active" };
-  Object.assign(pres, { uid, area, page: path, view, feature: cut(featureOf(path, view), 40), lastEvent: cut(ev.e === "click" && ev.meta ? `click:${ev.meta}` : ev.e, 60), dev: ev.dev, br: browserOf(navigator.userAgent), state: "active" });
+  Object.assign(pres, { env: ENV, uid, area, page: path, view, feature: cut(featureOf(path, view), 40), lastEvent: cut(ev.e === "click" && ev.meta ? `click:${ev.meta}` : ev.e, 60), dev: ev.dev, br: browserOf(navigator.userAgent), state: "active" });
   if (/error|fail/.test(ev.e)) { pres.err = cut(ev.err || ev.meta || ev.e, 60); pres.errAt = ev.at; }
   writePresence(moved || /error|fail|login_ok|logout/.test(ev.e));
 }

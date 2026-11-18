@@ -138,7 +138,7 @@ export function BehaviorSection({ events, groupEvents, days, setDays }) {
   const FEAT = { task_opened: "Mở nhiệm vụ", task_assigned: "Giao việc", handoff: "Nộp bài", approved: "Duyệt đạt", changes_requested: "Yêu cầu sửa", group_created: "Tạo nhóm", member_joined: "Tham gia nhóm", rescue_opened: "Mở hồ sơ Rescue", rescue_supported: "Hỗ trợ Rescue", handover_accepted: "Nhận bàn giao", rescue_resolved: "Cứu thành công", late_handled: "Xử lý trễ", active: "Hoạt động trong nhóm" };
   return (
     <>
-      <div className="cc-h"><div><h1>Phân tích hành vi</h1><p>{b.sessions} phiên truy cập trong {days} ngày.</p></div><Period days={days} setDays={setDays} /></div>
+      <div className="cc-h"><div><h1>Truy cập &amp; nguồn</h1><p>{b.sessions} phiên truy cập trong {days} ngày.</p></div><Period days={days} setDays={setDays} /></div>
       <div className="cc-grid2">
         <section className="cc-card"><h3>Nguồn truy cập</h3>{src.length ? src.map(([s, n]) => <p key={s} className="cc-row"><span>{s}</span><b>{n}</b></p>) : <NoData>Chưa có lượt truy cập.</NoData>}<p className="cc-note">Thiết bị: {dev.d} máy tính · {dev.m} điện thoại</p></section>
         <section className="cc-card"><h3>Nút được bấm nhiều nhất</h3>{b.clicks.length ? b.clicks.map(c => <p key={c.key} className="cc-row"><span>{c.key}</span><b>{c.n}</b></p>) : <NoData>Chưa có lượt bấm được ghi.</NoData>}</section>
@@ -299,7 +299,7 @@ export function MonitorSection({ events, logs }) {
   );
   return (
     <>
-      <div className="cc-h"><div><h1>Giám sát hệ thống</h1><p>Lỗi người dùng gặp phải, dịch vụ máy chủ và thay đổi quyền.</p></div></div>
+      <div className="cc-h"><div><h1>Hạ tầng &amp; hiệu năng</h1><p>Lỗi người dùng gặp phải, dịch vụ máy chủ và thay đổi quyền.</p></div></div>
       <section className="cc-card"><h3>Dịch vụ</h3>
         {[["pay", "Webhook thanh toán SePay"], ["mail", "Email nhắc việc (Gmail)"], ["users", "Quản lý tài khoản (Admin SDK)"]].map(([k, t]) => <p key={k} className="cc-row"><span>{t}</span><b className={`cc-sev ${(H[health[k]] || ["info"])[0]}`}>{(H[health[k]] || ["", "Đang kiểm tra…"])[1]}</b></p>)}
       </section>
@@ -345,7 +345,7 @@ export function SettingsSection({ children }) {
 }
 
 /** Làm trắng dữ liệu (chỉ chủ sở hữu): xoá mọi dữ liệu và tài khoản, giữ tài khoản chủ sở hữu + cấu hình. */
-function PurgeCard() {
+export function PurgeCard() {
   const { backend, user, notify } = useApp();
   const [txt, setTxt] = useState("");
   const [busy, setBusy] = useState(false);

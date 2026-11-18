@@ -10,30 +10,49 @@ import { segmenter, bySegment } from "../lib/bizMetrics.js";
 import { ClassifyCard, SEGMENTS } from "./AdminBiz.jsx";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
-import MetricsAdmin from "../components/MetricsAdmin.jsx";
-import { JourneySection, BehaviorSection, SpacesSection, MonitorSection, SettingsSection, SupportSection, ReportsSection } from "./AdminCenter.jsx";
-import { TrackingSelfTest, UsageProgress, ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, SecurityCenter, DataCenter, useServiceHealth } from "./AdminV4.jsx";
+import { JourneySection, BehaviorSection, MonitorSection, PurgeCard } from "./AdminCenter.jsx";
+import { TrackingSelfTest, UsageProgress, ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, DataCenter, useServiceHealth } from "./AdminV4.jsx";
+import { SessionsCenter, WorkspacesCenter, TicketsCenter, GrowthAnalytics, WorkspaceAnalytics, RevenueReports, NotifyCenter, ResourcesCenter, RolesCenter, SecurityHub, AuditLog, DataGovernance, AdminOpsPanel, ApprovalsPanel, AdminBell, AdminProfile } from "./AdminV5.jsx";
+import { CmsCenter, MediaLibrary } from "./AdminCMS.jsx";
+import { SettingsCenter } from "./AdminSettings.jsx";
+import { useSiteConfig } from "../lib/useSite.js";
+import { ENVS, inEnv, isOpenIncident } from "../lib/adminV5.js";
+import { dataQuality } from "../lib/adminInsights.js";
 import { actionItems } from "../lib/adminInsights.js";
 import { UsersCenter, RetentionSection, GlobalSearch } from "./AdminUsers.jsx";
 import { ErrorCenter, ReleasesSection, errorState } from "./AdminOps.jsx";
 import { groupErrors, versionStats } from "../lib/errorCenter.js";
 import { can, ROLES } from "../lib/adminRoles.js";
 import "./admin-center.css";
+import "./admin-v5.css";
 
-// Menu Admin Control Center V4.0: 8 trung tâm. Mục nào vai trò không được dùng thì ẩn (máy chủ / Rules vẫn chặn riêng).
+// Menu chính thức ONTA Admin V5.0: 7 khu vực quản trị. Mục vai trò không được dùng thì ẩn (máy chủ / Firestore Rules vẫn chặn riêng).
 const MENU = [
-  ["1. ĐIỀU HÀNH", [["overview", "1.1", "Tổng quan", "KPI, Live, cảnh báo, sức khỏe"], ["live", "1.2", "Live Monitor", "Phiên trực tuyến, trang đang xem"], ["actions", "1.3", "Action Center & cảnh báo", "Việc Admin cần xử lý"]]],
-  ["2. NGƯỜI DÙNG", [["users", "2.1", "Quản lý tài khoản", "Hồ sơ, trạng thái, hành trình"]]],
-  ["3. PHÂN TÍCH SỬ DỤNG", [["behavior", "3.1", "Truy cập & nguồn", "Trang, nguồn, thiết bị, lỗi"], ["journey", "3.2", "Hành trình & phễu", "Phễu chuyển đổi, điểm bỏ dở"], ["features", "3.3", "Hành vi & tính năng", "Tính năng nào tạo giá trị"], ["retention", "3.4", "Giữ chân & rời bỏ", "Cohort D1/D7/D30, churn"]]],
-  ["4. KHÁCH HÀNG & KINH DOANH", [["spaces", "4.1", "Workspace", "Education, Work và Family"], ["billing", "4.2", "Gói đăng ký & thanh toán", "Gói, giao dịch, MRR"], ["support", "4.3", "Hỗ trợ khách hàng", "Góp ý, báo lỗi, ticket"]]],
-  ["5. KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & dịch vụ", "Trạng thái dịch vụ, lỗi theo loại"], ["errors", "5.2", "Trung tâm lỗi", "Mã lỗi, ưu tiên, người phụ trách"], ["releases", "5.3", "Triển khai & phiên bản", "Lỗi trước / sau mỗi lần deploy"]]],
-  ["6. BẢO MẬT", [["security", "6.1", "Quyền Admin & Audit Log", "Phân quyền, an ninh, nhật ký"]]],
-  ["8. DỮ LIỆU & HỆ THỐNG", [["data", "8.1", "Chất lượng dữ liệu", "Danh mục sự kiện, backfill"], ["settings", "8.2", "Cấu hình", "Bảo trì, phân loại nội bộ, email"], ["reports", "8.3", "Báo cáo & xuất dữ liệu", "CSV theo quyền"]]]
+  ["01 · ĐIỀU HÀNH", [["overview", "1.1", "Tổng quan Dashboard"], ["live", "1.2", "Live Monitor"], ["actions", "1.3", "Action Center & cảnh báo"]]],
+  ["02 · NGƯỜI DÙNG & KHÁCH HÀNG", [["users", "2.1", "Quản lý tài khoản"], ["sessions", "2.2", "Phiên & đăng nhập"], ["spaces", "2.3", "Workspace & thành viên"], ["billing", "2.4", "Gói đăng ký & thanh toán"], ["support", "2.5", "Hỗ trợ khách hàng"]]],
+  ["03 · NỘI DUNG WEBSITE", [["cms_pages", "3.1", "Quản lý trang nội dung"], ["cms_faq", "3.2", "FAQ & Trung tâm trợ giúp"], ["cms_notices", "3.3", "Thông báo & chính sách"], ["media", "3.4", "Media Library"]]],
+  ["04 · PHÂN TÍCH & BÁO CÁO", [["growth", "4.1", "Người dùng & tăng trưởng"], ["behavior", "4.2", "Truy cập & nguồn"], ["journey", "4.3", "Hành trình & phễu"], ["features", "4.4", "Hành vi & tính năng"], ["retention", "4.5", "Giữ chân & rời bỏ"], ["ws_analytics", "4.6", "Phân tích workspace"], ["reports", "4.7", "Doanh thu & báo cáo"]]],
+  ["05 · VẬN HÀNH KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & hiệu năng"], ["errors", "5.2", "Trung tâm lỗi & sự cố"], ["notify", "5.3", "Thông báo & email"], ["releases", "5.4", "Triển khai & phiên bản"], ["resources", "5.5", "Tài nguyên, chi phí & sao lưu"]]],
+  ["06 · BẢO MẬT & KIỂM SOÁT", [["roles", "6.1", "Phân quyền Admin"], ["security", "6.2", "Trung tâm bảo mật"], ["audit", "6.3", "Nhật ký kiểm toán"], ["data", "6.4", "Chất lượng & quản trị dữ liệu"]]],
+  ["07 · CÀI ĐẶT HỆ THỐNG", [["set_brand", "7.1", "Thông tin & thương hiệu"], ["set_seo", "7.2", "Giao diện, SEO & ngôn ngữ"], ["set_auth", "7.3", "Xác thực & tích hợp"], ["set_plans", "7.4", "Tính năng, gói & giới hạn"], ["set_ops", "7.5", "Bảo trì & cấu hình vận hành"]]]
 ];
 const TABS = MENU.flatMap(([, items]) => items.map(i => i[0]));
-const OLD = { groups: "spaces", metrics: "spaces", nudges: "settings", logs: "security", payments: "billing" };
-/** Mục được xem theo vai trò (khớp ma trận quyền). */
-const tabAllowed = (t, role, grants) => (t === "billing" ? can(role, "revenue", grants) : t === "settings" ? ["super", "ops"].includes(role) : t === "support" ? can(role, "tickets") : true);
+const TITLE = Object.fromEntries(MENU.flatMap(([, items]) => items.map(([id, n, t]) => [id, `${n} ${t}`])));
+const OLD = { groups: "spaces", metrics: "spaces", nudges: "notify", logs: "audit", payments: "billing", settings: "set_ops" };
+const SET_SECTION = { set_brand: "brand", set_seo: "seo", set_auth: "auth", set_plans: "plans", set_ops: "ops" };
+const ANALYTICS = ["growth", "behavior", "journey", "features", "retention", "ws_analytics"];
+/** Mục được xem theo vai trò (khớp ma trận quyền V5.0). */
+const tabAllowed = (t, role, grants) => {
+  if (t === "users") return can(role, "users", grants);
+  if (t === "billing") return can(role, "revenue", grants) || role === "support";
+  if (t === "support") return can(role, "tickets", grants);
+  if (ANALYTICS.includes(t)) return can(role, "analytics", grants);
+  if (t === "security") return ["super", "ops"].includes(role);
+  if (t === "audit") return ["super", "ops"].includes(role) || (grants || []).includes("audit");
+  if (t.startsWith("set_")) return ["super", "ops"].includes(role);
+  return true;
+};
+const RANGES = [[1, "Hôm nay"], [7, "7 ngày"], [30, "30 ngày"], [90, "90 ngày"]];
 import { isPaymentEnabled } from "../services/config.js";
 
 const ORDER_LABEL = { pending: "Chờ chuyển khoản", paid: "Đã thanh toán", underpaid: "Chuyển thiếu" };
@@ -223,8 +242,9 @@ function OwnerVerify({ back }) {
 }
 
 export default function AdminPage() {
-  const { backend, user, isAdmin, notify, mode, adminRole, adminGrants } = useApp();
+  const { backend, user, isAdmin, notify, mode, adminRole, adminGrants, actions } = useApp();
   const { query } = useRoute();
+  const site = useSiteConfig();
   const want = TABS.includes(query.tab) ? query.tab : OLD[query.tab] || "overview";
   const tab = adminRole && !tabAllowed(want, adminRole, adminGrants) ? "overview" : want;
   const canRevenue = adminRole ? can(adminRole, "revenue", adminGrants) : false;
@@ -234,10 +254,16 @@ export default function AdminPage() {
   const [orders, setOrders] = useState(null);
   const [payments, setPayments] = useState(null);
   const [authCount, setAuthCount] = useState(null);
+  const [authUsers, setAuthUsers] = useState(null);
   const [tick, setTick] = useState(0);
   const svc = useServiceHealth();
   const [errStates, setErrStates] = useState({});
   const [days, setDays] = useState(30);
+  const [customFrom, setCustomFrom] = useState("");
+  const [compare, setCompare] = useState("prev");
+  const [env, setEnv] = useState("prod");
+  const [collapsed, setCollapsed] = useState(() => { try { return JSON.parse(localStorage.getItem("onta_admin_nav") || "{}"); } catch { return {}; } });
+  const [mini, setMini] = useState(false);
   const [journey, setJourney] = useState(null);
   const [gEvents, setGEvents] = useState([]);
   const [seg, setSeg] = useState("real"); // Người dùng thực | Nội bộ & thử nghiệm | Tất cả – chỉ lọc khi xem, không xoá dữ liệu
@@ -246,19 +272,22 @@ export default function AdminPage() {
   const [syncing, setSyncing] = useState(false);
   const [data, setData] = useState(null);
   const [users, setUsers] = useState(null);
-  const [logs, setLogs] = useState(null);
+  const [logs, setLogs] = useState(undefined);
   const [error, setError] = useState("");
   const [srcErr, setSrcErr] = useState({});
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(null);
+  const retention = Math.min(400, Math.max(30, Number(site.data?.retentionDays) || 180));
 
+  const loadLogs = useCallback(() => backend.adminListLogs().then(setLogs, () => setLogs(null)), [backend]);
   const load = useCallback(async () => {
     setError("");
     try {
-      const [g, u, l] = await Promise.all([backend.adminListGroups(), backend.adminListUsers(), backend.adminListLogs()]);
-      setData(g); setUsers(u); setLogs(l);
-      const since = new Date(Date.now() - 180 * 86400000).toISOString();
+      const [g, u] = await Promise.all([backend.adminListGroups(), backend.adminListUsers()]);
+      setData(g); setUsers(u);
+      loadLogs(); // Audit Log: Support / Analyst không được cấp quyền → null ("không có quyền"), không làm hỏng cả trang
+      const since = new Date(Date.now() - retention * 86400000).toISOString();
       // Không nuốt lỗi đọc: nếu đọc hỏng, Admin phải thấy "đọc lỗi" chứ không hiện như "chưa có ai dùng"
       setSrcErr({});
       const fail = k => e => setSrcErr(s => ({ ...s, [k]: e?.code || e?.message || "lỗi không rõ" }));
@@ -268,28 +297,27 @@ export default function AdminPage() {
       setAnalytics(cfg);
       // Đồng bộ sự kiện nghiệp vụ nếu lần gần nhất đã hơn 10 phút (máy chủ dựng lại từ dữ liệu thật, không sinh trùng)
       const stale = !cfg.lastSync || Date.now() - Date.parse(cfg.lastSync.at) > 10 * 60000;
-      if (stale && backend.adminBizSync) {
+      if (stale && backend.adminBizSync && ["super", "ops"].includes(adminRole)) {
         try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); } catch (e) { setError(`Chưa đồng bộ được sự kiện nghiệp vụ: ${e?.message || "lỗi máy chủ"}`); }
       }
       backend.adminListBizEvents?.(new Date(Date.now() - 400 * 86400000).toISOString()).then(setBiz, e => { setBiz([]); fail("biz")(e); });
     } catch (e) { setError(e?.message || "Không tải được dữ liệu."); }
-  }, [backend]);
+  }, [backend, retention, adminRole, loadLogs]);
   const resync = async () => {
     setSyncing(true);
     try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); setBiz(await backend.adminListBizEvents(new Date(Date.now() - 400 * 86400000).toISOString())); notify(`Đã đồng bộ: ${r.created} sự kiện mới, ${r.upgraded || 0} cập nhật người thực hiện, ${r.existing} đã có – không sinh trùng`, "success"); }
     catch (e) { notify(e?.message || "Không đồng bộ được", "error"); } finally { setSyncing(false); }
   };
   const saveAnalytics = async patch => { await backend.adminSetAnalytics(patch); setAnalytics(a => ({ ...a, ...patch })); };
-  useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
-  // Dữ liệu phụ cho Tổng quan V4: góp ý (Action Center), số tài khoản Firebase Auth (đối soát), đơn & giao dịch (nếu có quyền doanh thu)
+  useEffect(() => { if (isAdmin && adminRole) load(); }, [isAdmin, adminRole, load]);
+  const loadFeedback = useCallback(() => backend.adminListFeedback?.().then(setFeedback, () => setFeedback([])), [backend]);
   useEffect(() => {
     if (!isAdmin || !adminRole) return;
-    backend.adminListFeedback?.().then(setFeedback, () => setFeedback([]));
+    loadFeedback();
     backend.adminGetErrorStates?.().then(setErrStates, () => setErrStates({}));
-    backend.adminUserAction?.("list").then(r => setAuthCount((r.users || []).length), () => setAuthCount(null));
+    backend.adminUserAction?.("list").then(r => { setAuthCount((r.users || []).length); setAuthUsers(r.users || []); }, () => { setAuthCount(null); setAuthUsers(null); });
     if (can(adminRole, "revenue", adminGrants)) { backend.adminListOrders?.().then(setOrders, () => setOrders([])); backend.adminListPayments?.().then(setPayments, () => setPayments([])); }
-    // Nhật ký: mỗi phiên trình duyệt ghi một lần "admin_login"
-    try { if (!sessionStorage.getItem("onta_admin_login")) { sessionStorage.setItem("onta_admin_login", "1"); backend.adminLog?.(user, "admin_login", { id: user.id, label: user.email }, `Mở Admin Control Center (${ROLES[adminRole].name})`).catch(() => {}); } } catch { /* bỏ qua */ }
+    try { if (!sessionStorage.getItem("onta_admin_login")) { sessionStorage.setItem("onta_admin_login", "1"); backend.adminLog?.(user, "admin_login", { id: user.id, label: user.email }, `Mở ONTA Admin (${ROLES[adminRole].name})`, { role: adminRole }).catch(() => {}); } } catch { /* bỏ qua */ }
   }, [isAdmin, adminRole, backend]); // eslint-disable-line react-hooks/exhaustive-deps
   // Live: phiên 6 giờ gần nhất + dòng sự kiện mới nhất, cập nhật theo thời gian thực; đồng hồ 15 giây để phiên tự hết hạn
   useEffect(() => {
@@ -299,6 +327,18 @@ export default function AdminPage() {
     const t = setInterval(() => setTick(x => x + 1), 15000);
     return () => { u1?.(); u2?.(); clearInterval(t); };
   }, [isAdmin, backend]);
+  // Cài đặt → Bảo mật: tự khoá Admin sau N phút không thao tác (đăng xuất, phải đăng nhập lại)
+  useEffect(() => {
+    const mins = Number(site.security?.adminIdleMinutes || 0);
+    if (!isAdmin || !mins) return undefined;
+    let last = Date.now();
+    const bump = () => { last = Date.now(); };
+    ["pointerdown", "keydown", "scroll"].forEach(e => window.addEventListener(e, bump, { passive: true }));
+    const t = setInterval(() => { if (Date.now() - last > mins * 60000) { backend.adminLog?.(user, "admin_idle_lock", { id: user.id, label: user.email }, `Tự khoá Admin sau ${mins} phút không thao tác`).catch(() => {}); actions.signOut(); } }, 30000);
+    return () => { ["pointerdown", "keydown", "scroll"].forEach(e => window.removeEventListener(e, bump)); clearInterval(t); };
+  }, [isAdmin, site.security?.adminIdleMinutes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Mặc định tập "Người dùng thực" theo Cài đặt → Dữ liệu
+  useEffect(() => { if (site.loaded && site.data?.excludeInternalDefault === false) setSeg("all"); }, [site.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stats = useMemo(() => (data ? groupStats(data.groups, data.plans) : null), [data]);
   const k = q.trim().toLowerCase();
@@ -306,9 +346,6 @@ export default function AdminPage() {
     .filter(g => !k || `${g.name || ""} ${g.ownerName || ""}`.toLowerCase().includes(k))
     .filter(g => filter === "all" || effectivePlan(data.plans[g.bid]).tier === filter)
     .sort((a, b) => effectivePlan(data.plans[b.bid]).tier.localeCompare(effectivePlan(data.plans[a.bid]).tier) || (b.createdAt || "").localeCompare(a.createdAt || "")) : []), [data, k, filter]);
-  const userRows = useMemo(() => (users || [])
-    .filter(u => !k || `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(k))
-    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")), [users, k]);
 
   const back = () => navigate(`/app/${getSpace()}`);
   if (isAdmin === null) return <div className="ad-app ad-denied"><Mark size={44} /></div>;
@@ -324,25 +361,33 @@ export default function AdminPage() {
     );
   }
 
-  const go = (t, extra = {}) => { setQ(""); navigate(`/admin?tab=${t}${extra.u ? `&u=${encodeURIComponent(extra.u)}` : ""}${extra.f ? `&f=${encodeURIComponent(extra.f)}` : ""}`, { replace: true }); };
+  const go = (t, extra = {}) => { setQ(""); navigate(`/admin?tab=${t}${extra.u ? `&u=${encodeURIComponent(extra.u)}` : ""}${extra.f ? `&f=${encodeURIComponent(extra.f)}` : ""}`, { replace: true }); window.scrollTo?.(0, 0); };
   // Mặc định không đếm hoạt động của admin (chủ sở hữu + người đang xem) để báo cáo chỉ phản ánh người dùng thật
   const adminIds = [...OWNER_UIDS, user.id];
   const segm = segmenter({ internalUsers: analytics.internalUsers, testGroups: analytics.testGroups, users: (users || []).map(u => ({ uid: u.id, email: u.email })), autoInternal: adminIds });
   const internalIds = [...segm.internal];
-  const ev = seg === "all" ? journey || [] : seg === "internal" ? onlyUsers(journey || [], internalIds) : excludeUsers(journey || [], internalIds);
+  // Đa môi trường: chỉ xem sự kiện của môi trường đang chọn (bản demo không ghi vào Firebase nên luôn là một môi trường)
+  const envOk = mode === "demo" ? () => true : inEnv(env);
+  const jEnv = (journey || []).filter(envOk);
+  const ev = seg === "all" ? jEnv : seg === "internal" ? onlyUsers(jEnv, internalIds) : excludeUsers(jEnv, internalIds);
   const gEv = bySegment(gEvents, seg, e => segm.internal.has(e.uid) || segm.test.has(`project_${e.pid}`));
   const usersSeg = bySegment(users || [], seg, u => segm.internal.has(u.id));
   const bizSeg = bySegment(biz || [], seg, segm.isInternalEvent);
   const autoWhy = u => (OWNER_UIDS.includes(u.id) ? "chủ sở hữu" : u.id === user.id ? "admin đang đăng nhập" : /@uniplan-test\.dev$/i.test(u.email || "") ? "email thử nghiệm" : "");
-  const keepSession = r => (seg === "all" ? true : seg === "internal" ? Boolean(r.uid && segm.internal.has(r.uid)) : !(r.uid && segm.internal.has(r.uid)));
+  const keepSession = r => envOk(r) && (seg === "all" ? true : seg === "internal" ? Boolean(r.uid && segm.internal.has(r.uid)) : !(r.uid && segm.internal.has(r.uid)));
   const internalSids = new Set([...(journey || []), ...stream, ...presence].filter(e => e.uid && segm.internal.has(e.uid)).map(e => e.sid));
-  const keepJourney = e => { const internal = (e.uid && segm.internal.has(e.uid)) || internalSids.has(e.sid); return seg === "all" ? true : seg === "internal" ? internal : !internal; };
+  const keepJourney = e => { if (!envOk(e)) return false; const internal = (e.uid && segm.internal.has(e.uid)) || internalSids.has(e.sid); return seg === "all" ? true : seg === "internal" ? internal : !internal; };
   const segInfo = seg === "real" ? `Người dùng thực · đã loại ${segm.internal.size} tài khoản nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "Chỉ nội bộ & thử nghiệm" : "Tất cả dữ liệu (gồm nội bộ)";
   const groupsSeg = data ? bySegment(data.groups, seg, g => segm.test.has(g.bid)) : [];
   const errGroups = groupErrors(ev);
-  const p1Errors = errGroups.filter(g => { const s = errorState(g, errStates); return s.priority === "P1" && !["fixed", "ignored"].includes(s.status); }).length;
+  const p1Errors = errGroups.filter(g => { const s = errorState(g, errStates); return s.priority === "P1" && isOpenIncident(s.status); }).length;
   const acts = data ? actionItems({ p1Errors, users: usersSeg, biz: bizSeg, journey: ev, sync: analytics.lastSync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs: logs || [], authCount: seg === "all" ? authCount : null, now: Date.now() }) : [];
   const loading = !data || !users || journey === null || biz === null;
+  const dataStart = (journey || []).reduce((m, e) => (!m || e.at < m ? e.at : m), "") || null;
+  const dq = data && !loading ? dataQuality({ journey: ev, biz: bizSeg, users: usersSeg, authCount: seg === "all" ? authCount : null, sync: analytics.lastSync, srcErr }) : [];
+  const dqState = dq.some(c => c.status === "bad") ? ["bad", "Lỗi dữ liệu"] : dq.some(c => c.status === "warn") ? ["warn", "Cần đối soát"] : dq.length ? ["ok", "Đã xác minh"] : ["info", "Đang kiểm tra"];
+  const setRange = d => { setCustomFrom(""); setDays(d); };
+  const setCustom = v => { setCustomFrom(v); if (v) setDays(Math.max(1, Math.ceil((Date.now() - Date.parse(`${v}T00:00:00`)) / 86400000))); };
   const groupsTable = (
     <>
       <div className="ad-tools">
@@ -358,7 +403,7 @@ export default function AdminPage() {
               <tr key={g.bid}>
                 <td><div className="ad-user"><span className="ad-kind">{ic}</span><span><b>{g.name || "(chưa đặt tên)"}</b><small>{g.ownerName ? `Trưởng nhóm / chủ: ${g.ownerName}` : "—"}</small></span></div></td>
                 <td>{kn}</td><td>{g.memberCount}</td><td><PlanBadge sub={data.plans[g.bid]} /></td>
-                <td className="ad-act"><button className="ad-btn ghost" onClick={() => setEditing(g)}>Quản lý gói</button></td>
+                <td className="ad-act">{canRevenue && <button className="ad-btn ghost" onClick={() => setEditing(g)}>Quản lý gói</button>}</td>
               </tr>
             ); })}
             {data && !groups.length && <tr><td colSpan={5} className="ad-empty">{data.groups.length ? "Không có nhóm khớp bộ lọc." : "Chưa có nhóm nào."}</td></tr>}
@@ -367,16 +412,19 @@ export default function AdminPage() {
       </div>
     </>
   );
+  const toggleGroup = g => { const n = { ...collapsed, [g]: !collapsed[g] }; setCollapsed(n); try { localStorage.setItem("onta_admin_nav", JSON.stringify(n)); } catch { /* bỏ qua */ } };
+  const P = { users: usersSeg, journey: ev, biz: bizSeg, days, go };
   return (
-    <div className="cc-app">
+    <div className={`cc-app ${mini ? "mini" : ""}`}>
       <aside className="cc-side">
-        <div className="cc-brand"><span className="cc-shield">🛡</span><div><b>ONTA Admin</b><small>Control Center</small></div></div>
+        <div className="cc-brand"><span className="cc-shield">🛡</span><div><b>ONTA Admin</b><small>Control Center</small></div><button className="cc-mini" onClick={() => setMini(!mini)} aria-label={mini ? "Mở rộng menu" : "Thu gọn menu"}>{mini ? "»" : "«"}</button></div>
         <nav>
           {MENU.map(([group, items]) => {
             const shown = items.filter(([id]) => tabAllowed(id, adminRole, adminGrants));
+            const hasOn = shown.some(([id]) => id === tab);
             return shown.length ? (
-              <div key={group} className="cc-group"><small>{group}</small>
-                {shown.map(([id, n, t, d]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)}><i>{n}</i><span><b>{t}{id === "actions" && acts.length ? <u className={`cc-badge ${acts.some(a => a.level === "bad") ? "bad" : ""}`}>{acts.length}</u> : null}{id === "live" ? <u className="cc-badge live">{presence.filter(r => r.state !== "ended" && Date.now() - Date.parse(r.lastAt) <= 150000 && keepSession(r)).length}</u> : null}</b><em>{d}</em></span></button>)}
+              <div key={group} className={`cc-group ${collapsed[group] && !hasOn ? "closed" : ""}`}><button className="cc-group-h" onClick={() => toggleGroup(group)} aria-expanded={!collapsed[group]}><small>{group}</small><i>{collapsed[group] && !hasOn ? "▸" : "▾"}</i></button>
+                {(!collapsed[group] || hasOn) && shown.map(([id, n, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)} title={t}><i>{n}</i><span><b>{t}{id === "actions" && acts.length ? <u className={`cc-badge ${acts.some(a => a.level === "bad") ? "bad" : ""}`}>{acts.length}</u> : null}{id === "live" ? <u className="cc-badge live">{presence.filter(r => r.state !== "ended" && Date.now() - Date.parse(r.lastAt) <= 150000 && keepSession(r)).length}</u> : null}</b></span></button>)}
               </div>
             ) : null;
           })}
@@ -384,62 +432,83 @@ export default function AdminPage() {
         <div className="cc-me"><small>{user.email} · {ROLES[adminRole]?.name}</small><button className="ad-btn ghost" onClick={back}>← Về ứng dụng</button></div>
       </aside>
       <main className="cc-main">
-        {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
-        {data && users && <GlobalSearch go={go} sources={{ users: adminRole === "analyst" ? usersSeg.map(x => ({ id: x.id })) : usersSeg, groups: data.groups, orders: orders || [], biz: biz || [], presence, journey: journey || [], logs: logs || [] }} />}
-        <div className="cc-seg" role="group" aria-label="Tập dữ liệu">
-          <span className="cc-env">Môi trường: <b>{mode === "demo" ? "Demo" : "Production"}</b></span>
-          <small>Đối tượng:</small>{SEGMENTS.map(([id, t]) => <button key={id} className={seg === id ? "on" : ""} onClick={() => setSeg(id)}>{t}</button>)}
-          <em>{seg === "real" ? `đã loại ${segm.internal.size} người nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "chỉ người nội bộ & nhóm thử nghiệm" : "toàn bộ dữ liệu"} · đánh dấu ở mục 08 Cài đặt</em>
+        <header className="cc-top">
+          {data && users ? <GlobalSearch go={go} sources={{ users: adminRole === "analyst" ? usersSeg.map(x => ({ id: x.id })) : usersSeg, groups: data.groups, orders: orders || [], biz: biz || [], presence, journey: journey || [], logs: logs || [] }} /> : <span className="ad-skel" />}
+          <div className="cc-top-r">
+            <AdminBell acts={acts} feedback={feedback} go={go} />
+            <AdminProfile back={back} go={go} />
+          </div>
+        </header>
+        <div className="cc-filters" role="group" aria-label="Bộ lọc chung">
+          <label>Môi trường {mode === "demo" ? <b className="cc-envb demo">Demo (trình duyệt)</b> : <select value={env} onChange={e => setEnv(e.target.value)}>{ENVS.map(([k2, t]) => <option key={k2} value={k2}>{t}</option>)}</select>}</label>
+          <label>Đối tượng <select value={seg} onChange={e => setSeg(e.target.value)}>{SEGMENTS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select></label>
+          <span className="cc-range">{RANGES.map(([d, t]) => <button key={d} className={days === d && !customFrom ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}<input type="date" value={customFrom} max={todayStr()} onChange={e => setCustom(e.target.value)} title="Tùy chọn: từ ngày" aria-label="Tùy chọn từ ngày" /></span>
+          <label>So sánh <select value={compare} onChange={e => setCompare(e.target.value)}><option value="prev">Kỳ trước</option><option value="yoy">Cùng kỳ năm trước</option></select></label>
+          <span className="cc-sync">Đồng bộ: <b>{analytics.lastSync ? formatDateTime(analytics.lastSync.at) : "chưa"}</b> <button className="ad-btn ghost sm" onClick={resync} disabled={syncing || !["super", "ops"].includes(adminRole)}>{syncing ? "…" : "↻"}</button></span>
+          <button className={`cc-dqb ${dqState[0]}`} onClick={() => go("data")}>Dữ liệu: {dqState[1]}</button>
+          <button className="ad-btn ghost sm" onClick={() => go("reports")}>⬇ Xuất báo cáo</button>
         </div>
+        <p className="cc-crumb">{TITLE[tab]} · {segInfo}{mode !== "demo" ? ` · ${ENVS.find(e => e[0] === env)?.[1]}` : ""} · {days === 1 ? "24 giờ" : customFrom ? `từ ${customFrom}` : `${days} ngày`}</p>
+        {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
-        {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ" }[k]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
+        {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k2, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ" }[k2]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && (
               <ExecOverview users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
-                feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} setDays={setDays} segInfo={segInfo}
-                onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"} />
+                feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} segInfo={segInfo}
+                onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"}
+                compare={compare} dataStart={dataStart} errGroups={errGroups} errStates={errStates} />
             )}
-            {tab === "errors" && <ErrorCenter groups={errGroups} states={errStates} journey={ev} canEdit={["super", "ops"].includes(adminRole)} onSave={async (id, v) => { try { await backend.adminSetErrorState(id, v); setErrStates(s => ({ ...s, [id]: v })); notify("Đã lưu", "success"); } catch (e) { notify(e.message, "error"); } }} />}
-            {tab === "releases" && <ReleasesSection stats={versionStats(ev, errGroups)} />}
             {tab === "live" && <LiveMonitor presence={presence} keepSession={keepSession} go={go} tick={tick} />}
-            {tab === "actions" && <ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} />}
-            {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setDays} />}
-            {tab === "security" && <SecurityCenter logs={logs} journey={ev} reload={async () => setLogs(await backend.adminListLogs())} />}
-            {tab === "data" && <TrackingSelfTest />}
-            {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} srcErr={srcErr} />}
-            {tab === "journey" && <><div className="cc-h"><div><h1>Hành trình & phễu</h1><p>Mỗi người đã đi tới đâu, bao nhiêu người tới từng mốc và dừng lại ở đâu.</p></div></div><div className="v4"><UsageProgress users={usersSeg} journey={ev} biz={bizSeg} days={days} go={go} /></div><h2 className="cc-h2">Phễu chi tiết theo từng hành trình</h2><JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} /></>}
-            {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
-            {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs} internal={segm.internal} me={user} initial={query.u || ""} initialFilter={query.f || "all"} key={query.f || "all"} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={async () => setLogs(await backend.adminListLogs())} />}
-            {tab === "retention" && <RetentionSection users={usersSeg} journey={ev} biz={bizSeg} groups={groupsSeg} groupEvents={gEv} go={go} masked={adminRole === "analyst"} />}
-            {tab === "spaces" && (
-              <SpacesSection groups={data.groups} plans={data.plans} groupEvents={gEv}>
-                <h2 className="cc-h2">Danh sách nhóm & gói</h2>
-                {groupsTable}
-                <h2 className="cc-h2">Chỉ số làm việc nhóm (Education)</h2>
-                <MetricsAdmin groups={data.groups} plans={data.plans} users={users} />
-              </SpacesSection>
-            )}
+            {tab === "actions" && <><ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} /><div className="v4"><h2 className="cc-h2">Hiệu quả vận hành của đội Admin</h2><AdminOpsPanel errors={errGroups} states={errStates} feedback={feedback} go={go} /><ApprovalsPanel compact /></div></>}
+
+            {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs || []} internal={segm.internal} me={user} initial={query.u || ""} initialFilter={query.f || "all"} key={query.f || "all"} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={loadLogs} />}
+            {tab === "sessions" && <SessionsCenter journey={ev} presence={presence} users={usersSeg} keepSession={keepSession} go={go} days={days} masked={adminRole === "analyst"} authUsers={authUsers} />}
+            {tab === "spaces" && <WorkspacesCenter groups={groupsSeg} biz={bizSeg} plans={data.plans} feedback={feedback} testGroups={segm.test} days={days} onPlan={setEditing} canPlan={canRevenue} />}
             {tab === "billing" && (
               <>
-                <div className="cc-h"><div><h1>Gói dịch vụ & doanh thu</h1><p>Gói tính theo nhóm / workspace. Plus 29.000đ, Pro 79.000đ mỗi nhóm mỗi tháng.</p></div></div>
+                <div className="cc-h"><div><h1>Gói đăng ký & thanh toán</h1><p>Ba loại dữ liệu tách riêng: Subscription (workspace đăng ký gói nào, kỳ hạn) · Entitlement (quyền dùng tính năng – 07.4) · Payment (giao dịch, đối soát). Plus 29.000đ, Pro 79.000đ mỗi nhóm mỗi tháng.</p></div></div>
                 <div className="ad-kpis">
                   {[["Tổng nhóm / workspace", stats?.total], ["Đang dùng Plus", stats?.plus], ["Đang dùng Pro", stats?.pro], ["Hết hạn trong ≤ 7 ngày", stats?.expiring]].map(([t, v], i) => (
                     <div key={t} className={i === 3 && v ? "warn" : ""}><small>{t}</small><b>{v ?? "—"}</b></div>
                   ))}
                 </div>
-                <PaymentsAdmin />
-                <h2 className="cc-h2">Cấp / thu hồi gói thủ công</h2>
+                {canRevenue ? <PaymentsAdmin /> : <div className="ad-note">Vai trò Support xem tình trạng gói của nhóm; giao dịch và doanh thu cần quyền “Quản lý gói và thanh toán”.</div>}
+                <h2 className="cc-h2">Subscription – gia hạn, nâng / hạ gói, huỷ (cấp tay)</h2>
                 {groupsTable}
               </>
             )}
-            {tab === "monitor" && <MonitorSection events={ev} logs={logs} />}
-            {tab === "settings" && <SettingsSection><ClassifyCard users={users} groups={data.groups} cfg={analytics} auto={autoWhy} onSave={saveAnalytics} /><h2 className="cc-h2">Hệ thống email nhắc việc</h2><NudgeAdmin /></SettingsSection>}
-            {tab === "support" && <SupportSection events={ev} users={users} />}
-            {tab === "reports" && (
-              <ReportsSection events={ev} users={usersSeg} groups={data.groups} plans={data.plans}>
-                <section className="cc-card"><h3>Nhật ký thao tác admin</h3><p className="cc-note">Audit Log (lọc theo thao tác, admin, các lần bị từ chối) nằm ở mục 6.1 Quyền Admin & Audit Log.</p><button className="ad-btn ghost" onClick={() => go("security")}>Mở Audit Log →</button></section>
-              </ReportsSection>
+            {tab === "support" && <TicketsCenter users={users} errors={errGroups} groups={data.groups} reload={loadFeedback} />}
+
+            {tab === "cms_pages" && <CmsCenter area="pages" key="pages" />}
+            {tab === "cms_faq" && <CmsCenter area="faq" key="faq" />}
+            {tab === "cms_notices" && <CmsCenter area="notices" key="notices" />}
+            {tab === "media" && <MediaLibrary />}
+
+            {tab === "growth" && <GrowthAnalytics {...P} />}
+            {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setRange} />}
+            {tab === "journey" && <><div className="cc-h"><div><h1>Hành trình & phễu</h1><p>Mỗi người đã đi tới đâu, bao nhiêu người tới từng mốc và dừng lại ở đâu.</p></div></div><div className="v4"><UsageProgress users={usersSeg} journey={ev} biz={bizSeg} days={days} go={go} /></div><h2 className="cc-h2">Phễu chi tiết theo từng hành trình</h2><JourneySection events={ev} users={usersSeg} days={days} setDays={setRange} /></>}
+            {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setRange} />}
+            {tab === "retention" && <RetentionSection users={usersSeg} journey={ev} biz={bizSeg} groups={groupsSeg} groupEvents={gEv} go={go} masked={adminRole === "analyst"} />}
+            {tab === "ws_analytics" && <WorkspaceAnalytics groups={groupsSeg} biz={bizSeg} plans={data.plans} days={days} testGroups={segm.test} />}
+            {tab === "reports" && <RevenueReports groups={data.groups} plans={data.plans} orders={orders} payments={payments} canRevenue={canRevenue} payEnabled={Boolean(isPaymentEnabled)} users={usersSeg} journey={ev} />}
+
+            {tab === "monitor" && <MonitorSection events={ev} logs={logs || []} />}
+            {tab === "errors" && <ErrorCenter groups={errGroups} states={errStates} journey={ev} canEdit={["super", "ops"].includes(adminRole)} onSave={async (id, v) => { try { await backend.adminSetErrorState(id, v); setErrStates(s => ({ ...s, [id]: v })); notify("Đã lưu", "success"); } catch (e) { notify(e.message, "error"); } }} />}
+            {tab === "notify" && <NotifyCenter logs={logs || []} go={go}><h2 className="cc-h2">Hệ thống email nhắc việc</h2><NudgeAdmin /></NotifyCenter>}
+            {tab === "releases" && <ReleasesSection stats={versionStats(ev, errGroups)} />}
+            {tab === "resources" && <ResourcesCenter users={users} groups={data.groups} journey={journey || []} biz={biz || []} presence={presence} logs={logs || []} feedback={feedback} />}
+
+            {tab === "roles" && <RolesCenter reload={loadLogs} />}
+            {tab === "security" && <SecurityHub logs={logs || []} journey={ev} presence={presence.filter(keepSession)} go={go} />}
+            {tab === "audit" && <AuditLog logs={logs === undefined ? [] : logs} reload={loadLogs} />}
+            {tab === "data" && <><TrackingSelfTest /><DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} srcErr={srcErr} /><div className="v4"><DataGovernance feedback={feedback} reload={loadFeedback} journeyAll={journey || []} env={mode === "demo" ? "prod" : env} /></div></>}
+
+            {SET_SECTION[tab] && (
+              <SettingsCenter section={SET_SECTION[tab]} key={tab}>
+                {tab === "set_ops" && <><h2 className="cc-h2">Phân loại nội bộ / thử nghiệm</h2><ClassifyCard users={users} groups={data.groups} cfg={analytics} auto={autoWhy} onSave={saveAnalytics} /><PurgeCard /></>}
+              </SettingsCenter>
             )}
           </>
         )}

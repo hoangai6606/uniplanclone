@@ -1,41 +1,62 @@
-// Trang thông tin công khai: Chính sách bảo mật & Hướng dẫn thử ONTA trong 1 phút.
-// Nội dung mô tả ĐÚNG những gì ONTA đang làm (đối chiếu src/lib/tracker.js, firestore.rules, api/*).
+// Trang thông tin công khai. Chính sách bảo mật, Điều khoản, Giới thiệu, Trung tâm trợ giúp đọc nội dung đã xuất bản trong
+// Admin → Nội dung website (CMS); chưa xuất bản thì dùng nội dung mặc định ở src/lib/cms.js (đúng những gì ONTA đang làm).
+import { useState } from "react";
 import { navigate } from "../lib/router.js";
 import { Logo } from "../components/Brand.jsx";
+import { CmsText, Bold } from "../components/CmsText.jsx";
+import { useCms, useSiteConfig } from "../lib/useSite.js";
+import { faqFor, helpArticles } from "../lib/cms.js";
+import { formatDate } from "../lib/date.js";
 import "./info.css";
 
 const go = to => e => { e?.preventDefault?.(); navigate(to); };
 
 function Shell({ title, sub, children }) {
+  const { brand } = useSiteConfig();
   return (
     <div className="ip">
-      <header className="ip-top"><a href="#/" onClick={go("/")}><Logo height={28} /></a><nav><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn</a><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Bảo mật</a></nav><button className="ip-btn" onClick={go("/auth/education?tab=signup")}>Bắt đầu miễn phí</button></header>
+      <header className="ip-top"><a href="#/" onClick={go("/")}>{brand.logoUrl ? <img src={brand.logoUrl} alt={brand.name} style={{ height: 28 }} /> : <Logo height={28} />}</a><nav><a href="#/gioi-thieu" onClick={go("/gioi-thieu")}>Giới thiệu</a><a href="#/tro-giup" onClick={go("/tro-giup")}>Trợ giúp</a><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Bảo mật</a></nav><button className="ip-btn" onClick={go("/auth/education?tab=signup")}>Bắt đầu miễn phí</button></header>
       <main className="ip-main"><h1>{title}</h1>{sub && <p className="ip-sub">{sub}</p>}{children}</main>
-      <footer className="ip-foot">© 2026 ONTA – Dự án phát triển bởi nhóm sinh viên.</footer>
+      <footer className="ip-foot">{brand.footer}{brand.supportEmail ? <> · <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a></> : null}{brand.hotline ? ` · ${brand.hotline}` : ""} · <a href="#/dieu-khoan" onClick={go("/dieu-khoan")}>Điều khoản</a></footer>
     </div>
   );
 }
 
-export function PrivacyPage() {
+function LegalPage({ cmsKey, intro }) {
+  const c = useCms(cmsKey);
   return (
-    <Shell title="Chính sách bảo mật" sub="Cập nhật 16/11/2026. Trang này nói rõ ONTA lưu gì, để làm gì và không làm gì với dữ liệu của bạn.">
-      <section><h2>1. Thông tin tài khoản</h2><p>Khi đăng ký, ONTA lưu <b>tên hiển thị và email</b> để bạn đăng nhập, để thành viên trong nhóm nhận ra nhau và để gửi email nhắc việc (bạn tắt được trong Cài đặt). Mật khẩu do Firebase Authentication (Google) quản lý – ONTA không đọc và không lưu mật khẩu.</p></section>
-      <section><h2>2. Dữ liệu bạn tạo trong nhóm</h2><p>Nhóm, công việc, bài viết trong Tài liệu chung, nguồn tham khảo, tệp, bình luận, hồ sơ cứu tiến độ và nhật ký đóng góp được lưu để nhóm làm việc. <b>Chỉ thành viên của nhóm</b> xem được – quyền được kiểm tra trên máy chủ, không chỉ ẩn trên giao diện. Biết mã mời chưa đủ: người nhập mã phải được nhóm trưởng <b>đồng ý</b> mới thành thành viên. Nhóm trưởng có thể <b>khoá nhóm</b> (không nhận thêm ai), <b>đổi mã</b> và <b>xoá thành viên</b> bất cứ lúc nào. Trang quản trị của ONTA không hiển thị nội dung bài của nhóm.</p></section>
-      <section><h2>3. Ghi nhận cách bạn dùng ONTA</h2>
-        <p>Để biết người dùng gặp khó ở bước nào và sửa cho tốt hơn, ONTA tự ghi (lưu trong hệ thống của ONTA, không gửi cho công ty quảng cáo hay công cụ phân tích bên ngoài):</p>
-        <ul>
-          <li>Các mốc sử dụng: vào web, mở trang (đường dẫn đã bỏ mã nhóm / mã việc), đăng ký, đăng nhập, tạo hoặc tham gia nhóm, tạo việc, xem bảng giá, thanh toán, các bước cứu tiến độ.</li>
-          <li>Tên các nút chính được bấm (do ONTA đặt sẵn), mã lỗi kỹ thuật nếu có.</li>
-          <li>Mã phiên ngẫu nhiên, loại thiết bị (điện thoại / máy tính), nguồn vào web (ví dụ Google, Facebook, truy cập trực tiếp), và mã tài khoản nếu bạn đã đăng nhập.</li>
-        </ul>
-        <p><b>ONTA không ghi:</b> nội dung bài, tên nhóm, email, mật khẩu, những gì bạn gõ vào ô nhập, và không ghi lại màn hình của bạn.</p>
-      </section>
-      <section><h2>4. Thanh toán</h2><p>Bạn chuyển khoản qua ngân hàng của mình bằng mã QR; ONTA không nhận và không lưu số thẻ hay thông tin đăng nhập ngân hàng. Khi tiền vào, dịch vụ SePay báo cho ONTA mã giao dịch, số tiền, ngày giờ và nội dung chuyển khoản để ONTA bật gói cho đúng nhóm. Nội dung chuyển khoản có thể chứa tên người chuyển do ngân hàng tự thêm.</p></section>
-      <section><h2>4b. Biểu mẫu yêu cầu công khai (ONTA Work)</h2><p>Khi bạn gửi yêu cầu qua link biểu mẫu của một doanh nghiệp dùng ONTA Work, ONTA lưu tên công ty / khách hàng, email hoặc số điện thoại, nội dung, hạn mong muốn và link bạn điền. <b>Chỉ thành viên workspace của doanh nghiệp đó</b> xem được, để kiểm tra và liên hệ lại; bài gửi không tự thành công việc. Bạn không cần tạo tài khoản ONTA.</p></section>
-      <section><h2>5. Lưu trên trình duyệt</h2><p>ONTA lưu một số lựa chọn trên chính trình duyệt của bạn (không gian đang dùng, chế độ xem, mã phiên ngẫu nhiên) để giữ trải nghiệm liền mạch. Xoá dữ liệu trình duyệt sẽ xoá các lựa chọn này.</p></section>
-      <section><h2>6. Ai xem được và lưu ở đâu</h2><p>Dữ liệu lưu trên Firebase (Google Cloud) và website chạy trên Vercel. Quản trị viên ONTA xem được thông tin tài khoản, các mốc sử dụng ở mục 3, đơn thanh toán và góp ý bạn gửi – mọi thao tác quản trị trên tài khoản (khoá, mở lại, thu hồi đăng nhập) đều được ghi nhật ký. ONTA không bán và không chia sẻ dữ liệu cho bên thứ ba để quảng cáo.</p></section>
-      <section><h2>7. Trợ lý ONTA và AI</h2><p>Hiện tại trợ lý chạy bằng quy tắc trên dữ liệu nhóm, <b>không gửi nội dung của bạn tới dịch vụ AI nào</b>. Nếu sau này ONTA tích hợp AI, trước lần dùng đầu tiên bạn sẽ được báo rõ tài liệu gửi tới đâu, để làm gì, lưu bao lâu – và chỉ tài liệu bạn chọn mới được xử lý.</p></section>
-      <section><h2>8. Quyền của bạn</h2><p>Bạn có thể sửa tên, tắt email nhắc việc trong Cài đặt, xoá bài và tài liệu của mình, rời nhóm. Muốn xem, xuất hoặc xoá toàn bộ dữ liệu tài khoản, hãy gửi yêu cầu qua nút <b>?</b> → <b>Góp ý / báo lỗi</b> → loại <b>Tài khoản</b>; quản trị viên sẽ xử lý và phản hồi.</p></section>
+    <Shell title={c.title} sub={`Có hiệu lực từ ${formatDate(c.effectiveDate)}.${intro ? ` ${intro}` : ""}`}>
+      <CmsText text={c.body} />
+    </Shell>
+  );
+}
+export const PrivacyPage = () => <LegalPage cmsKey="privacy" intro="Trang này nói rõ ONTA lưu gì, để làm gì và không làm gì với dữ liệu của bạn." />;
+export const TermsPage = () => <LegalPage cmsKey="terms" />;
+
+export function AboutPage() {
+  const c = useCms("about");
+  return <Shell title={c.title} sub={c.intro}>{c.image && <img className="ip-img" src={c.image} alt="" />}<CmsText text={c.body} /></Shell>;
+}
+
+export function HelpPage() {
+  const help = useCms("help");
+  const faq = faqFor(useCms("faq"), "help");
+  const allFaq = faqFor(useCms("faq"));
+  const [cat, setCat] = useState("");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState("");
+  const k = q.trim().toLowerCase();
+  const arts = helpArticles(help).filter(a => (!cat || a.cat === cat) && (!k || `${a.title} ${a.body}`.toLowerCase().includes(k)));
+  const faqs = (faq.length ? faq : allFaq).filter(x => !k || `${x.q} ${x.a}`.toLowerCase().includes(k));
+  return (
+    <Shell title="Trung tâm trợ giúp" sub="Hướng dẫn sử dụng ONTA và câu hỏi thường gặp.">
+      <input className="ip-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm hướng dẫn, câu hỏi…" aria-label="Tìm trong trợ giúp" />
+      <div className="ip-cats"><button className={!cat ? "on" : ""} onClick={() => setCat("")}>Tất cả</button>{(help.cats || []).map(c => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => setCat(c.id)}>{c.name}</button>)}</div>
+      {arts.map(a => <section key={a.id} className="ip-art"><button className="ip-art-h" onClick={() => setOpen(open === a.id ? "" : a.id)} aria-expanded={open === a.id}><b>{a.title}</b><small>{(help.cats || []).find(c => c.id === a.cat)?.name}</small></button>{open === a.id && <CmsText text={a.body} />}</section>)}
+      {!arts.length && <p className="ip-sub">Không có bài hướng dẫn phù hợp.</p>}
+      <h2>Câu hỏi thường gặp</h2>
+      {faqs.map(x => <details key={x.id} className="ip-faq"><summary>{x.q}</summary><p><Bold text={x.a} /></p></details>)}
+      {!faqs.length && <p className="ip-sub">Chưa có câu hỏi phù hợp.</p>}
     </Shell>
   );
 }

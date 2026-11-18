@@ -13,6 +13,7 @@ import { payConfig, isPaymentEnabled } from "../services/config.js";
 import { TopBar } from "./Public.jsx";
 import "./checkout.css";
 import { track as jt } from "../lib/tracker.js";
+import { useFlag } from "../lib/useSite.js";
 
 const shortDate = d => (d ? d.split("-").reverse().join("/") : "");
 const P = { stroke: "currentColor", fill: "none", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -54,7 +55,8 @@ function Step({ n, title, children }) {
 export default function CheckoutPage({ query = {} }) {
   const { backend, user, projects, notify } = useApp();
   const demo = backend.mode === "demo";
-  const ready = demo || isPaymentEnabled;
+  const checkoutOn = useFlag("checkout"); // Admin → Tính năng, gói & giới hạn → cờ "Thanh toán trực tuyến"
+  const ready = (demo || isPaymentEnabled) && checkoutOn;
   const [works, setWorks] = useState([]);
   useEffect(() => backend.watchWorkspaces?.(user.id, "work", setWorks, () => setWorks([])), [backend, user.id]);
 

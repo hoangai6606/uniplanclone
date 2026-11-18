@@ -31,9 +31,17 @@ export function daysUntil(str, today = todayStr()) {
   return daysBetween(today, str);
 }
 
+// Định dạng ngày theo Cài đặt hệ thống (Admin → Giao diện, SEO & ngôn ngữ). Mặc định dd/mm/yyyy.
+let DATE_FMT = "dd/mm/yyyy";
+export function setDateFormat(f) { if (["dd/mm/yyyy", "yyyy-mm-dd", "d/m/yyyy"].includes(f)) DATE_FMT = f; }
+function fmtD(d) {
+  const dd = String(d.getDate()).padStart(2, "0"), mm = String(d.getMonth() + 1).padStart(2, "0"), y = d.getFullYear();
+  return DATE_FMT === "yyyy-mm-dd" ? `${y}-${mm}-${dd}` : DATE_FMT === "d/m/yyyy" ? `${d.getDate()}/${d.getMonth() + 1}/${y}` : `${dd}/${mm}/${y}`;
+}
+
 export function formatDate(str) {
   if (!str) return "Chưa có ngày";
-  return parseDate(str).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return fmtD(parseDate(str));
 }
 
 export function formatShort(str) {
@@ -44,7 +52,9 @@ export function formatShort(str) {
 
 export function formatDateTime(iso) {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${fmtD(d)}`;
 }
 
 export function dueLabel(str, today = todayStr()) {

@@ -12,6 +12,7 @@ import { memberName, workers, isDone } from "../lib/task.js";
 import { downloadFile } from "../lib/utils.js";
 import { navigate } from "../lib/router.js";
 import { PlusPanel, ProCenter, AskOnta } from "./Assistant.jsx";
+import { useFlag } from "../lib/useSite.js";
 import { DOC_TEMPLATES, DOC_ROLES, docRoleOf, canEditSection, docSections, wordCount, buildDocWord, buildDocSheet } from "../lib/sharedDoc.js";
 
 const fileName = s => s.replace(/[\\/:*?"<>|]/g, "").trim() || "tai-lieu-chung";
@@ -181,6 +182,7 @@ function Access({ project, sections }) {
 }
 
 export default function SharedDoc({ project, tasks, focusTask }) {
+  const askOn = useFlag("ask_onta");
   const { user, backend, openModal } = useApp();
   const plan = useGroupPlan("project", project.id);
   const [pro, setPro] = useState(false);
@@ -259,7 +261,7 @@ export default function SharedDoc({ project, tasks, focusTask }) {
           </aside>
         </div>
       )}
-      {canUse("work_desk", plan) && <AskOnta project={project} sections={sections} drafts={drafts} onGo={go} />}
+      {askOn && canUse("work_desk", plan) && <AskOnta project={project} sections={sections} drafts={drafts} onGo={go} />}
     </div>
   );
 }

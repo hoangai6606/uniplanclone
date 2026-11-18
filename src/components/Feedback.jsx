@@ -29,7 +29,7 @@ export function FeedbackForm({ onDone }) {
     <form className="fb-form" onSubmit={send}>
       <div className="fb-types">{FEEDBACK_TYPES.map(([id, t]) => <button type="button" key={id} className={type === id ? "on" : ""} onClick={() => setType(id)}>{t}</button>)}</div>
       <textarea value={text} onChange={e => setText(e.target.value)} rows={4} maxLength={2000} placeholder={type === "bug" ? "Bạn đang làm gì thì gặp lỗi? Lỗi hiện ra thế nào?" : "Bạn muốn ONTA cải thiện điều gì?"} />
-      <small>ONTA gửi kèm trang bạn đang mở để tìm lỗi nhanh hơn – không gửi nội dung bài của nhóm.{cfg.supportEmail ? <> Hoặc email: <a href={`mailto:${cfg.supportEmail}`}>{cfg.supportEmail}</a></> : null}</small>
+      <small>ONTA gửi kèm trang bạn đang mở để tìm lỗi nhanh hơn – không gửi nội dung bài của nhóm.{(cfg.brand?.supportEmail || cfg.supportEmail) ? <> Hoặc email: <a href={`mailto:${cfg.brand?.supportEmail || cfg.supportEmail}`}>{cfg.brand?.supportEmail || cfg.supportEmail}</a></> : null}</small>
       <button className="btn btn-primary btn-small" disabled={busy || !text.trim()}>{busy ? "Đang gửi…" : "Gửi"}</button>
     </form>
   );

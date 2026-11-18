@@ -51,6 +51,8 @@ auth.languageCode = "vi"; // email đặt lại mật khẩu / xác minh gửi b
 const fs = getFirestore(app);
 
 const withId = snap => ({ id: snap.id, ...snap.data() });
+/** Mã truy vết cho Audit Log (đối chiếu khi điều tra). */
+const traceId = () => `TR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
 const AUTH_ERRORS = {
   "auth/invalid-credential": "Email hoặc mật khẩu không đúng.",
@@ -662,13 +664,42 @@ export const backend = {
   async adminListFeedback() { const snap = await guard(getDocs(query(collection(fs, "feedback"), orderBy("at", "desc"), limit(500)))); return snap.docs.map(withId); },
   async adminUpdateFeedback(id, patch) { await guard(updateDoc(doc(fs, "feedback", id), patch)); },
   watchAppConfig(cb) { return onSnapshot(doc(fs, "config", "app"), snap => cb(snap.exists() ? snap.data() : {}), () => cb({})); },
-  async adminSetAppConfig(admin, patch, detail) {
+  async adminSetAppConfig(admin, patch, detail, extra = {}) {
     const batch = writeBatch(fs);
     batch.set(doc(fs, "config", "app"), { ...patch, updatedAt: nowIso(), updatedBy: admin.id }, { merge: true });
-    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, at: nowIso() });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, role: extra.role || "", targetId: extra.target || "config/app", targetEmail: "Cấu hình hệ thống", action: "config", detail, reason: extra.reason || "", changes: (extra.changes || []).slice(0, 40), result: "ok", traceId: traceId(), at: nowIso() });
     await guard(batch.commit());
   },
-  async adminLog(admin, action, target, detail) { await guard(addDoc(collection(fs, "adminLogs"), { adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, at: nowIso() })); },
+  // ---------- CMS (Admin V5.0 – mục VI): cms = bản đã xuất bản (công khai), cmsDrafts = nháp + lịch sử (chỉ admin), cmsMedia ----------
+  watchCms(key, cb) { return onSnapshot(doc(fs, "cms", key), snap => cb(snap.exists() ? snap.data() : null), () => cb(null)); },
+  async adminListCmsDrafts() { const snap = await guard(getDocs(collection(fs, "cmsDrafts"))); return Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); },
+  async adminSaveCmsDraft(admin, key, content, { status = "draft", note = "", role = "" } = {}) {
+    const batch = writeBatch(fs);
+    const at = nowIso();
+    batch.set(doc(fs, "cmsDrafts", key), { key, content, status, updatedAt: at, updatedBy: admin.email || admin.id, note: note.slice(0, 300), ...(status === "review" ? { submittedBy: admin.email || admin.id, submittedAt: at } : {}) }, { merge: true });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, role, targetId: `cms/${key}`, targetEmail: `Nội dung: ${key}`, action: status === "review" ? "cms_submit" : "cms_draft", detail: note || (status === "review" ? "Gửi duyệt" : "Lưu bản nháp"), result: "ok", traceId: traceId(), at });
+    await guard(batch.commit());
+  },
+  async adminPublishCms(admin, key, content, { note = "", versions = [], version = 1, role = "", changes = [] } = {}) {
+    const batch = writeBatch(fs);
+    const at = nowIso();
+    batch.set(doc(fs, "cms", key), { key, content, version, publishedAt: at });
+    batch.set(doc(fs, "cmsDrafts", key), { key, content, status: "published", publishedAt: at, publishedBy: admin.email || admin.id, updatedAt: at, updatedBy: admin.email || admin.id, note: note.slice(0, 300), versions }, { merge: true });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, role, targetId: `cms/${key}`, targetEmail: `Nội dung: ${key}`, action: "cms_publish", detail: `Xuất bản phiên bản ${version}${note ? ` – ${note}` : ""}`, reason: note, changes: changes.slice(0, 40), result: "ok", traceId: traceId(), at });
+    await guard(batch.commit());
+  },
+  async listMedia() { const snap = await guard(getDocs(collection(fs, "cmsMedia"))); return snap.docs.map(withId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))); },
+  async adminSaveMedia(admin, id, item, action = "media_upload") {
+    const batch = writeBatch(fs);
+    const ref = id ? doc(fs, "cmsMedia", id) : doc(collection(fs, "cmsMedia"));
+    batch.set(ref, { ...item, updatedAt: nowIso(), ...(id ? {} : { createdAt: nowIso(), createdBy: admin.email || admin.id }) }, { merge: true });
+    batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: `cmsMedia/${ref.id}`, targetEmail: item.name || "Media", action, detail: { media_upload: "Tải ảnh lên Media Library", media_replace: "Thay ảnh", media_delete: "Xoá mềm ảnh", media_restore: "Khôi phục ảnh", media_edit: "Sửa thông tin ảnh" }[action] || action, result: "ok", traceId: traceId(), at: nowIso() });
+    await guard(batch.commit());
+    return ref.id;
+  },
+  async adminGetDoc(col, id) { const s2 = await guard(getDoc(doc(fs, col, id))); return s2.exists() ? s2.data() : null; },
+  async adminSetDoc(col, id, data) { await guard(setDoc(doc(fs, col, id), data, { merge: true })); },
+  async adminLog(admin, action, target, detail, extra = {}) { await guard(addDoc(collection(fs, "adminLogs"), { adminId: admin.id, adminEmail: admin.email, targetId: target.id || "", targetEmail: target.label || "", action, detail, ...extra, traceId: traceId(), at: nowIso() })); },
   async adminListEvents(sinceIso) {
     const snap = await guard(getDocs(query(collection(fs, "events"), where("at", ">=", sinceIso), orderBy("at", "desc"), limit(5000))));
     return snap.docs.map(withId);
@@ -691,7 +722,7 @@ export const backend = {
   async adminListOrders() { const snap = await guard(getDocs(query(collection(fs, "orders"), orderBy("createdAt", "desc"), limit(200)))); return snap.docs.map(withId); },
   async adminListPayments() { const snap = await guard(getDocs(query(collection(fs, "payments"), orderBy("at", "desc"), limit(200)))); return snap.docs.map(withId); },
   async adminListLogs() {
-    const snap = await guard(getDocs(query(collection(fs, "adminLogs"), orderBy("at", "desc"), limit(100))));
+    const snap = await guard(getDocs(query(collection(fs, "adminLogs"), orderBy("at", "desc"), limit(500))));
     return snap.docs.map(withId);
   }
 };

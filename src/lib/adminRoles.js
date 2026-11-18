@@ -12,15 +12,19 @@ export const ROLE_IDS = Object.keys(ROLES);
 /** Admin được thêm trước khi có vai trò (chưa có trường role) được coi là Operations – như quyền trước đây, trừ cấp quyền. */
 export const DEFAULT_ROLE = "ops";
 
-// [mã quyền, tên, super, ops, support, analyst]
+// [mã quyền, tên, super, ops, support, analyst] – đúng bảng "Phân quyền nhân sự Admin" của đặc tả V5.0 (mục XI.1).
+// "view" = giới hạn: chỉ xem tình trạng gói của nhóm, không xem giao dịch / doanh thu (can() = false).
 export const MATRIX = [
-  ["dashboard", "Xem dashboard", true, true, "limited", true],
-  ["users", "Xem tài khoản", true, true, "limited", "aggregate"],
+  ["dashboard", "Xem Tổng quan", true, true, "limited", true],
+  ["users", "Quản lý tài khoản", true, "limited", "limited", false],
   ["disable", "Vô hiệu hoá / thu hồi phiên tài khoản", true, "grant", "grant", false],
-  ["tickets", "Xử lý ticket hỗ trợ", true, true, true, false],
-  ["revenue", "Xem doanh thu & thanh toán", true, "grant", false, "grant"],
+  ["analytics", "Xem Analytics", true, true, "limited", true],
+  ["tickets", "Xử lý ticket", true, true, true, false],
+  ["cms", "Chỉnh nội dung CMS", true, "grant", "grant", false],
   ["config", "Thay đổi cấu hình", true, "limited", false, false],
+  ["revenue", "Quản lý gói và thanh toán", true, "grant", "view", "grant"],
   ["grant", "Cấp quyền Admin", true, false, false, false],
+  ["audit", "Xem Audit Log", true, "limited", "grant", "grant"],
   ["export", "Xuất dữ liệu cá nhân", true, "limited", "limited", "grant"]
 ];
 export const CAPS = Object.fromEntries(MATRIX.map(([id, name]) => [id, name]));
@@ -39,9 +43,10 @@ export function cell(role, cap) {
 export function can(role, cap, grants = []) {
   const v = cell(role, cap);
   if (v === "grant") return (grants || []).includes(cap);
+  if (v === "view") return false;
   return Boolean(v);
 }
-export const cellLabel = v => (v === true ? "Có" : v === "limited" ? "Giới hạn" : v === "aggregate" ? "Dữ liệu tổng hợp" : v === "grant" ? "Nếu được cấp" : "Không");
+export const cellLabel = (v, cap) => (v === true ? (cap === "grant" ? "Có kiểm soát" : "Có") : v === "limited" ? (cap === "config" || cap === "audit" ? "Theo phạm vi" : cap === "users" ? "Theo quyền" : "Giới hạn") : v === "view" ? "Giới hạn" : v === "aggregate" ? "Dữ liệu tổng hợp" : v === "grant" ? (cap === "revenue" ? "Chỉ báo cáo nếu được cấp" : cap === "audit" ? "Không mặc định" : cap === "cms" ? "Nếu được cấp" : "Nếu được cấp") : "Không");
 
 /**
  * Kiểm tra một thay đổi vai trò. Trả về "" nếu hợp lệ, hoặc lý do từ chối.

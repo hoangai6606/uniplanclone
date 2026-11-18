@@ -58,10 +58,13 @@ export function sourceRows(log, from, to) {
 }
 
 /** Hàng KPI đầu trang + phân tầng người dùng. Mỗi KPI kèm dữ liệu gốc (src) để bấm vào kiểm tra. */
-export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now(), alerts = null, groups = null }) {
-  const from = now - days * DAY, prevFrom = from - days * DAY, to = now + 1;
+export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now(), alerts = null, groups = null, compare = "prev", dataStart = null }) {
+  const from = now - days * DAY, to = now + 1;
+  // So sánh: "prev" = kỳ liền trước cùng độ dài · "yoy" = cùng kỳ năm trước. Kỳ so sánh nằm trước thời điểm bắt đầu có dữ liệu → "Chưa đủ dữ liệu", không so với 0.
+  const prevFrom = compare === "yoy" ? from - 365 * DAY : from - days * DAY;
+  const prevTo = compare === "yoy" ? to - 365 * DAY : from;
+  const covered = !dataStart || prevFrom >= ms(dataStart);
   const bk = Object.fromEntries(bizKpis(biz, { from: iso(from), to: iso(to), now }).map(k => [k.id, k]));
-  const bp = Object.fromEntries(bizKpis(biz, { from: iso(prevFrom), to: iso(from), now: from }).map(k => [k.id, k]));
   const ids = new Set(users.map(u => u.id));
   const only = set => new Set([...set].filter(x => ids.has(x)));
   const vis = visitLog(journey), inter = interactLog(journey), busi = businessLog(journey, biz), act = [...inter, ...busi];
@@ -78,15 +81,15 @@ export function execKpis({ users = [], journey = [], biz = [], days = 30, now = 
   ]));
   // Workspace hoạt động: có thao tác CHỦ ĐỘNG của người dùng trong kỳ (không tính sự kiện hệ thống / thụ động)
   const wsActive = p => new Set(biz.filter(e => e.workspaceId && actorOf(e) && e.occurredAt >= iso(p[0]) && e.occurredAt < iso(p[1])).map(e => e.workspaceId));
-  const wsNow = wsActive([from, to]), wsPrev = wsActive([prevFrom, from]);
+  const wsNow = wsActive([from, to]), wsPrev = wsActive([prevFrom, prevTo]);
   const k = (id, label, value, sub, def, formula, tab, extra = {}) => ({ id, label, value, sub, def, formula, tab, ...extra });
-  const cmp = (cur, prev) => ({ change: delta(cur, prev), prev });
+  const cmp = (cur, prev) => (covered ? { change: delta(cur, prev), prev } : { change: null, prev: null, insufficient: true });
   const userSrc = (log, set) => sourceRows(log.filter(([u]) => set.has(u)), from, to);
   const top = [
     k("total", "Tổng tài khoản thực", users.length, "Lũy kế, đã loại nội bộ / thử nghiệm", "Tài khoản hợp lệ trong tập dữ liệu đang xem. Không phụ thuộc kỳ.", "Số hồ sơ người dùng", "users", { filter: "all", src: { kind: "users", rows: users.map(u => ({ uid: u.id, at: u.createdAt || "" })) } }),
-    k("visitors", "Người truy cập trong kỳ", visitors.size, "Đã đăng nhập và mở ONTA", "Người đã đăng nhập có ít nhất một lượt mở trang / chuyển trang trong kỳ. Chỉ là truy cập – chưa chắc đã sử dụng.", "Số UID duy nhất có sự kiện trình duyệt trong kỳ", "users", { ...cmp(visitors.size, S(vis, prevFrom, from).size), src: { kind: "people", rows: userSrc(vis, visitors) }, needs: ["journey"] }),
-    k("active", "Người có thao tác thật", active.size, `${interactors.size} tương tác · ${doers.size} làm nghiệp vụ`, "Người TỰ tương tác (bấm, mở chức năng…) hoặc TỰ làm nghiệp vụ (tạo nhóm, giao việc, bàn giao, duyệt…) trong kỳ. Không tính: chỉ mở trang, được người khác giao việc, Rescue do hệ thống, đăng ký / đăng nhập.", "Số UID duy nhất (tương tác ∪ nghiệp vụ); một người tạo 3 việc vẫn là 1 người, 3 thao tác", "users", { filter: "active", ...cmp(active.size, S(act, prevFrom, from).size), src: { kind: "people", rows: userSrc(act, active) }, needs: ["journey", "biz"] }),
-    k("inactive30", "Không hoạt động 30 ngày", old30.length ? inactive30.length : null, old30.length ? `trên ${old30.length} tài khoản đã đủ 30 ngày tuổi` : "Chưa có tài khoản nào đủ 30 ngày tuổi", "Tài khoản tạo từ 30 ngày trước trở lên, không có thao tác thật trong 30 ngày gần nhất.", "Tài khoản ≥ 30 ngày tuổi không có thao tác trong 30 ngày", "users", { filter: "inactive", bad: true, src: { kind: "users", rows: inactive30.map(u => ({ uid: u.id, at: u.createdAt })) }, needs: ["journey", "biz"] }),
+    k("visitors", "Người truy cập trong kỳ", visitors.size, "Đã đăng nhập và mở ONTA", "Người đã đăng nhập có ít nhất một lượt mở trang / chuyển trang trong kỳ. Chỉ là truy cập – chưa chắc đã sử dụng.", "Số UID duy nhất có sự kiện trình duyệt trong kỳ", "users", { ...cmp(visitors.size, S(vis, prevFrom, prevTo).size), src: { kind: "people", rows: userSrc(vis, visitors) }, needs: ["journey"] }),
+    k("active", "Người có thao tác thật", active.size, `${interactors.size} tương tác · ${doers.size} làm nghiệp vụ`, "Người TỰ tương tác (bấm, mở chức năng…) hoặc TỰ làm nghiệp vụ (tạo nhóm, giao việc, bàn giao, duyệt…) trong kỳ. Không tính: chỉ mở trang, được người khác giao việc, Rescue do hệ thống, đăng ký / đăng nhập.", "Số UID duy nhất (tương tác ∪ nghiệp vụ); một người tạo 3 việc vẫn là 1 người, 3 thao tác", "users", { filter: "active", ...cmp(active.size, S(act, prevFrom, prevTo).size), src: { kind: "people", rows: userSrc(act, active) }, needs: ["journey", "biz"] }),
+    k("inactive30", "Không hoạt động 30 ngày", old30.length ? inactive30.length : null, old30.length ? `trên ${old30.length} tài khoản đã đủ 30 ngày tuổi` : "Chưa có tài khoản nào đủ 30 ngày tuổi", "Tài khoản tạo từ 30 ngày trước trở lên, không có thao tác thật trong 30 ngày gần nhất.", "Tài khoản ≥ 30 ngày tuổi không có thao tác trong 30 ngày", "users", { filter: "inactive", bad: true, insufficient: !old30.length, src: { kind: "users", rows: inactive30.map(u => ({ uid: u.id, at: u.createdAt })) }, needs: ["journey", "biz"] }),
     k("workspaces", "Workspace hoạt động", wsNow.size, groups ? `trên ${groups.length} nhóm / workspace` : "Có thao tác chủ động trong kỳ", "Nhóm / workspace có ít nhất một thao tác nghiệp vụ do người dùng thực hiện trong kỳ (tạo, vào nhóm, giao việc, bàn giao, duyệt). Sự kiện hệ thống không tính.", "Số workspace khác nhau có sự kiện nghiệp vụ actor = người dùng trong kỳ", "spaces", { ...cmp(wsNow.size, wsPrev.size), src: { kind: "workspaces", ids: [...wsNow] }, needs: ["biz"] }),
     k("alerts", "Sự cố cần xử lý", alerts, alerts ? "Xem Action Center" : "Không có", "Số vấn đề Action Center phát hiện từ dữ liệu thật: lỗi, đăng nhập thất bại, ticket chưa phân công, dữ liệu chưa đồng bộ, giao dịch lỗi…", "Số mục trong Action Center", "actions", { bad: true })
   ];
@@ -401,13 +404,21 @@ export const SPEC_EVENTS = [
 ];
 
 /** 4 trạng thái chất lượng dữ liệu. ok = Đã xác minh · warn = Cần đối soát · na = Chưa đo · bad = Lỗi dữ liệu. */
-export const DQ_LABEL = { ok: "Đã xác minh", warn: "Cần đối soát", na: "Chưa đo", bad: "Lỗi dữ liệu" };
-export const DQ_HINT = { ok: "Có dữ liệu và đã đối chiếu đúng nguồn", warn: "Có dữ liệu nhưng kết quả chưa khớp / chưa xác minh", na: "Chưa triển khai hoặc thiếu sự kiện để đo", bad: "Truy vấn thất bại hoặc dữ liệu vi phạm quy tắc" };
+export const DQ_LABEL = { ok: "Đã xác minh", warn: "Cần đối soát", na: "Chưa đo", low: "Chưa đủ dữ liệu", bad: "Lỗi dữ liệu" };
+export const DQ_HINT = { ok: "Có dữ liệu nguồn, đã đối soát", warn: "Có số liệu nhưng chưa xác nhận tính đúng", na: "Chưa có tracking cần thiết", low: "Chưa đủ thời gian hoặc số quan sát", bad: "Truy vấn thất bại, sai định dạng hoặc bất nhất" };
 /** Giá trị KPI: nếu nguồn cần dùng bị lỗi truy vấn thì trả về lỗi, KHÔNG trả về 0. */
 export function kpiState(value, needs = [], srcErr = {}) {
   const err = needs.filter(n => srcErr[n]);
   if (err.length) return { state: "error", value: null, err: err.map(n => `${n}: ${srcErr[n]}`).join(" · ") };
   return value == null ? { state: "na", value: null } : { state: "ok", value };
+}
+/** Trạng thái hiển thị của một KPI (5 trạng thái): lỗi nguồn → "Lỗi dữ liệu"; chưa đủ thời gian quan sát → "Chưa đủ dữ liệu"; null → "Chưa đo". */
+export function kpiDisplayState(k, srcErr = {}) {
+  const st = kpiState(k.value, k.needs || [], srcErr);
+  if (st.state === "error") return { s: "bad", label: DQ_LABEL.bad, err: st.err };
+  if (k.insufficient) return { s: "low", label: DQ_LABEL.low };
+  if (k.value == null) return { s: "na", label: DQ_LABEL.na };
+  return { s: k.verified === false ? "warn" : "ok", label: k.verified === false ? DQ_LABEL.warn : DQ_LABEL.ok };
 }
 /** Chất lượng dữ liệu: mỗi kiểm tra có trạng thái ok | warn | bad | na và chi tiết. srcErr: lỗi truy vấn theo nguồn. */
 export function dataQuality({ journey = [], biz = [], users = [], authCount = null, sync = null, now = Date.now(), srcErr = {} }) {
@@ -434,7 +445,7 @@ export function dataQuality({ journey = [], biz = [], users = [], authCount = nu
     c("skipped", "Bản ghi không dựng được", sk ? "warn" : sync ? "ok" : "na", sk ? `${sk} bản ghi thiếu thời điểm / người thực hiện – không tạo thời điểm giả` : "Không có"),
     c("biz_schema", "Sự kiện nghiệp vụ đúng định dạng", B(bizBad.length || bizUnknown.length ? "bad" : biz.length ? "ok" : "na"), `${biz.length} sự kiện · thiếu trường bắt buộc: ${bizBad.length} · tên lạ: ${bizUnknown.length}`),
     c("actor", "Sự kiện nghiệp vụ có người thực hiện (actorId)", B(!biz.length ? "na" : biz.some(e => (e.schemaVersion || 1) < 2) ? "warn" : "ok"), `${biz.filter(e => (e.schemaVersion || 1) < 2).length} bản ghi schema cũ chưa có actorId / initiatorType – bấm “Đồng bộ lại” để cập nhật · ${biz.filter(e => e.initiatorType === "system").length} sự kiện hệ thống (không tính là hoạt động người dùng)`),
-    c("time", "Thời điểm hợp lệ (trình duyệt)", J(bad.length || future.length ? "warn" : journey.length ? "ok" : "na"), `${bad.length} sai định dạng · ${future.length} ở tương lai (> 5 phút, đồng hồ máy người dùng lệch)`),
+    c("time", "Thời điểm hợp lệ (trình duyệt)", J(bad.length || future.length ? "warn" : journey.length ? "ok" : "low"), `${bad.length} sai định dạng · ${future.length} ở tương lai (> 5 phút, đồng hồ máy người dùng lệch)`),
     c("dup", "Sự kiện trình duyệt trùng lặp", J(dup ? "warn" : journey.length ? "ok" : "na"), `${dup} bản ghi trùng hoàn toàn (cùng phiên, sự kiện, thời điểm, trang)`),
     c("ghost", "Sự kiện của tài khoản không còn", J(ghost.length ? "warn" : journey.length ? "ok" : "na"), `${ghost.length} sự kiện gắn UID không có hồ sơ (tài khoản đã xoá hoặc chưa tạo hồ sơ)`)
   ];

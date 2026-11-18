@@ -15,10 +15,13 @@ test("ma trận quyền: Support không cấp quyền, Analyst không vô hiệu
   assert.equal(can("analyst", "disable"), false);
   assert.equal(can("ops", "revenue"), false);
   assert.equal(can("ops", "revenue", ["revenue"]), true);
-  assert.equal(cell("analyst", "users"), "aggregate");
+  assert.equal(cell("analyst", "users"), false); // V5.0: Analyst không quản lý tài khoản
+  assert.equal(can("support", "revenue"), false); // Support: giới hạn – chỉ xem gói, không xem giao dịch
+  assert.equal(can("ops", "cms"), false); assert.equal(can("ops", "cms", ["cms"]), true);
+  assert.equal(can("analyst", "audit"), false); assert.equal(can("analyst", "audit", ["audit"]), true);
   assert.equal(roleOf({}), "ops");
   assert.equal(roleOf({ role: "analyst" }), "analyst");
-  assert.deepEqual(GRANTABLE.support, ["disable"]);
+  assert.deepEqual(GRANTABLE.support, ["disable", "cms", "audit"]);
 });
 test("Support thử đổi quyền Super Admin → bị từ chối; chỉ chủ sở hữu cấp Super", () => {
   assert.match(checkRoleChange({ uid: "s", role: "support" }, { uid: "x", role: "super" }, { role: "analyst" }), /Chỉ Super Admin/);

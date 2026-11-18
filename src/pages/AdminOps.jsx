@@ -5,23 +5,25 @@ import { formatDateTime } from "../lib/date.js";
 import { KIND_LABEL, STATUS, PRIORITY, errorKey } from "../lib/errorCenter.js";
 import { APP_VERSION } from "../lib/tracker.js";
 import { DEVICE } from "../lib/live.js";
+import { INCIDENT_FLOW, INCIDENT_LABEL, normIncident, isConfirmed, isOpenIncident } from "../lib/adminV5.js";
 
 const DAY = 86400000;
 const PCLS = { P1: "bad", P2: "warn", P3: "info" };
-const SCLS = { new: "warn", investigating: "warn", fixing: "warn", fixed: "ok", ignored: "info" };
+const SCLS = { detected: "info", confirmed: "warn", assigned: "warn", investigating: "warn", fixing: "warn", verifying: "warn", closed: "ok", ignored: "info" };
 
 /** Trạng thái xử lý: lưu trong adminConfig/errors; lỗi đã sửa mà xuất hiện lại sau thời điểm sửa → mở lại tự động. */
 export function errorState(g, st) {
   const s = st?.[g.id] || {};
-  const reopened = s.status === "fixed" && s.at && g.last > s.at;
-  return { status: reopened ? "new" : s.status || "new", reopened, priority: s.priority || g.auto, owner: s.owner || "", note: s.note || "", fixedIn: s.fixedIn || "", at: s.at, by: s.by };
+  const cur = normIncident(s.status);
+  const reopened = cur === "closed" && s.at && g.last > s.at;
+  return { status: reopened ? "detected" : cur, reopened, priority: s.priority || g.auto, owner: s.owner || "", note: s.note || "", evidence: s.evidence || "", verify: s.verify || "", fixedIn: s.fixedIn || "", at: s.at, by: s.by, steps: s.steps || {} };
 }
 
 export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
   const { user } = useApp();
   const [f, setF] = useState({ status: "open", kind: "", pr: "" });
   const [sel, setSel] = useState(null);
-  const rows = groups.map(g => ({ g, s: errorState(g, states) })).filter(({ g, s }) => (f.status === "all" || (f.status === "open" ? !["fixed", "ignored"].includes(s.status) : s.status === f.status)) && (!f.kind || g.kind === f.kind) && (!f.pr || s.priority === f.pr));
+  const rows = groups.map(g => ({ g, s: errorState(g, states) })).filter(({ g, s }) => (f.status === "all" || (f.status === "open" ? isOpenIncident(s.status) : f.status === "suspect" ? s.status === "detected" : f.status === "confirmed" ? isConfirmed(s.status) && isOpenIncident(s.status) : s.status === f.status)) && (!f.kind || g.kind === f.kind) && (!f.pr || s.priority === f.pr));
   const cur = sel && groups.find(g => g.id === sel);
   const cs = cur && errorState(cur, states);
   const save = patch => onSave(cur.id, { ...(states?.[cur.id] || {}), ...patch, by: user.email, at: new Date().toISOString() });
@@ -30,17 +32,18 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
     const now = Date.now();
     return [...Array(7)].map((_, i) => { const to = now - (6 - i) * DAY, from = to - DAY; const d = new Date(to); return { day: `${d.getDate()}/${d.getMonth() + 1}`, n: journey.filter(e => e.e === cur.kind && Date.parse(e.at) >= from && Date.parse(e.at) < to && errorKey(e) === cur.key).length }; });
   }, [cur, journey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const open = groups.filter(g => !["fixed", "ignored"].includes(errorState(g, states).status));
+  const open = groups.filter(g => isOpenIncident(errorState(g, states).status));
+  const suspect = open.filter(g => errorState(g, states).status === "detected");
   return (
     <div className="v4">
-      <div className="cc-h"><div><h1>Trung tâm lỗi</h1><p>Lỗi người dùng gặp, gom theo mã lỗi ổn định. Mỗi lỗi có phiên bản phát sinh, lần đầu / cuối, số phiên bị ảnh hưởng, ưu tiên, người phụ trách và tình trạng khắc phục.</p></div></div>
+      <div className="cc-h"><div><h1>Trung tâm lỗi & sự cố</h1><p>Lỗi người dùng gặp, gom theo mã ổn định. Quy trình: {INCIDENT_FLOW.map(x => x[1]).join(" → ")}. “Phát hiện” là cảnh báo nghi ngờ – chỉ thành lỗi thật khi Admin Xác nhận.</p></div></div>
       <div className="v4-stats">
-        <div className="v4-stat"><small>Lỗi đang mở</small><b>{open.length}</b><span>Chưa sửa / chưa bỏ qua</span></div>
+        <div className="v4-stat"><small>Sự cố đang mở</small><b>{open.length}</b><span>{open.length - suspect.length} lỗi đã xác nhận · {suspect.length} cảnh báo nghi ngờ</span></div>
         <div className="v4-stat warn"><small>P1 đang mở</small><b>{open.filter(g => errorState(g, states).priority === "P1").length}</b><span>≥ 5 phiên bị ảnh hưởng trong 24 giờ</span></div>
         <div className="v4-stat"><small>Phiên bị ảnh hưởng (24 giờ)</small><b>{new Set(journey.filter(e => /error/.test(e.e) && Date.parse(e.at) > Date.now() - DAY).map(e => e.sid)).size}</b><span>Lỗi giao diện + lưu dữ liệu</span></div>
       </div>
       <div className="v4-filters" style={{ marginTop: 12 }}>
-        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="open">Đang mở</option><option value="all">Mọi trạng thái</option>{Object.entries(STATUS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="open">Đang mở</option><option value="confirmed">Lỗi đã xác nhận (đang mở)</option><option value="suspect">Cảnh báo nghi ngờ</option><option value="all">Mọi trạng thái</option>{Object.entries(INCIDENT_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="">Mọi loại lỗi</option>{Object.entries(KIND_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select value={f.pr} onChange={e => setF({ ...f, pr: e.target.value })}><option value="">Mọi mức ưu tiên</option>{Object.entries(PRIORITY).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
       </div>
@@ -51,7 +54,7 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
               <td><code>{g.id}</code></td>
               <td><b>{g.message.slice(0, 90)}</b><small className="cc-sub">{KIND_LABEL[g.kind]}{g.where ? ` · ${g.where}` : ""}{g.userErr ? " · do người dùng nhập sai" : ""}</small></td>
               <td><span className={`cc-sev ${PCLS[s.priority]}`}>{s.priority}</span></td>
-              <td><span className={`cc-sev ${SCLS[s.status]}`}>{STATUS[s.status]}{s.reopened ? " (tái phát)" : ""}</span></td>
+              <td><span className={`cc-sev ${SCLS[s.status]}`}>{INCIDENT_LABEL[s.status]}{s.reopened ? " (tái phát)" : ""}</span><small className="cc-sub">{s.status === "detected" ? "Cảnh báo nghi ngờ" : s.status === "ignored" ? "" : "Lỗi đã xác nhận"}</small></td>
               <td>{g.sessions24} / {g.sessions}</td><td>{g.count}</td>
               <td>{g.firstVersion ? (g.firstVersion === g.lastVersion ? g.firstVersion : `${g.firstVersion} → ${g.lastVersion}`) : "chưa gắn"}</td>
               <td><small>{formatDateTime(g.first)}<br />{formatDateTime(g.last)}</small></td>
@@ -75,14 +78,19 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
             </div>
             <h4>7 ngày gần nhất</h4>
             <div className="v4-spark">{days.map(d => <span key={d.day} title={`${d.day}: ${d.n}`}><i style={{ height: `${Math.min(100, d.n * 12)}%` }} /><small>{d.day}</small></span>)}</div>
-            <h4>Xử lý</h4>
+            <h4>Quy trình xử lý sự cố</h4>
+            <ol className="v5-flow">{INCIDENT_FLOW.map(([k, t], i) => { const idx = INCIDENT_FLOW.findIndex(x => x[0] === cs.status); return <li key={k} className={i < idx ? "done" : i === idx ? "on" : ""}><button disabled={!canEdit || (k === "closed" && !cs.verify.trim())} title={k === "closed" && !cs.verify.trim() ? "Ghi kết quả kiểm tra trước khi đóng" : ""} onClick={() => save({ status: k, steps: { ...cs.steps, [k]: { by: user.email, at: new Date().toISOString() } }, ...(k === "assigned" && !cs.owner ? { owner: user.email } : {}), fixedIn: k === "closed" ? APP_VERSION : cs.fixedIn })}>{t}</button>{cs.steps[k] && <small>{cs.steps[k].by}<br />{formatDateTime(cs.steps[k].at)}</small>}</li>; })}</ol>
             <div className="v4-alert-tools">
-              <select disabled={!canEdit} value={cs.status} onChange={e => save({ status: e.target.value, fixedIn: e.target.value === "fixed" ? APP_VERSION : cs.fixedIn })}>{Object.entries(STATUS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+              <button className="ad-btn ghost" disabled={!canEdit} onClick={() => save({ status: "ignored" })}>Không phải lỗi (bỏ qua)</button>
               <select disabled={!canEdit} value={cs.priority} onChange={e => save({ priority: e.target.value })}>{Object.entries(PRIORITY).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
               <button className="ad-btn ghost" disabled={!canEdit} onClick={() => save({ owner: user.email })}>{cs.owner ? `Phụ trách: ${cs.owner}` : "Tôi phụ trách"}</button>
             </div>
-            <input className="cc-input" disabled={!canEdit} defaultValue={cs.note} key={cur.id} placeholder="Ghi chú điều tra / cách sửa" onBlur={e => { if (e.target.value !== cs.note) save({ note: e.target.value.slice(0, 500) }); }} />
-            {cs.fixedIn && <p className="cc-note">Đánh dấu đã sửa ở phiên bản {cs.fixedIn}.{cs.reopened ? " Lỗi đã xuất hiện lại sau đó – tự mở lại." : ""}</p>}
+            <p className="cc-row"><span>Mức nghiêm trọng · nguồn</span><b>{cs.priority} · {KIND_LABEL[cur.kind]}</b></p>
+            <p className="cc-row"><span>Đối tượng bị ảnh hưởng</span><b>{cur.users} người dùng · {cur.sessions} phiên</b></p>
+            <label className="cms-f"><span>Bằng chứng (log, ảnh chụp, ticket liên quan)</span><textarea className="cc-input" rows={2} disabled={!canEdit} defaultValue={cs.evidence} key={`e${cur.id}`} onBlur={e => { if (e.target.value !== cs.evidence) save({ evidence: e.target.value.slice(0, 1000) }); }} /></label>
+            <label className="cms-f"><span>Phương án xử lý / nguyên nhân</span><textarea className="cc-input" rows={2} disabled={!canEdit} defaultValue={cs.note} key={`n${cur.id}`} onBlur={e => { if (e.target.value !== cs.note) save({ note: e.target.value.slice(0, 1000) }); }} /></label>
+            <label className="cms-f"><span>Kết quả xác minh (bắt buộc trước khi Đóng)</span><textarea className="cc-input" rows={2} disabled={!canEdit} defaultValue={cs.verify} key={`v${cur.id}`} placeholder="VD: đã thử lại trên bản mới, không còn lỗi trong 24 giờ" onBlur={e => { if (e.target.value !== cs.verify) save({ verify: e.target.value.slice(0, 1000) }); }} /></label>
+            {cs.fixedIn && cs.status === "closed" && <p className="cc-note">Đóng ở phiên bản {cs.fixedIn}.</p>}{cs.reopened && <p className="cc-err">Lỗi đã xuất hiện lại sau khi đóng – tự mở lại (lỗi tái diễn).</p>}
             {cs.at && <p className="cc-note">Cập nhật bởi {cs.by} lúc {formatDateTime(cs.at)}.</p>}
             {!canEdit && <p className="cc-note">Chỉ Super Admin / Operations cập nhật trạng thái lỗi.</p>}
           </aside>

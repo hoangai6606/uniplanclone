@@ -8,7 +8,11 @@ import WorkApp from "./spaces/WorkApp.jsx";
 import FamilyApp from "./spaces/FamilyApp.jsx";
 import { Welcome, SpaceIntro, AuthPage, PricingPage, DemoGuide } from "./pages/Public.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
-import { PrivacyPage, GuidePage } from "./pages/InfoPages.jsx";
+import { PrivacyPage, GuidePage, TermsPage, AboutPage, HelpPage } from "./pages/InfoPages.jsx";
+import { useSiteConfig, useCms } from "./lib/useSite.js";
+import { activeAnnouncements } from "./lib/cms.js";
+import { setDateFormat } from "./lib/date.js";
+import { setTrackingEnabled } from "./lib/tracker.js";
 import PublicForm from "./pages/PublicForm.jsx";
 import { track as jt } from "./lib/tracker.js";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
@@ -37,14 +41,64 @@ function useOnline() {
   return online;
 }
 
-// Thông báo bảo trì do Admin bật (Cài đặt & vận hành) – hiện ở mọi trang
+// Thông báo bảo trì (Cài đặt) + thông báo đã xuất bản trong CMS (đúng khung giờ, chưa thu hồi) – hiện ở mọi trang
 function MaintenanceBanner() {
-  const { backend } = useApp();
-  const [cfg, setCfg] = useState(null);
-  const [hide, setHide] = useState(false);
-  useEffect(() => backend?.watchAppConfig?.(setCfg), [backend]);
-  if (!cfg?.maintenance?.on || hide) return null;
-  return <div className="mt-banner" role="status">🛠 {cfg.maintenance.message || "ONTA đang bảo trì, một số thao tác có thể chưa lưu được."}<button aria-label="Ẩn thông báo" onClick={() => setHide(true)}>×</button></div>;
+  const cfg = useSiteConfig();
+  const ann = useCms("announcements");
+  const [hide, setHide] = useState({});
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick(x => x + 1), 60000); return () => clearInterval(t); }, []);
+  const m = cfg.maintenance || {};
+  const mOn = m.on && (!m.until || Date.parse(m.until) > Date.now());
+  const list = cfg.notify?.banner === false ? [] : activeAnnouncements(ann).filter(a => !hide[a.id]);
+  return (
+    <>
+      {mOn && !hide.m && <div className="mt-banner" role="status">🛠 {m.message || "ONTA đang bảo trì, một số thao tác có thể chưa lưu được."}{m.until ? ` (dự kiến xong ${new Date(m.until).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})` : ""}<button aria-label="Ẩn thông báo" onClick={() => setHide(h => ({ ...h, m: 1 }))}>×</button></div>}
+      {list.map(a => <div key={a.id} className={`site-ann ${a.level || "info"}`} role="status"><b>{a.title}</b>{a.body ? <span>{a.body}</span> : null}{a.link ? <a href={`#${a.link}`}>Xem →</a> : null}<button aria-label="Ẩn thông báo" onClick={() => setHide(h => ({ ...h, [a.id]: 1 }))}>×</button></div>)}
+    </>
+  );
+}
+
+/** Áp dụng Cài đặt hệ thống lên trang: SEO, favicon, màu thương hiệu, định dạng ngày, bật / tắt ghi nhận hành vi, tự đăng xuất. */
+function SiteEffects() {
+  const cfg = useSiteConfig();
+  const seoPages = useCms("seo").pages || {};
+  const { path } = useRoute();
+  const { user, actions } = useApp();
+  const pageKey = { "/": "home", "/welcome": "home", "/bang-gia": "pricing", "/gioi-thieu": "about", "/tro-giup": "help", "/dieu-khoan": "terms", "/chinh-sach-bao-mat": "privacy" }[path];
+  const ps = (pageKey && seoPages[pageKey]) || {};
+  const title = ps.title || cfg.seo.title, desc = ps.description || cfg.seo.description, img = ps.image || cfg.seo.ogImage;
+  useEffect(() => {
+    if (path === "/admin") return;
+    document.title = title;
+    const meta = (attr, key, val) => { let el = document.head.querySelector(`meta[${attr}="${key}"]`); if (!val) { el?.remove(); return; } if (!el) { el = document.createElement("meta"); el.setAttribute(attr, key); document.head.appendChild(el); } el.setAttribute("content", val); };
+    meta("name", "description", desc); meta("property", "og:title", title); meta("property", "og:description", desc); meta("property", "og:image", img && !img.startsWith("data:") ? img : "");
+  }, [title, desc, img, path]);
+  useEffect(() => {
+    if (!cfg.brand.faviconUrl) return;
+    let el = document.head.querySelector("link[rel='icon']");
+    if (!el) { el = document.createElement("link"); el.rel = "icon"; document.head.appendChild(el); }
+    el.href = cfg.brand.faviconUrl;
+  }, [cfg.brand.faviconUrl]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (cfg.brand.color) { root.style.setProperty("--site-accent", cfg.brand.color); root.dataset.brand = "1"; } else { root.style.removeProperty("--site-accent"); delete root.dataset.brand; }
+    let tc = document.head.querySelector("meta[name='theme-color']");
+    if (cfg.brand.color) { if (!tc) { tc = document.createElement("meta"); tc.name = "theme-color"; document.head.appendChild(tc); } tc.content = cfg.brand.color; }
+  }, [cfg.brand.color]);
+  useEffect(() => { setDateFormat(cfg.locale.dateFormat); }, [cfg.locale.dateFormat]);
+  useEffect(() => { if (cfg.loaded) setTrackingEnabled(cfg.data.tracking !== false); }, [cfg.loaded, cfg.data.tracking]);
+  // Chính sách phiên: không dùng ONTA quá N ngày trên trình duyệt này → đăng xuất, phải đăng nhập lại
+  useEffect(() => {
+    const days = Number(cfg.auth.idleDays || 0);
+    if (!user) return;
+    try {
+      const last = Number(localStorage.getItem("onta_last_active") || 0);
+      if (days > 0 && last && Date.now() - last > days * 86400000) { localStorage.removeItem("onta_last_active"); actions.signOut?.(); return; }
+      localStorage.setItem("onta_last_active", String(Date.now()));
+    } catch { /* trình duyệt chặn lưu trữ */ }
+  }, [user, cfg.auth.idleDays, path]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function Toast() {
@@ -53,6 +107,7 @@ function Toast() {
   const status = !online ? "Mất kết nối. Thay đổi mới chưa được lưu, nội dung đang nhập vẫn được giữ." : saveState === "slow" ? "Mạng chậm, đang chờ lưu…" : saveState === "saving" ? "Đang lưu…" : "";
   return (
     <>
+      <SiteEffects />
       <MaintenanceBanner />
       {status && <div className={`save-status ${!online ? "off" : saveState}`} role="status">{status}</div>}
       {toast && (
@@ -109,6 +164,8 @@ export default function App() {
   // Biểu mẫu yêu cầu công khai (Work Plus): ai có link cũng gửi được, đăng nhập hay chưa
   const formId = match("/f/:id", path)?.id;
   if (formId) return (<><PublicForm id={formId} /><Toast /></>);
+  // Admin → CMS → Xem trước: trang chủ công khai hiện cả khi đang đăng nhập (đọc bản nháp trên máy admin)
+  if (query.cmsPreview && (path === "/" || path === "/welcome")) return (<><Welcome /><Toast /></>);
 
   if (!user) {
     // Trang công khai: P01 trang chủ, P02 giới thiệu, A01 đăng nhập
@@ -118,6 +175,9 @@ export default function App() {
     else if (path === "/bang-gia") el = <PricingPage />;
     else if (path === "/demo") el = <DemoGuide />;
     else if (path === "/chinh-sach-bao-mat") el = <PrivacyPage />;
+    else if (path === "/dieu-khoan") el = <TermsPage />;
+    else if (path === "/gioi-thieu") el = <AboutPage />;
+    else if (path === "/tro-giup") el = <HelpPage />;
     else if (path === "/huong-dan") el = <GuidePage />;
     else if (path === "/education" || path === "/work" || path === "/family") el = <SpaceIntro key={path} space={path.slice(1)} />;
     else if (authSpace && isSpace(authSpace)) el = <AuthPage key={authSpace} space={authSpace} />;
@@ -150,6 +210,9 @@ export default function App() {
   if (path === "/bang-gia") return (<><PricingPage /><Toast /></>);
   if (path === "/demo") return (<><DemoGuide /><Toast /></>);
   if (path === "/chinh-sach-bao-mat") return (<><PrivacyPage /><Toast /></>);
+  if (path === "/dieu-khoan") return (<><TermsPage /><Toast /></>);
+  if (path === "/gioi-thieu") return (<><AboutPage /><Toast /></>);
+  if (path === "/tro-giup") return (<><HelpPage /><Toast /></>);
   if (path === "/huong-dan") return (<><GuidePage /><Toast /></>);
   if (path === "/account") return (<><AccountPage /><Toast /></>);
   if (path === "/thanh-toan") return (<><CheckoutPage query={query} /><Toast /></>);

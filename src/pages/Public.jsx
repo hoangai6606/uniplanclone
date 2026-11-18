@@ -12,19 +12,29 @@ import { navigate, useRoute } from "../lib/router.js";
 import { copyText } from "../lib/utils.js";
 import { SPACES, SPACE_IDS, setSpace, getSpace } from "../lib/spaces.js";
 import { TIERS, publicFeatures, STATUS_LABEL, formatVnd } from "../lib/plans.js";
+import { useCms, useSiteConfig, useFlag, useSpaceOpen, useSignupState } from "../lib/useSite.js";
+import { faqFor } from "../lib/cms.js";
 
 const go = to => e => { e?.preventDefault?.(); navigate(to); };
 
+/** Logo: ảnh do Admin tải lên (Cài đặt → Thông tin & thương hiệu) hoặc logo mặc định. */
+function BrandLogo({ height, light }) {
+  const { brand } = useSiteConfig();
+  if (brand.logoUrl) return <img src={brand.logoUrl} alt={brand.name} style={{ height, width: "auto" }} />;
+  return light ? <Logo height={height} light /> : <Logo height={height} />;
+}
+
 export function TopBar({ space, dark }) {
   const { user } = useApp();
+  const spaceOpen = useSpaceOpen();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { const f = () => setScrolled(window.scrollY > 8); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
   return (
     <header className={`pg-bar ${scrolled ? "scrolled" : ""} ${dark ? "dark" : ""}`}>
       <div className="pg-wrap pg-bar-in">
-        <a href="#/" onClick={go("/")} className="pg-logo">{dark ? <Logo height={32} light /> : <Logo height={32} />}</a>
+        <a href="#/" onClick={go("/")} className="pg-logo"><BrandLogo height={32} light={dark} /></a>
         <nav className="pg-links">
-          {SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)} className={space === id ? "on" : ""}>{SPACES[id].icon} {SPACES[id].name}</a>)}
+          {SPACE_IDS.filter(spaceOpen).map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)} className={space === id ? "on" : ""}>{SPACES[id].icon} {SPACES[id].name}</a>)}
           <a href="#/bang-gia" onClick={go("/bang-gia")} className={space === "pricing" ? "on" : ""}>💎 Bảng giá</a>
         </nav>
         <div className="pg-bar-cta">
@@ -38,16 +48,26 @@ export function TopBar({ space, dark }) {
   );
 }
 
+/** Liên hệ do Admin cấu hình (email hỗ trợ, hotline, mạng xã hội, địa chỉ). */
+export function Contact() {
+  const { brand } = useSiteConfig();
+  const items = [brand.supportEmail && <a key="m" href={`mailto:${brand.supportEmail}`}>✉ {brand.supportEmail}</a>, brand.hotline && <a key="h" href={`tel:${brand.hotline.replace(/[^0-9+]/g, "")}`}>☎ {brand.hotline}</a>, brand.facebook && <a key="f" href={brand.facebook} target="_blank" rel="noreferrer">Facebook</a>, brand.zalo && <a key="z" href={brand.zalo} target="_blank" rel="noreferrer">Zalo</a>, brand.address && <span key="a">{brand.address}</span>].filter(Boolean);
+  return items.length ? <div><b>Liên hệ</b>{items}</div> : null;
+}
+
 function Foot({ dark }) {
+  const { brand } = useSiteConfig();
+  const spaceOpen = useSpaceOpen();
   return (
     <footer className={`pg-foot ${dark ? "dark" : ""}`}>
       <div className="pg-wrap pg-foot-in">
-        <div>{dark ? <Logo height={30} light /> : <Logo height={30} />}<p>Một tài khoản cho việc học, việc làm và việc nhà.</p></div>
-        <div><b>Không gian</b>{SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name} · {SPACES[id].vi}</a>)}</div>
-        <div><b>ONTA</b><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Chính sách bảo mật</a></div>
+        <div><BrandLogo height={30} light={dark} /><p>{brand.tagline}</p></div>
+        <div><b>Không gian</b>{SPACE_IDS.filter(spaceOpen).map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name} · {SPACES[id].vi}</a>)}</div>
+        <div><b>ONTA</b><a href="#/gioi-thieu" onClick={go("/gioi-thieu")}>Giới thiệu</a><a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a><a href="#/tro-giup" onClick={go("/tro-giup")}>Trợ giúp & FAQ</a><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn</a><a href="#/dieu-khoan" onClick={go("/dieu-khoan")}>Điều khoản</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Chính sách bảo mật</a></div>
         <div><b>Tài khoản</b><a href="#/auth/education" onClick={go("/auth/education?tab=signin")}>Đăng nhập</a><a href="#/auth/education?tab=signup" onClick={go("/auth/education?tab=signup")}>Tạo tài khoản</a></div>
+        <Contact />
       </div>
-      <div className="pg-wrap pg-copy">© 2026 ONTA · Dự án nhóm sinh viên</div>
+      <div className="pg-wrap pg-copy">{brand.footer}</div>
     </footer>
   );
 }
@@ -86,32 +106,31 @@ function MiniFamily() {
 }
 const MINI = { education: MiniEdu, work: MiniWork, family: MiniFamily };
 
-/* ---------- P01 TRANG CHỦ ---------- */
-const FAQ = [
-  ["Có mất phí không?", "Không. Cả ba không gian đều miễn phí cho cá nhân, nhóm học tập, nhóm nhỏ và gia đình."],
-  ["Một tài khoản dùng được cả ba không gian?", "Được. Đăng ký một lần, bấm nút chuyển không gian ở góc trái là sang Education, Work hoặc Family – không đăng nhập lại."],
-  ["Dữ liệu các không gian có bị lẫn nhau không?", "Không. Nhóm học tập, workspace công việc và nhà của bạn là ba nơi lưu riêng; chỉ thành viên của từng nơi mới xem được."],
-  ["Mời người khác vào bằng cách nào?", "Mỗi nhóm / workspace / nhà có một mã mời 6 ký tự. Gửi mã qua Zalo, người nhận đăng nhập rồi nhập mã là vào."]
-];
-
+/* ---------- P01 TRANG CHỦ – nội dung sửa trong Admin → Nội dung website (CMS) ---------- */
 export function Welcome() {
   const [faq, setFaq] = useState(0);
+  const home = useCms("home");
+  const FAQ = faqFor(useCms("faq"), "home").map(x => [x.q, x.a]);
+  const { brand } = useSiteConfig();
+  const spaceOpen = useSpaceOpen();
   return (
     <div className="pg pg-home">
       <TopBar dark />
+      {brand.bannerText && <div className="site-brand-banner">{brand.bannerText}</div>}
       <section className="home-hero">
         <div className="home-grid" />
         <div className="pg-wrap home-hero-in">
-          <span className="home-pill"><i />Một tài khoản · ba không gian</span>
-          <h1>Mọi kế hoạch.<br /><span>Một nơi duy nhất.</span></h1>
-          <p>Học nhóm không chạy deadline, team làm việc không rơi việc, cả nhà không quên việc nhà. Mỗi không gian một cách làm – cùng chung một tài khoản.</p>
+          {home.pill && <span className="home-pill"><i />{home.pill}</span>}
+          <h1>{home.heroTitle}{home.heroHighlight && <><br /><span>{home.heroHighlight}</span></>}</h1>
+          <p>{home.heroSub}</p>
+          {home.heroImage && <img className="home-hero-img" src={home.heroImage} alt="" />}
           <div className="home-cta">
-            <button className="pg-btn glow lg" data-track="hero_signup" onClick={go("/auth/education?tab=signup")}>Bắt đầu miễn phí →</button>
+            <button className="pg-btn glow lg" data-track="hero_signup" onClick={go(home.ctaLink || "/auth/education?tab=signup")}>{home.ctaLabel}</button>
             <a className="pg-btn outline lg" href="#chon" onClick={e => { e.preventDefault(); document.getElementById("chon")?.scrollIntoView({ behavior: "smooth" }); }}>Chọn không gian</a>
           </div>
         </div>
         <div className="pg-wrap home-bento" id="chon">
-          {SPACE_IDS.map(id => {
+          {SPACE_IDS.filter(spaceOpen).map(id => {
             const s = SPACES[id]; const M = MINI[id];
             return (
               <button key={id} className={`home-tile tile-${id}`} onClick={go(`/${id}`)}>
@@ -138,7 +157,7 @@ export function Welcome() {
       <section className="pg-sec alt">
         <div className="pg-wrap home-faq">
           <div><span className="pg-eyebrow">HỎI ĐÁP</span><h2>Câu hỏi thường gặp</h2><p>Chưa thấy câu trả lời? Tạo tài khoản và dùng thử – hoàn toàn miễn phí.</p></div>
-          <div>{FAQ.map(([q, a], i) => (
+          <div>{!FAQ.length && <p>Chưa có câu hỏi nào.</p>}{FAQ.map(([q, a], i) => (
             <div key={q} className={`pg-faq ${faq === i ? "on" : ""}`}><button onClick={() => setFaq(faq === i ? -1 : i)}><b>{q}</b><span>{faq === i ? "−" : "+"}</span></button>{faq === i && <p>{a}</p>}</div>
           ))}</div>
         </div>
@@ -176,6 +195,12 @@ const INTRO = {
 export function SpaceIntro({ space }) {
   const s = SPACES[space]; const x = INTRO[space]; const M = MINI[space];
   const dark = space === "work";
+  const spaceOpen = useSpaceOpen();
+  if (!spaceOpen(space)) return (
+    <div className={`pg pg-${space}`}><TopBar space={space} dark={dark} />
+      <section className="pg-sec"><div className="pg-wrap pg-center"><h1>ONTA {s.name} đang tạm ngừng nhận người dùng mới</h1><p>Nếu đã có tài khoản, bạn vẫn đăng nhập và dùng bình thường.</p><div className="home-cta"><button className="pg-btn solid lg" onClick={go(`/auth/${space}?tab=signin`)}>Đăng nhập</button><button className="pg-btn ghost lg" onClick={go("/")}>Về trang chủ</button></div></div></section>
+      <Foot dark={dark} /></div>
+  );
   return (
     <div className={`pg pg-${space}`}>
       <TopBar space={space} dark={dark} />
@@ -255,6 +280,8 @@ export function AuthPage({ space }) {
       <button type="button" onClick={() => setShowPw(v => !v)}>{showPw ? "Ẩn" : "Hiện"}</button>
     </div>
   );
+  const signupState = useSignupState(space);
+  const siteCfg = useSiteConfig();
   const head = { signup: ["Tạo tài khoản", "Một tài khoản dùng chung cho Education, Work và Family."], forgot: ["Quên mật khẩu", "Nhập email, ONTA gửi đường dẫn đặt lại mật khẩu."], demo: ["Dùng thử", "Chọn một tài khoản mẫu."], signin: [s.loginTitle, s.loginText] }[tab];
 
   const card = (
@@ -279,8 +306,9 @@ export function AuthPage({ space }) {
             <input id="fp-email" type="email" required autoFocus value={form.email} onChange={set("email")} placeholder="ban@email.com" />
             <button className="au-submit" disabled={busy || isDemo}>{isDemo ? "Chế độ demo không dùng mật khẩu" : busy ? "Đang gửi..." : "Gửi email đặt lại"}</button>
           </form>)}
-      {tab === "signup" && (
-        <form onSubmit={submit(() => (isDemo ? actions.signUp(form.name, form.email) : actions.signUp(form.name, form.email, form.password)))}>
+      {tab === "signup" && !signupState.open && <div className="au-note">{signupState.why}</div>}
+      {tab === "signup" && signupState.open && (
+        <form onSubmit={submit(async () => { if (isDemo) return actions.signUp(form.name, form.email); await actions.signUp(form.name, form.email, form.password); if (siteCfg.auth.sendVerify) backend.sendVerifyEmail?.().catch(() => {}); })}>
           <label htmlFor="su-name2">Họ tên</label>
           <input id="su-name2" required autoFocus value={form.name} onChange={set("name")} placeholder="Tên hiển thị" />
           <label htmlFor="su-email2">Email</label>
@@ -339,13 +367,7 @@ export function AuthPage({ space }) {
 
 /* ---------- Bảng giá – theo thiết kế: hero · 3 thẻ gói · chọn gói nào · so sánh chi tiết · câu hỏi · chân trang ----------
    Nội dung chỉ ghi đúng những gì dùng được hôm nay (chạy bằng quy tắc, chưa phải AI); phần cần AI ghi riêng. */
-const PRICING_FAQ = [
-  ["group", "ONTA tính phí theo người hay theo nhóm?", "Theo từng nhóm học tập. Khi nhóm trưởng nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền của gói – không phải mỗi người mua riêng. Gói nào cũng làm nhóm được; gói cao hơn giúp nhóm giải quyết việc khó hơn."],
-  ["card", "Thanh toán như thế nào?", "Nhóm trưởng bấm nâng cấp, chọn nhóm, gói và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật cho cả nhóm, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp."],
-  ["spark", "Trợ lý ONTA có phải trí tuệ nhân tạo không?", "Hiện tại chưa. Mọi tính năng ghi “Có ngay” chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Các mục ghi “Khi có AI” (tìm nguồn thật, đọc file PDF/Word, viết nháp có dấu vết nguồn) chưa dùng được; khi có, ONTA sẽ công bố hạn mức sử dụng."],
-  ["cal", "Hết hạn gói thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng miễn phí. Bài, nguồn, hồ sơ cứu tiến độ và nhật ký đóng góp không bị xoá chỉ vì ngừng trả tiền. Trước khi hết hạn 3 ngày, nhóm trưởng thấy lời nhắc gia hạn."],
-  ["shield", "Tài liệu của nhóm có an toàn không?", "Chỉ thành viên trong nhóm xem được bài và tài liệu của nhóm; quyền được kiểm tra trên máy chủ. Trước lần dùng AI đầu tiên (khi có), ONTA sẽ nói rõ tài liệu được gửi tới đâu, để làm gì và lưu bao lâu."]
-];
+// Câu hỏi bảng giá: quản lý trong Admin → FAQ (danh mục Bảng giá); mặc định ở src/lib/cms.js.
 
 function StatusChip({ status }) {
   return <span className={`pr-chip s-${status}`}>{STATUS_LABEL[status]}</span>;
@@ -408,7 +430,11 @@ const RANK = { free: 0, plus: 1, pro: 2 };
 export function PricingPage() {
   const { user, backend } = useApp();
   useEffect(() => { jt("pricing_view"); }, []);
-  const canBuy = isPaymentEnabled || backend?.mode === "demo";
+  const checkoutOn = useFlag("checkout");
+  const canBuy = (isPaymentEnabled || backend?.mode === "demo") && checkoutOn;
+  const pc = useCms("pricing");
+  const ICONS = ["group", "card", "spark", "cal", "shield"];
+  const PRICING_FAQ = faqFor(useCms("faq"), "pricing").map((x, i) => [ICONS[i % ICONS.length], x.q, x.a]);
   const feats = publicFeatures();
   const [open, setOpen] = useState(0);
   const [allFaq, setAllFaq] = useState(false);
@@ -420,6 +446,7 @@ export function PricingPage() {
     : canBuy ? <button className={`pz-btn ${id}`} data-track={`pricing_${id}`} onClick={buy(id)}>{user ? `Nâng cấp ${TIERS[id].name} →` : `Khám phá ${TIERS[id].name} →`}</button>
       : <button className={`pz-btn ${id}`} disabled>Sắp mở thanh toán</button>;
   const faqs = allFaq ? PRICING_FAQ : PRICING_FAQ.slice(0, 4);
+  const brandFooter = useSiteConfig().brand.footer;
 
   return (
     <div className="pg pg-pricing pz">
@@ -427,10 +454,10 @@ export function PricingPage() {
 
       <section className="pz-hero pg-wrap">
         <div className="pz-hero-t">
-          <span className="pz-eyebrow">BẢNG GIÁ ONTA</span>
-          <h1>Mọi gói đều làm nhóm được.</h1>
-          <p className="pz-sub">Gói cao hơn giúp nhóm giải quyết những công việc khó hơn.</p>
-          <p className="pz-desc">Từ phân công nhiệm vụ, theo dõi tiến độ đến hỗ trợ làm bài và hoàn thiện bản nộp, ONTA đồng hành cùng nhóm trong từng giai đoạn.</p>
+          <span className="pz-eyebrow">{pc.eyebrow}</span>
+          <h1>{pc.title}</h1>
+          <p className="pz-sub">{pc.sub}</p>
+          {pc.desc && <p className="pz-desc">{pc.desc}</p>}
           <div className="pz-facts"><span><PzIc n="group" /> Giá theo nhóm</span><i>•</i><span><PzIc n="layers" /> Dùng chung quyền</span><i>•</i><span><PzIc n="shield" /> Dữ liệu an toàn</span></div>
           <div className="pz-hero-a"><button className="pz-btn dark" data-track="pricing_explore" onClick={scrollTo("pz-plans")}>Khám phá các gói →</button><button className="pz-btn outline" data-track="pricing_compare" onClick={scrollTo("pz-compare")}><PzIc n="bars" size={18} /> So sánh chi tiết</button></div>
         </div>
@@ -446,7 +473,7 @@ export function PricingPage() {
               <div key={c.id} className={`pz-card ${c.id}`}>
                 <div className="pz-card-h"><b>ONTA {t.name}</b><span className={`pz-badge ${c.id}`}><PzIc n={c.id === "free" ? "star" : c.id === "plus" ? "shield" : "crown"} size={14} /> {c.badge.replace("★ ", "")}</span></div>
                 <div className="pz-price">{t.price ? <>{formatVnd(t.price)}<small> /nhóm /tháng</small></> : <>0đ<small> /mãi mãi</small></>}</div>
-                <p className="pz-lead"><PzIc n={c.id === "free" ? "shield" : c.id === "plus" ? "info" : "crown"} size={16} />{c.lead}</p>
+                <p className="pz-lead"><PzIc n={c.id === "free" ? "shield" : c.id === "plus" ? "info" : "crown"} size={16} />{pc.planDesc?.[c.id] || c.lead}</p>
                 <ul className="pz-checks">{c.checks.map(x => <li key={x}>{x}</li>)}</ul>
                 <div className="pz-fit"><b><PzIc n="group" size={16} /> Phù hợp khi:</b><p>{c.fit}</p></div>
                 {cta(c.id)}
@@ -454,7 +481,7 @@ export function PricingPage() {
             );
           })}
         </div>
-        <p className="pz-note">Mọi mục trong thẻ đều dùng được hôm nay, chạy bằng quy tắc trên dữ liệu nhóm bạn nhập (chưa phải AI).</p>
+        <p className="pz-note">{pc.note || "Mọi mục trong thẻ đều dùng được hôm nay, chạy bằng quy tắc trên dữ liệu nhóm bạn nhập (chưa phải AI)."}</p>
       </section>
 
       <section className="pg-wrap pz-pick">
@@ -477,6 +504,8 @@ export function PricingPage() {
                   <tr key={name}><td>{name}</td>{["free", "plus", "pro"].map(id => <td key={id} className={`pz-cell ${id}`}>{RANK[id] >= RANK[need] ? <span className="pz-yes" aria-label="Có">✓</span> : <span className="pz-no" aria-label="Không">–</span>}</td>)}</tr>
                 ))
               ])}
+              {(pc.compare || []).length > 0 && <tr className="pz-group"><td colSpan={4}>Thông tin thêm</td></tr>}
+              {(pc.compare || []).map((r, i) => <tr key={`cms${i}`}><td>{r.f}</td>{["free", "plus", "pro"].map(j => <td key={j} className="pz-cell">{r[j] || "–"}</td>)}</tr>)}
             </tbody>
           </table>
         </div>
@@ -503,10 +532,10 @@ export function PricingPage() {
         <div className="pg-wrap pz-foot-in">
           <div><Logo height={30} /><p>Làm việc nhóm rõ ràng hơn.<br />Hoàn thành công việc chủ động hơn.</p></div>
           <div><b>Sản phẩm</b>{SPACE_IDS.map(id => <a key={id} href={`#/${id}`} onClick={go(`/${id}`)}>{SPACES[id].name}</a>)}<a href="#/bang-gia" onClick={go("/bang-gia")}>Bảng giá</a></div>
-          <div><b>Hỗ trợ</b><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn sử dụng</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Chính sách bảo mật</a><a href="#/demo" onClick={go("/demo")}>Xem demo có dữ liệu mẫu</a><a href="#pz-faq" onClick={e => { e.preventDefault(); scrollTo("pz-faq")(); }}>Câu hỏi thường gặp</a></div>
+          <div><b>Hỗ trợ</b><a href="#/tro-giup" onClick={go("/tro-giup")}>Trung tâm trợ giúp</a><a href="#/huong-dan" onClick={go("/huong-dan")}>Hướng dẫn sử dụng</a><a href="#/dieu-khoan" onClick={go("/dieu-khoan")}>Điều khoản</a><a href="#/chinh-sach-bao-mat" onClick={go("/chinh-sach-bao-mat")}>Chính sách bảo mật</a><a href="#/demo" onClick={go("/demo")}>Xem demo có dữ liệu mẫu</a><a href="#pz-faq" onClick={e => { e.preventDefault(); scrollTo("pz-faq")(); }}>Câu hỏi thường gặp</a></div>
           <div><b>Tài khoản</b><a href="#/auth/education" onClick={go("/auth/education?tab=signin")}>Đăng nhập</a><a href="#/auth/education?tab=signup" onClick={go("/auth/education?tab=signup")}>Tạo tài khoản</a></div>
         </div>
-        <div className="pg-wrap pz-copy">© 2026 ONTA – Dự án phát triển bởi nhóm sinh viên.</div>
+        <div className="pg-wrap pz-copy">{brandFooter}</div>
       </footer>
     </div>
   );
