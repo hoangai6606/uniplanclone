@@ -25,7 +25,14 @@ test("dựng sự kiện từ dữ liệu thật, mã ổn định, không bịa
   assert.equal(a.skipped["workspace_joined: thành viên tham gia trước khi ONTA ghi thời điểm tham gia"], 1); // "cu" không có joinedAt
   const names = a.events.map(e => e.eventName);
   for (const n of ["signup_completed", "group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested", "rescue_opened", "rescue_resolved"]) assert.ok(names.includes(n), n);
-  assert.ok(a.events.every(e => e.schemaVersion === 1 && e.occurredAt && e.userId));
+  assert.ok(a.events.every(e => e.schemaVersion === 2 && e.occurredAt && e.userId && e.initiatorType));
+  // Giao việc: người thực hiện là người giao (nhóm trưởng), người được giao chỉ là targetUserId
+  const asg = Object.fromEntries(a.events.filter(e => e.eventName === "task_assigned").map(e => [e.space, e]));
+  assert.deepEqual([asg.education.actorId, asg.education.targetUserId, asg.education.initiatorType, asg.education.actorSource], ["lan", "minh", "user", "rule:only-leader-creates"]);
+  // Việc Work không ghi người tạo → không đoán người giao: actor rỗng, initiatorType "unknown", không ghi công cho ai
+  assert.deepEqual([asg.work.actorId, asg.work.targetUserId, asg.work.initiatorType], ["", "qa", "unknown"]);
+  // Rescue là sự kiện hệ thống: không có actor
+  assert.ok(a.events.filter(e => e.eventName.startsWith("rescue_")).every(e => e.initiatorType === "system" && e.actorId === ""));
 });
 
 test("6 KPI cùng kỳ, phân biệt 0 với chưa đo được", () => {

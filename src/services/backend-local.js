@@ -8,7 +8,7 @@ import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
 import { decideJoin } from "../lib/joinGate.js";
-import { deriveEvents } from "../lib/bizMetrics.js";
+import { deriveEvents, SCHEMA_VERSION } from "../lib/bizMetrics.js";
 import { can, roleOf, checkRoleChange, ROLES } from "../lib/adminRoles.js";
 
 const DB_KEY = "uniplan_demo_db_v2";
@@ -400,7 +400,7 @@ export const backend = {
     db.tasks[projectId] = db.tasks[projectId] || {};
     db.tasks[projectId][id] = {
       description: "", expectedOutput: "", checkpointDate: "", dependsOn: [], handoffs: [], reviews: [], helpNote: "",
-      priority: "medium", status: "todo", ...clone(task), id, projectId, createdAt: ts, updatedAt: ts
+      priority: "medium", status: "todo", ...clone(task), id, projectId, createdAt: ts, updatedAt: ts, createdBy: currentUser()?.id || ""
     };
     persist();
     return id;
@@ -594,10 +594,15 @@ export const backend = {
     const { events, skipped } = deriveEvents({ users, projects, tasks, workspaces, items });
     db.bizEvents ||= {}; db.analytics ||= {};
     const firstSyncAt = db.analytics.firstSyncAt || nowIso();
-    let created = 0, existing = 0;
-    for (const e of events) { if (db.bizEvents[e.eventId]) { existing++; continue; } created++; db.bizEvents[e.eventId] = { ...e, source: e.occurredAt < firstSyncAt ? "backfill" : "live", syncedAt: nowIso() }; }
+    let created = 0, existing = 0, upgraded = 0;
+    for (const e of events) {
+      const old = db.bizEvents[e.eventId];
+      if (old && (old.schemaVersion || 1) >= SCHEMA_VERSION) { existing++; continue; }
+      if (old) { upgraded++; db.bizEvents[e.eventId] = { ...e, source: old.source || "backfill", syncedAt: old.syncedAt || nowIso(), upgradedAt: nowIso() }; continue; }
+      created++; db.bizEvents[e.eventId] = { ...e, source: e.occurredAt < firstSyncAt ? "backfill" : "live", syncedAt: nowIso() };
+    }
     const me = currentUser();
-    const result = { at: nowIso(), scanned: events.length, created, existing, skipped, by: me?.id || "", byEmail: me?.email || "" };
+    const result = { at: nowIso(), scanned: events.length, created, existing, upgraded, skipped, by: me?.id || "", byEmail: me?.email || "" };
     db.analytics = { ...db.analytics, firstSyncAt, lastSync: result, history: [result, ...(db.analytics.history || [])].slice(0, 30) };
     persist(); return { ok: true, ...result };
   },

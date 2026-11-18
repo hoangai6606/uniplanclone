@@ -276,7 +276,7 @@ export default function AdminPage() {
   }, [backend]);
   const resync = async () => {
     setSyncing(true);
-    try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); setBiz(await backend.adminListBizEvents(new Date(Date.now() - 400 * 86400000).toISOString())); notify(`Đã đồng bộ: ${r.created} sự kiện mới, ${r.existing} đã có – không sinh trùng`, "success"); }
+    try { const r = await backend.adminBizSync(); setAnalytics(a => ({ ...a, lastSync: r })); setBiz(await backend.adminListBizEvents(new Date(Date.now() - 400 * 86400000).toISOString())); notify(`Đã đồng bộ: ${r.created} sự kiện mới, ${r.upgraded || 0} cập nhật người thực hiện, ${r.existing} đã có – không sinh trùng`, "success"); }
     catch (e) { notify(e?.message || "Không đồng bộ được", "error"); } finally { setSyncing(false); }
   };
   const saveAnalytics = async patch => { await backend.adminSetAnalytics(patch); setAnalytics(a => ({ ...a, ...patch })); };
@@ -398,7 +398,7 @@ export default function AdminPage() {
             {tab === "overview" && (
               <ExecOverview users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
                 feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} setDays={setDays} segInfo={segInfo}
-                onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} />
+                onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"} />
             )}
             {tab === "errors" && <ErrorCenter groups={errGroups} states={errStates} journey={ev} canEdit={["super", "ops"].includes(adminRole)} onSave={async (id, v) => { try { await backend.adminSetErrorState(id, v); setErrStates(s => ({ ...s, [id]: v })); notify("Đã lưu", "success"); } catch (e) { notify(e.message, "error"); } }} />}
             {tab === "releases" && <ReleasesSection stats={versionStats(ev, errGroups)} />}
@@ -407,7 +407,7 @@ export default function AdminPage() {
             {tab === "features" && <FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setDays} />}
             {tab === "security" && <SecurityCenter logs={logs} journey={ev} reload={async () => setLogs(await backend.adminListLogs())} />}
             {tab === "data" && <TrackingSelfTest />}
-            {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} />}
+            {tab === "data" && <DataCenter journey={ev} biz={bizSeg} users={usersSeg} authCount={seg === "all" ? authCount : null} sync={analytics.lastSync} history={analytics.history} presenceCount={presence.length} srcErr={srcErr} />}
             {tab === "journey" && <><div className="cc-h"><div><h1>Hành trình & phễu</h1><p>Mỗi người đã đi tới đâu, bao nhiêu người tới từng mốc và dừng lại ở đâu.</p></div></div><div className="v4"><UsageProgress users={usersSeg} journey={ev} biz={bizSeg} days={days} go={go} /></div><h2 className="cc-h2">Phễu chi tiết theo từng hành trình</h2><JourneySection events={ev} users={usersSeg} days={days} setDays={setDays} /></>}
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setDays} />}
             {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs} internal={segm.internal} me={user} initial={query.u || ""} initialFilter={query.f || "all"} key={query.f || "all"} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={async () => setLogs(await backend.adminListLogs())} />}

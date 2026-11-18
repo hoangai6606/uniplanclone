@@ -4,7 +4,7 @@
 // kèm header Authorization: Bearer <Firebase ID token của admin>. Máy chủ xác minh token, kiểm tra quyền admin, thực hiện, ghi adminLogs.
 // Gọi thẳng Identity Toolkit REST bằng khoá dịch vụ (FIREBASE_SERVICE_ACCOUNT) – không dùng firebase-admin/auth
 // (thư viện jose dạng ESM không chạy được trên Node 20 của Vercel).
-import { deriveEvents } from "../src/lib/bizMetrics.js";
+import { deriveEvents, SCHEMA_VERSION } from "../src/lib/bizMetrics.js";
 import { can, roleOf, checkRoleChange, ROLES } from "../src/lib/adminRoles.js";
 
 const OWNER_UIDS = ["gmXrJXEAmchTTgce1PQILmLV4lN2"]; // phải khớp src/lib/plans.js
@@ -147,20 +147,24 @@ export default async function handler(req, res) {
       const cfgRef = db.collection("adminConfig").doc("analytics");
       const cfg = (await cfgRef.get()).data() || {};
       const firstSyncAt = cfg.firstSyncAt || new Date().toISOString();
-      let created = 0, existing = 0;
+      let created = 0, existing = 0, upgraded = 0;
       for (let i = 0; i < events.length; i += 300) {
         const chunk = events.slice(i, i + 300);
         const refs = chunk.map(e => db.collection("bizEvents").doc(e.eventId.replace(/\//g, "_")));
         const snaps = await db.getAll(...refs);
         const batch = db.batch();
+        let writes = 0;
         snaps.forEach((s, k) => {
-          if (s.exists) { existing++; return; }
-          created++;
+          // Đã có và đúng schema hiện tại → giữ nguyên (chạy lại không sinh trùng)
+          if (s.exists && (s.data().schemaVersion || 1) >= SCHEMA_VERSION) { existing++; return; }
+          // Bản ghi schema cũ (thiếu actorId / initiatorType) → ghi lại cùng mã, giữ nguồn và thời điểm đồng bộ gốc
+          if (s.exists) { upgraded++; writes++; batch.set(refs[k], { ...chunk[k], source: s.data().source || "backfill", syncedAt: s.data().syncedAt || new Date().toISOString(), upgradedAt: new Date().toISOString() }); return; }
+          created++; writes++;
           batch.set(refs[k], { ...chunk[k], source: chunk[k].occurredAt < firstSyncAt ? "backfill" : "live", syncedAt: new Date().toISOString() });
         });
-        await batch.commit();
+        if (writes) await batch.commit();
       }
-      const result = { at: new Date().toISOString(), scanned: events.length, created, existing, skipped, by: caller.uid, byEmail: caller.email };
+      const result = { at: new Date().toISOString(), scanned: events.length, created, existing, upgraded, skipped, by: caller.uid, byEmail: caller.email };
       // Lịch sử backfill / đồng bộ (30 lần gần nhất) cho mục Chất lượng dữ liệu
       await cfgRef.set({ firstSyncAt, lastSync: result, history: [result, ...(cfg.history || [])].slice(0, 30) }, { merge: true });
       return res.status(200).json({ ok: true, ...result });

@@ -5,7 +5,9 @@
 // - Chỉ dùng thời điểm có thật trong dữ liệu. Thiếu thời điểm → bỏ qua và báo lại (skipped), KHÔNG tự tạo thời điểm.
 // - Lọc nội bộ / thử nghiệm chỉ áp lúc xem, không xoá dữ liệu gốc.
 
-export const SCHEMA_VERSION = 1;
+// v2: thêm actorId (người THỰC HIỆN), initiatorType (user | system | admin | unknown), targetUserId (người nhận, vd người được giao việc).
+// userId giữ để lọc nội bộ / thử nghiệm: = actorId nếu có, nếu không là người liên quan. KPI hoạt động chỉ dùng actorId + initiatorType "user".
+export const SCHEMA_VERSION = 2;
 export const BIZ_EVENTS = ["signup_completed", "group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested", "rescue_opened", "rescue_resolved"];
 const DAY = 86400000;
 const ok = s => typeof s === "string" && !Number.isNaN(Date.parse(s));
@@ -21,10 +23,17 @@ export function deriveEvents(snap) {
   const events = [];
   const skipped = {};
   const skip = why => { skipped[why] = (skipped[why] || 0) + 1; };
-  const add = (eventId, eventName, userId, workspaceId, space, occurredAt, meta) => {
+  // o: { initiator = "user", target, actorSource, related } – actor là người thực hiện; sự kiện hệ thống không có actor.
+  const add = (eventId, eventName, actor, workspaceId, space, occurredAt, meta, o = {}) => {
+    const initiatorType = o.initiator || (actor ? "user" : "unknown");
+    const userId = actor || o.related || o.target || "";
     if (!ok(occurredAt)) return skip(`${eventName}: không có thời điểm`);
     if (!userId) return skip(`${eventName}: không rõ người thực hiện`);
-    events.push({ eventId, eventName, userId, workspaceId: workspaceId || "", space: space || "", occurredAt: new Date(occurredAt).toISOString(), schemaVersion: SCHEMA_VERSION, ...(meta ? { meta } : {}) });
+    events.push({
+      eventId, eventName, userId, actorId: initiatorType === "user" ? actor || "" : "", initiatorType,
+      ...(o.target ? { targetUserId: o.target } : {}), ...(o.actorSource ? { actorSource: o.actorSource } : {}),
+      workspaceId: workspaceId || "", space: space || "", occurredAt: new Date(occurredAt).toISOString(), schemaVersion: SCHEMA_VERSION, ...(meta ? { meta } : {})
+    });
   };
 
   for (const u of snap.users || []) add(`user_${u.uid}:signup`, "signup_completed", u.uid, "", "", u.createdAt);
@@ -40,14 +49,17 @@ export function deriveEvents(snap) {
     for (const t of (snap.tasks || {})[p.id] || []) {
       const tk = `task_${p.id}_${t.id}`;
       const due = t.dueDate || t.due || "";
-      if (t.assigneeId) add(`${tk}:assigned`, "task_assigned", t.assigneeId, g, "education", t.createdAt, { task: tk, due });
+      // Người giao = người tạo việc. Firestore Rules chỉ cho nhóm trưởng tạo việc Education → việc cũ chưa lưu createdBy thì là nhóm trưởng.
+      // KHÔNG dùng assigneeId làm người thực hiện: người được giao chỉ là người nhận (targetUserId).
+      if (t.assigneeId) add(`${tk}:assigned`, "task_assigned", t.createdBy || p.leaderId, g, "education", t.createdAt, { task: tk, due }, { target: t.assigneeId, actorSource: t.createdBy ? "recorded" : "rule:only-leader-creates" });
       const hs = (t.handoffs || []).filter(h => !h.draft).sort((a, b) => String(a.at).localeCompare(String(b.at)));
       hs.forEach((h, k) => add(`${tk}:handoff:${h.id || k}`, "task_handed_over", h.by, g, "education", h.at, { task: tk, due, first: k === 0 }));
       for (const [k, r] of (t.reviews || []).entries()) {
         add(`${tk}:review:${r.id || k}`, r.decision === "approved" ? "task_approved" : "task_changes_requested", r.by, g, "education", r.at, { task: tk });
       }
-      if (t.rescue?.openedAt) add(`${tk}:rescue:${t.rescue.openedAt}:open`, "rescue_opened", t.assigneeId || p.leaderId, g, "education", t.rescue.openedAt, { task: tk });
-      if (t.rescue?.openedAt && t.rescue?.resolvedAt) add(`${tk}:rescue:${t.rescue.openedAt}:resolved`, "rescue_resolved", p.leaderId, g, "education", t.rescue.resolvedAt, { task: tk });
+      // Rescue: hồ sơ do hệ thống theo dõi – không ghi là hoạt động của người dùng
+      if (t.rescue?.openedAt) add(`${tk}:rescue:${t.rescue.openedAt}:open`, "rescue_opened", "", g, "education", t.rescue.openedAt, { task: tk }, { initiator: "system", related: t.assigneeId || p.leaderId });
+      if (t.rescue?.openedAt && t.rescue?.resolvedAt) add(`${tk}:rescue:${t.rescue.openedAt}:resolved`, "rescue_resolved", "", g, "education", t.rescue.resolvedAt, { task: tk }, { initiator: "system", related: p.leaderId });
     }
   }
 
@@ -63,7 +75,7 @@ export function deriveEvents(snap) {
     const items = (snap.items || {})[w.id] || [];
     const byId = Object.fromEntries(items.map(i => [i.id, i]));
     for (const i of items) {
-      if (i.kind === "issue" && i.assigneeId) add(`${g}_${i.id}:assigned`, "task_assigned", i.assigneeId, g, space, i.createdAt, { task: `${g}_${i.id}`, due: i.due || "" });
+      if (i.kind === "issue" && i.assigneeId) add(`${g}_${i.id}:assigned`, "task_assigned", i.by || "", g, space, i.createdAt, { task: `${g}_${i.id}`, due: i.due || "" }, { target: i.assigneeId, actorSource: i.by ? "recorded" : "unknown" });
       if (i.kind === "deliverable") {
         const iss = byId[i.issueId];
         add(`${g}_${i.issueId}:handoff:${i.id}`, "task_handed_over", i.by, g, space, i.at, { task: `${g}_${i.issueId}`, due: iss?.due || "", first: i.v === 1 });

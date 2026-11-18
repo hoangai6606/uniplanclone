@@ -88,12 +88,12 @@ const journey = [
 ];
 
 test("chỉ số điều hành: bàn giao nhiều lần không nhân đôi nhiệm vụ; chỉ mở trang không tính là hoạt động", () => {
-  const { cards, biz: bk } = execKpis({ users, journey, biz, days: 30, now: NOW });
-  const c = Object.fromEntries(cards.map(x => [x.id, x]));
+  const { top, biz: bk } = execKpis({ users, journey, biz, days: 30, now: NOW });
+  const c = Object.fromEntries(top.map(x => [x.id, x]));
   assert.equal(c.total.value, 4);
-  assert.equal(c.signups.value, 2); // u2 (20 ngày), u3 (3 ngày)
-  assert.deepEqual([c.a2h.value, c.a2h.sub], [100, "1/1 nhiệm vụ"]);
-  assert.equal(c.north.value, 1);
+  assert.equal(bk.signups.value, 2); // u2 (20 ngày), u3 (3 ngày)
+  assert.deepEqual([bk.assign2hand.value, bk.assign2hand.num, bk.assign2hand.n], [100, 1, 1]);
+  assert.equal(bk.north.value, 1);
   // Chỉ tính thao tác do chính người đó làm: u1 (tạo nhóm, duyệt), u2 (bàn giao). u3 chỉ đăng ký + mở trang chính, u4 chỉ mở trang → không tính
   assert.equal(c.active.value, 2);
   const eff = Object.fromEntries(usageEffect(bk).map(x => [x.label, x.value]));
@@ -150,7 +150,8 @@ test("Action Center và chất lượng dữ liệu", () => {
   assert.deepEqual(keys, ["denied", "signup_mismatch", "errors_24h", "tickets_unassigned", "skipped_events"]);
   assert.equal(items.find(i => i.key === "tickets_unassigned").count, 1);
   const q = Object.fromEntries(dataQuality({ journey: [...journey, journey[0]], biz, users, authCount: 4, sync, now: NOW }).map(c => [c.k, c.status]));
-  assert.deepEqual(q, { recon: "ok", sync: "ok", skipped: "warn", biz_schema: "ok", time: "ok", dup: "warn", ghost: "ok" });
+  // actor: "warn" vì dữ liệu thử là schema v1 (chưa có actorId)
+  assert.deepEqual(q, { query: "ok", recon: "ok", sync: "ok", skipped: "warn", biz_schema: "ok", actor: "warn", time: "ok", dup: "warn", ghost: "ok" });
 });
 
 test("hành trình mới: tạo nhóm, giao việc, bàn giao (bước cuối do máy chủ ghi), mời thành viên theo số lượt", () => {
@@ -201,9 +202,10 @@ test("phản hồi Admin: tài khoản ≠ đăng ký ≠ hoạt động; đư�
     { eventId: "t", eventName: "task_assigned", userId: "b", workspaceId: "project_x", occurredAt: at(3), meta: { task: "t1", due: "2026-11-01" } }
   ];
   const J = [{ e: "signup_ok", sid: "c1", uid: "c", at: at(5) }, { e: "dashboard", sid: "c1", uid: "c", at: at(5) }, { e: "page", sid: "b1", uid: "b", at: at(2) }];
-  const top = Object.fromEntries(ek({ users: U, journey: J, biz: B, days: 30, now: NOW, alerts: 2 }).top.map(x => [x.id, x]));
-  assert.deepEqual([top.total.value, top.signups.value, top.active.value], [3, 3, 1]);
-  assert.match(top.active.sub, /1 có thao tác · 2 chỉ mở xem/);
+  const R = ek({ users: U, journey: J, biz: B, days: 30, now: NOW, alerts: 2 });
+  const top = Object.fromEntries(R.top.map(x => [x.id, x]));
+  // 3 tài khoản, 3 đăng ký, 2 người truy cập (b, c), chỉ a có thao tác thật
+  assert.deepEqual([top.total.value, R.biz.signups.value, top.visitors.value, top.active.value], [3, 3, 2, 1]);
   assert.equal(top.inactive30.value, null); // chưa ai đủ 30 ngày tuổi → không ghi 0 sai nghĩa
   assert.equal(top.alerts.value, 2);
   // Workspace: giai đoạn xa nhất
@@ -215,4 +217,59 @@ test("phản hồi Admin: tài khoản ≠ đăng ký ≠ hoạt động; đư�
   assert.equal(tb.rows.find(r => r.k === "overdue").n, 1);
   const tb2 = taskBreakdown({ biz, from: at(30), to: new Date(NOW + 1).toISOString(), now: NOW });
   assert.equal(tb2.rows.find(r => r.k === "approved").n, 1); // bàn giao 2 lần, được duyệt → 1 việc đã duyệt
+});
+
+// ===== 8 ca kiểm thử bắt buộc (yêu cầu CTO) =====
+test("8 ca kiểm thử bắt buộc về KPI người dùng & dữ liệu", async () => {
+  const M = await import("../src/lib/adminInsights.js");
+  const { deriveEvents, segmenter, bySegment } = await import("../src/lib/bizMetrics.js");
+  const { liveSummary } = await import("../src/lib/live.js");
+  const to = new Date(NOW + 1).toISOString(), from = at(30);
+  const U = ["A", "B", "C", "Q"].map(id => ({ id, createdAt: at(10) }));
+  // Dữ liệu gốc: A là nhóm trưởng, giao 3 việc cho B; C chỉ mở trang; hệ thống mở Rescue cho việc của B; Q là tài khoản thử nghiệm
+  const snap = {
+    users: U.map(u => ({ uid: u.id, createdAt: u.createdAt })),
+    projects: [{ id: "p", leaderId: "A", createdAt: at(9), members: { A: { role: "leader" }, B: { role: "member", joinedAt: at(9) } } }],
+    tasks: { p: [1, 2, 3].map(i => ({ id: `t${i}`, assigneeId: "B", createdAt: at(8), dueDate: "2026-12-30", handoffs: i === 1 ? [{ id: "h1", by: "B", at: at(7) }, { id: "h2", by: "B", at: at(6) }] : [], reviews: i === 1 ? [{ id: "r1", by: "A", decision: "approved", at: at(5) }] : [], ...(i === 2 ? { rescue: { openedAt: at(4) } } : {}) })) },
+    workspaces: [], items: {}
+  };
+  const { events } = deriveEvents(snap);
+  // 1. A giao việc cho B: chỉ A được tính là người thao tác (B không bàn giao trong biến thể này)
+  const onlyAssign = deriveEvents({ ...snap, tasks: { p: snap.tasks.p.map(t => ({ ...t, handoffs: [], reviews: [], rescue: undefined })) } }).events.filter(e => e.eventName !== "workspace_joined" || e.userId === "A");
+  const r1 = Object.fromEntries(M.execKpis({ users: U, journey: [], biz: onlyAssign, days: 30, now: NOW }).tiers.map(x => [x.id, x]));
+  assert.deepEqual(r1.doers.src.rows.map(r => r.uid), ["A"], "1. chỉ người GIAO việc là người thao tác");
+  // 2. Hệ thống chạy Rescue: không tăng người hoạt động
+  const rescue = events.filter(e => e.eventName === "rescue_opened");
+  assert.equal(rescue.length, 1);
+  assert.equal(M.execKpis({ users: U, journey: [], biz: rescue, days: 30, now: NOW }).top.find(x => x.id === "active").value, 0, "2. Rescue hệ thống không tính");
+  // 3. C mở trang nhưng không tạo nhiệm vụ: được tính truy cập, không tính nghiệp vụ
+  const J = [{ e: "page", sid: "c", uid: "C", at: at(2) }, { e: "identify", sid: "c", uid: "C", at: at(2) }];
+  const r3 = M.execKpis({ users: U, journey: J, biz: events, days: 30, now: NOW });
+  const T3 = Object.fromEntries(r3.tiers.map(x => [x.id, x]));
+  assert.ok(T3.visitors.src.rows.some(r => r.uid === "C") && !T3.doers.src.rows.some(r => r.uid === "C"), "3. truy cập ≠ nghiệp vụ");
+  // 4. Một người tạo 3 nhiệm vụ: 1 UID, 3 thao tác
+  const rowA = T3.doers.src.rows.find(r => r.uid === "A");
+  assert.ok(rowA.feats.includes("giao việc ×3"), "4. 3 thao tác giao việc");
+  assert.equal(T3.doers.src.rows.filter(r => r.uid === "A").length, 1, "4. chỉ 1 UID");
+  // 5. Admin nội bộ thử nghiệm không cộng vào người dùng thật
+  const qa = [{ eventId: "qa1", eventName: "group_created", userId: "Q", actorId: "Q", initiatorType: "user", workspaceId: "project_z", occurredAt: at(1), schemaVersion: 2 }];
+  const seg = segmenter({ internalUsers: ["Q"], users: [] });
+  const real = bySegment([...events, ...qa], "real", seg.isInternalEvent);
+  const usersReal = U.filter(u => !seg.isInternalUser(u.id));
+  assert.ok(!M.execKpis({ users: usersReal, journey: [], biz: real, days: 30, now: NOW }).top.find(x => x.id === "active").src.rows.some(r => r.uid === "Q"), "5. nội bộ bị loại");
+  // 6. Không có heartbeat: không suy ra đang online
+  assert.equal(liveSummary([{ sid: "s", uid: "B", area: "education", page: "/", lastAt: at(1), startedAt: at(1), state: "active" }], NOW).sessions, 0, "6. không heartbeat → không online");
+  // 7. Lỗi truy vấn: hiển thị lỗi dữ liệu, không hiện 0
+  const k7 = M.kpiState(0, ["journey"], { journey: "invalid-argument" });
+  assert.deepEqual([k7.state, k7.value], ["error", null], "7. lỗi ≠ 0");
+  assert.equal(M.dataQuality({ srcErr: { journey: "invalid-argument" } }).find(c => c.k === "query").status, "bad");
+  assert.equal(M.dataQuality({ srcErr: { journey: "invalid-argument" } }).find(c => c.k === "dup").status, "bad", "7. kiểm tra dựa trên nguồn lỗi không được báo Đạt");
+  // 8. Một nhiệm vụ bàn giao nhiều lần: không đếm thành nhiều nhiệm vụ
+  const tb = M.taskBreakdown({ biz: events, from, to, now: NOW });
+  assert.equal(tb.total, 3);
+  assert.equal(tb.items.find(i => i.task === "task_p_t1").handovers, 2);
+  assert.equal(tb.rows.find(r => r.k === "approved").n, 1, "8. bàn giao 2 lần vẫn là 1 việc đã duyệt");
+  // Workspace: đặc điểm không loại trừ nhau
+  const wa = Object.fromEntries(M.workspaceAttrs({ groups: [{ bid: "project_p" }], biz: events, from: at(3), to }).attrs.map(a => [a.k, a.n]));
+  assert.deepEqual([wa.hasAssign, wa.hasHandover, wa.hasApproval, wa.inactive], [1, 1, 1, 1], "đã duyệt nhưng không hoạt động trong kỳ 3 ngày");
 });

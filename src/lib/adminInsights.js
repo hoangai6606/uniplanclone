@@ -10,66 +10,90 @@ const ms = s => Date.parse(s);
 const pct = (k, n) => (n ? Math.round((k / n) * 1000) / 10 : null);
 const ddmm = t => { const d = new Date(t); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
-/** Hoạt động hợp lệ của một người: hành động có ý nghĩa trên trình duyệt (không tính chỉ mở trang / bấm / lỗi) hoặc sự kiện nghiệp vụ. */
-// Chỉ những sự kiện nghiệp vụ do CHÍNH người đó làm. Không tính: được người khác giao việc (task_assigned đứng tên người nhận),
-// Rescue do hệ thống / nhóm trưởng mở (rescue_*), đăng ký. Trước đây các sự kiện này làm "Người hoạt động" bị thổi phồng.
-export const ACTOR_BIZ = new Set(["group_created", "workspace_joined", "task_handed_over", "task_approved", "task_changes_requested"]);
-// Không phải thao tác sử dụng: mở trang chính (ghi tự động), đăng ký / đăng nhập / đăng xuất thành công.
-// Đăng ký xong không có nghĩa là đang dùng ONTA – nếu tính, mọi người mới đăng ký đều thành "người hoạt động".
-const NOT_ACTION = new Set([...PASSIVE, "dashboard", "signup_ok", "login_ok", "logout"]);
-export function activityLog(journey = [], biz = []) {
-  const out = [];
-  for (const e of journey) if (e.uid && !NOT_ACTION.has(e.e)) out.push([e.uid, ms(e.at)]);
-  for (const e of biz) if (e.userId && ACTOR_BIZ.has(e.eventName)) out.push([e.userId, ms(e.occurredAt)]);
-  return out.filter(([, t]) => Number.isFinite(t));
+/**
+ * Phân loại hoạt động (theo yêu cầu Admin):
+ *  - Truy cập: mở trang, chuyển trang, vào trang chính, đăng nhập → "Người truy cập".
+ *  - Tương tác chủ động: bấm nút, mở chức năng, chọn gói, xem hồ sơ Rescue, gửi góp ý → "Người tương tác".
+ *  - Nghiệp vụ: tạo / vào nhóm, giao việc (người GIAO), bàn giao, duyệt, thanh toán → "Người thực hiện nghiệp vụ".
+ *  - Thụ động (được giao việc, nhận thông báo) và tự động (Rescue hệ thống) → KHÔNG tính là hoạt động của người dùng.
+ * Sự kiện nghiệp vụ dùng actorId + initiatorType ("user"); không bao giờ dùng người được giao (targetUserId) làm người thực hiện.
+ */
+export const INTERACT_EVENTS = new Set(["click", "space_pick", "group_create_open", "assign_open", "handover_start", "invite_sent", "group_join_request", "pricing_view", "plan_pick", "checkout_start", "checkout_qr", "rescue_detail", "rescue_option", "feedback"]);
+export const BUSINESS_JOURNEY = new Set(["group_create", "group_join", "task_create", "pay_ok", "rescue_done"]);
+export const ACTOR_BIZ = new Set(["group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested"]);
+// Bản ghi schema v1 (chưa có actorId): task_assigned đứng tên người NHẬN, rescue đứng tên người liên quan → không tính
+const ACTOR_BIZ_V1 = new Set(["group_created", "workspace_joined", "task_handed_over", "task_approved", "task_changes_requested"]);
+/** Người thực hiện của một sự kiện nghiệp vụ, hoặc "" nếu là sự kiện hệ thống / thụ động / không rõ. */
+export function actorOf(e) {
+  if (e.initiatorType !== undefined || e.actorId !== undefined) return e.initiatorType === "user" && ACTOR_BIZ.has(e.eventName) ? e.actorId || "" : "";
+  return ACTOR_BIZ_V1.has(e.eventName) ? e.userId || "" : "";
 }
-/** Lượt truy cập của người đã đăng nhập: mọi sự kiện trình duyệt, phiên khách được gắn tài khoản nếu trong phiên có sự kiện kèm uid. */
+const t3 = (u, at, name) => [u, ms(at), name];
+/** Tương tác chủ động trên trình duyệt. */
+export const interactLog = (journey = []) => journey.filter(e => e.uid && INTERACT_EVENTS.has(e.e)).map(e => t3(e.uid, e.at, e.e)).filter(x => Number.isFinite(x[1]));
+/** Thực hiện nghiệp vụ: sự kiện máy chủ có actor là người dùng + thao tác nghiệp vụ ghi trên trình duyệt. */
+export function businessLog(journey = [], biz = []) {
+  const out = journey.filter(e => e.uid && BUSINESS_JOURNEY.has(e.e)).map(e => t3(e.uid, e.at, e.e));
+  for (const e of biz) { const u = actorOf(e); if (u) out.push(t3(u, e.occurredAt, e.eventName)); }
+  return out.filter(x => Number.isFinite(x[1]));
+}
+/** Thao tác thật = tương tác chủ động ∪ nghiệp vụ (một người thuộc cả hai chỉ đếm 1 lần). */
+export const activityLog = (journey = [], biz = []) => [...interactLog(journey), ...businessLog(journey, biz)];
+/** Truy cập của người đã đăng nhập: mọi sự kiện trình duyệt (phiên khách được gắn tài khoản qua sự kiện có uid trong cùng phiên). */
 export function visitLog(journey = []) {
   const sidUser = {};
   for (const e of journey) if (e.uid && e.sid && !sidUser[e.sid]) sidUser[e.sid] = e.uid;
   const out = [];
-  for (const e of journey) { const u = e.uid || sidUser[e.sid]; const t = ms(e.at); if (u && Number.isFinite(t)) out.push([u, t]); }
+  for (const e of journey) { const u = e.uid || sidUser[e.sid]; const t = ms(e.at); if (u && Number.isFinite(t)) out.push([u, t, e.e]); }
   return out;
 }
 export const activeIn = (log, from, to) => new Set(log.filter(([, t]) => t >= from && t < to).map(([u]) => u));
 const delta = (a, b) => (a == null || b == null ? null : a - b);
+const FEAT = { click: "bấm nút", space_pick: "chọn không gian", group_create_open: "mở tạo nhóm", assign_open: "mở giao việc", handover_start: "bắt đầu bàn giao", invite_sent: "mời thành viên", group_join_request: "xin vào nhóm", pricing_view: "xem bảng giá", plan_pick: "chọn gói", checkout_start: "mở thanh toán", checkout_qr: "tạo QR", rescue_detail: "xem Rescue", rescue_option: "chọn phương án Rescue", feedback: "góp ý", group_create: "tạo nhóm", group_join: "vào nhóm", task_create: "tạo việc", pay_ok: "thanh toán", rescue_done: "cứu tiến độ", group_created: "tạo nhóm", workspace_joined: "vào nhóm", task_assigned: "giao việc", task_handed_over: "bàn giao", task_approved: "duyệt", task_changes_requested: "yêu cầu sửa" };
+/** Dữ liệu gốc của một KPI người dùng: mỗi UID → số thao tác, lần cuối, các chức năng đã dùng. */
+export function sourceRows(log, from, to) {
+  const m = {};
+  for (const [u, t, name] of log) { if (t < from || t >= to) continue; const r = (m[u] ||= { uid: u, n: 0, last: 0, feats: {} }); r.n++; if (t > r.last) r.last = t; const fl = FEAT[name] || name; r.feats[fl] = (r.feats[fl] || 0) + 1; }
+  return Object.values(m).map(r => ({ ...r, last: iso(r.last), feats: Object.entries(r.feats).sort((x, y) => y[1] - x[1]).map(([k2, n]) => `${k2} ×${n}`) })).sort((x, y) => y.n - x.n);
+}
 
-/** 01 – Chỉ số điều hành (6 thẻ) + các chỉ số bizKpis dùng lại cho mục 04. */
-export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now(), alerts = null }) {
-  const from = now - days * DAY, prevFrom = from - days * DAY;
-  const bk = Object.fromEntries(bizKpis(biz, { from: iso(from), to: iso(now + 1), now }).map(k => [k.id, k]));
+/** Hàng KPI đầu trang + phân tầng người dùng. Mỗi KPI kèm dữ liệu gốc (src) để bấm vào kiểm tra. */
+export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now(), alerts = null, groups = null }) {
+  const from = now - days * DAY, prevFrom = from - days * DAY, to = now + 1;
+  const bk = Object.fromEntries(bizKpis(biz, { from: iso(from), to: iso(to), now }).map(k => [k.id, k]));
   const bp = Object.fromEntries(bizKpis(biz, { from: iso(prevFrom), to: iso(from), now: from }).map(k => [k.id, k]));
-  const log = activityLog(journey, biz), vis = visitLog(journey);
-  const active = activeIn(log, from, now + 1), activePrev = activeIn(log, prevFrom, from);
-  const visitors = activeIn(vis, from, now + 1);
-  const onlyView = [...visitors].filter(u => !active.has(u)).length;
   const ids = new Set(users.map(u => u.id));
-  const act30 = activeIn(log, now - 30 * DAY, now + 1);
-  const inactive30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now && !act30.has(u.id)).length;
-  const old30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now).length;
-  const a2h = bk.assign2hand;
+  const only = set => new Set([...set].filter(x => ids.has(x)));
+  const vis = visitLog(journey), inter = interactLog(journey), busi = businessLog(journey, biz), act = [...inter, ...busi];
+  const S = (log, a, b) => only(activeIn(log, a, b));
+  const visitors = S(vis, from, to), interactors = S(inter, from, to), doers = S(busi, from, to), active = S(act, from, to);
+  const act30 = activeIn(act, now - 30 * DAY, to);
+  const old30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now);
+  const inactive30 = old30.filter(u => !act30.has(u.id));
+  // Kích hoạt: đã từng tạo hoặc vào một nhóm (mốc sử dụng đầu tiên)
+  const activated = only(new Set(biz.filter(e => (e.eventName === "group_created" || e.eventName === "workspace_joined") && actorOf(e)).map(e => actorOf(e))));
+  // Workspace hoạt động: có thao tác CHỦ ĐỘNG của người dùng trong kỳ (không tính sự kiện hệ thống / thụ động)
+  const wsActive = p => new Set(biz.filter(e => e.workspaceId && actorOf(e) && e.occurredAt >= iso(p[0]) && e.occurredAt < iso(p[1])).map(e => e.workspaceId));
+  const wsNow = wsActive([from, to]), wsPrev = wsActive([prevFrom, from]);
   const k = (id, label, value, sub, def, formula, tab, extra = {}) => ({ id, label, value, sub, def, formula, tab, ...extra });
   const cmp = (cur, prev) => ({ change: delta(cur, prev), prev });
-  return {
-    biz: bk,
-    // Hàng KPI đầu trang (theo bố cục đề xuất): mỗi thẻ có so sánh kỳ trước và mở được danh sách liên quan
-    top: [
-      k("total", "Tài khoản thực", users.length, "Lũy kế, đã loại nội bộ / thử nghiệm", "Tài khoản hiện có trong tập dữ liệu đang xem. Không phụ thuộc kỳ.", "Số hồ sơ người dùng", "users", { filter: "all" }),
-      k("active", "Người hoạt động", active.size, `${active.size} có thao tác · ${onlyView} chỉ mở xem`, "Người đã đăng nhập và TỰ làm ít nhất một thao tác có ý nghĩa trong kỳ: tạo / vào nhóm, tạo việc, bàn giao, duyệt, thanh toán… Không tính: chỉ mở trang, được người khác giao việc, sự kiện Rescue do hệ thống tạo, đăng ký.", "Số UID duy nhất có thao tác do chính họ thực hiện trong kỳ", "users", { filter: "active", ...cmp(active.size, activePrev.size), ids: [...active].filter(x => ids.has(x)) }),
-      k("inactive30", "Không hoạt động 30 ngày", old30 ? inactive30 : null, old30 ? `trên ${old30} tài khoản đã đủ 30 ngày tuổi` : "Chưa có tài khoản nào đủ 30 ngày tuổi", "Tài khoản tạo từ 30 ngày trước trở lên, không có thao tác nào trong 30 ngày gần nhất.", "Đếm tài khoản ≥ 30 ngày tuổi không có thao tác trong 30 ngày", "users", { filter: "inactive", bad: true }),
-      k("signups", "Đăng ký mới", bk.signups.value, "Trong kỳ", bk.signups.def, bk.signups.formula, "users", { filter: "new", ...cmp(bk.signups.value, bp.signups.value) }),
-      k("workspaces", "Workspace hoạt động", bk.groups.value, "Có sự kiện nghiệp vụ trong kỳ", bk.groups.def, bk.groups.formula, "spaces", cmp(bk.groups.value, bp.groups.value)),
-      k("alerts", "Cảnh báo cần xử lý", alerts, alerts ? "Xem Action Center" : "Không có", "Số vấn đề Action Center phát hiện từ dữ liệu thật: lỗi, đăng nhập thất bại, ticket chưa phân công, dữ liệu chưa đồng bộ, giao dịch lỗi…", "Số mục trong Action Center", "actions", { bad: true })
-    ],
-    cards: [
-      k("total", "Tổng tài khoản", users.length, "Lũy kế hợp lệ", "Tài khoản hiện có trong phạm vi báo cáo (đã loại nội bộ / thử nghiệm nếu đang xem Người dùng thực). Không phụ thuộc kỳ.", "Số hồ sơ người dùng trong tập dữ liệu", "users"),
-      k("signups", "Đăng ký mới", bk.signups.value, "Trong kỳ", bk.signups.def, bk.signups.formula, "users"),
-      k("active", "Người hoạt động", active.size, "Trong kỳ", "Người đã đăng nhập có ít nhất một hoạt động hợp lệ trong kỳ: hành động có ý nghĩa (tạo / tham gia nhóm, tạo việc, chọn không gian, thanh toán…) hoặc sự kiện nghiệp vụ. Chỉ mở trang, bấm hay gặp lỗi không tính.", "Số UID duy nhất có hoạt động hợp lệ trong kỳ", "users"),
-      k("workspaces", "Workspace hoạt động", bk.groups.value, "Trong kỳ", bk.groups.def, bk.groups.formula, "spaces"),
-      k("north", "Nhóm có bàn giao được duyệt", bk.north.value, "North Star", bk.north.def, bk.north.formula, "spaces", { star: true }),
-      k("a2h", "Tỷ lệ bàn giao", a2h.value, a2h.value == null ? "Chưa có việc được giao trong kỳ" : `${a2h.num}/${a2h.n} nhiệm vụ`, a2h.def, a2h.formula, "spaces", { unit: "pct" })
-    ]
-  };
+  const userSrc = (log, set) => sourceRows(log.filter(([u]) => set.has(u)), from, to);
+  const top = [
+    k("total", "Tổng tài khoản thực", users.length, "Lũy kế, đã loại nội bộ / thử nghiệm", "Tài khoản hợp lệ trong tập dữ liệu đang xem. Không phụ thuộc kỳ.", "Số hồ sơ người dùng", "users", { filter: "all", src: { kind: "users", rows: users.map(u => ({ uid: u.id, at: u.createdAt || "" })) } }),
+    k("visitors", "Người truy cập trong kỳ", visitors.size, "Đã đăng nhập và mở ONTA", "Người đã đăng nhập có ít nhất một lượt mở trang / chuyển trang trong kỳ. Chỉ là truy cập – chưa chắc đã sử dụng.", "Số UID duy nhất có sự kiện trình duyệt trong kỳ", "users", { ...cmp(visitors.size, S(vis, prevFrom, from).size), src: { kind: "people", rows: userSrc(vis, visitors) }, needs: ["journey"] }),
+    k("active", "Người có thao tác thật", active.size, `${interactors.size} tương tác · ${doers.size} làm nghiệp vụ`, "Người TỰ tương tác (bấm, mở chức năng…) hoặc TỰ làm nghiệp vụ (tạo nhóm, giao việc, bàn giao, duyệt…) trong kỳ. Không tính: chỉ mở trang, được người khác giao việc, Rescue do hệ thống, đăng ký / đăng nhập.", "Số UID duy nhất (tương tác ∪ nghiệp vụ); một người tạo 3 việc vẫn là 1 người, 3 thao tác", "users", { filter: "active", ...cmp(active.size, S(act, prevFrom, from).size), src: { kind: "people", rows: userSrc(act, active) }, needs: ["journey", "biz"] }),
+    k("inactive30", "Không hoạt động 30 ngày", old30.length ? inactive30.length : null, old30.length ? `trên ${old30.length} tài khoản đã đủ 30 ngày tuổi` : "Chưa có tài khoản nào đủ 30 ngày tuổi", "Tài khoản tạo từ 30 ngày trước trở lên, không có thao tác thật trong 30 ngày gần nhất.", "Tài khoản ≥ 30 ngày tuổi không có thao tác trong 30 ngày", "users", { filter: "inactive", bad: true, src: { kind: "users", rows: inactive30.map(u => ({ uid: u.id, at: u.createdAt })) }, needs: ["journey", "biz"] }),
+    k("workspaces", "Workspace hoạt động", wsNow.size, groups ? `trên ${groups.length} nhóm / workspace` : "Có thao tác chủ động trong kỳ", "Nhóm / workspace có ít nhất một thao tác nghiệp vụ do người dùng thực hiện trong kỳ (tạo, vào nhóm, giao việc, bàn giao, duyệt). Sự kiện hệ thống không tính.", "Số workspace khác nhau có sự kiện nghiệp vụ actor = người dùng trong kỳ", "spaces", { ...cmp(wsNow.size, wsPrev.size), src: { kind: "workspaces", ids: [...wsNow] }, needs: ["biz"] }),
+    k("alerts", "Sự cố cần xử lý", alerts, alerts ? "Xem Action Center" : "Không có", "Số vấn đề Action Center phát hiện từ dữ liệu thật: lỗi, đăng nhập thất bại, ticket chưa phân công, dữ liệu chưa đồng bộ, giao dịch lỗi…", "Số mục trong Action Center", "actions", { bad: true })
+  ];
+  const tiers = [
+    k("visitors", "Người truy cập", visitors.size, "Mở ONTA trong kỳ", top[1].def, top[1].formula, "users", { src: top[1].src, needs: ["journey"] }),
+    k("interactors", "Người tương tác", interactors.size, "Bấm, mở chức năng, chọn gói…", "Người có thao tác chủ động trên giao diện trong kỳ.", "Số UID có sự kiện tương tác chủ động", "users", { src: { kind: "people", rows: userSrc(inter, interactors) }, needs: ["journey"] }),
+    k("doers", "Người thực hiện nghiệp vụ", doers.size, "Tạo nhóm, giao việc, bàn giao, duyệt", "Người tự thực hiện hành động có giá trị trong kỳ (theo actorId, không theo người được giao).", "Số UID là actor của sự kiện nghiệp vụ", "users", { src: { kind: "people", rows: userSrc(busi, doers) }, needs: ["biz"] }),
+    k("activated", "Người đã kích hoạt", activated.size, `trên ${users.length} tài khoản`, "Đã đạt mốc sử dụng đầu tiên: tự tạo hoặc tự vào ít nhất một nhóm / workspace (mọi thời điểm).", "Số UID là actor của group_created / workspace_joined", "users", { src: { kind: "users", rows: [...activated].map(uid => ({ uid, at: "" })) }, needs: ["biz"] }),
+    k("inactive30", "Người không hoạt động", top[3].value, top[3].sub, top[3].def, top[3].formula, "users", { src: top[3].src, needs: ["journey", "biz"] })
+  ];
+  return { biz: bk, top, tiers, cards: [] };
 }
 
 /**
@@ -77,6 +101,25 @@ export function execKpis({ users = [], journey = [], biz = [], days = 30, now = 
  * "Đang thực hiện" chưa đo được: ONTA chưa lưu thời điểm đổi trạng thái việc – không đoán.
  */
 export const WS_STAGES = [["created", "Chỉ mới tạo", "Có nhóm nhưng chưa có việc nào"], ["assigned", "Đã giao việc", "Có việc được phân công, chưa ai bàn giao"], ["handed", "Đã bàn giao", "Có bàn giao, chưa có bàn giao nào được duyệt"], ["approved", "Đã duyệt", "Có ít nhất một bàn giao được duyệt"]];
+/**
+ * Đặc điểm workspace – KHÔNG loại trừ nhau (một nhóm đã duyệt vẫn có thể đã ngừng hoạt động).
+ * "Đang hoạt động / Không hoạt động" chỉ tính thao tác CHỦ ĐỘNG của người dùng trong kỳ (actor), không tính sự kiện hệ thống.
+ */
+export const WS_ATTRS = [["created", "Mới tạo", "Đã tạo workspace"], ["hasAssign", "Có giao việc", "Có ít nhất một nhiệm vụ được giao"], ["hasHandover", "Có bàn giao", "Có ít nhất một bàn giao hợp lệ"], ["hasApproval", "Có phê duyệt", "Có ít nhất một bàn giao được duyệt"], ["active", "Đang hoạt động", "Có thao tác chủ động trong kỳ"], ["inactive", "Không hoạt động", "Không có thao tác chủ động trong kỳ"]];
+export function workspaceAttrs({ groups = [], biz = [], from, to }) {
+  const m = {};
+  const r = id => (m[id] ||= { hasAssign: false, hasHandover: false, hasApproval: false, active: false, lastActor: "", tasks: new Set() });
+  for (const e of biz) {
+    if (!e.workspaceId) continue;
+    const x = r(e.workspaceId);
+    if (e.eventName === "task_assigned") { x.hasAssign = true; if (e.meta?.task) x.tasks.add(e.meta.task); }
+    if (e.eventName === "task_handed_over") x.hasHandover = true;
+    if (e.eventName === "task_approved") x.hasApproval = true;
+    if (actorOf(e)) { if (e.occurredAt >= from && e.occurredAt < to) x.active = true; if (e.occurredAt > x.lastActor) x.lastActor = e.occurredAt; }
+  }
+  const rows = groups.map(g => { const x = m[g.bid] || r(g.bid); return { g, created: true, hasAssign: x.hasAssign, hasHandover: x.hasHandover, hasApproval: x.hasApproval, active: x.active, inactive: !x.active, lastActor: x.lastActor, tasks: x.tasks.size }; });
+  return { rows, attrs: WS_ATTRS.map(([k, label, def]) => ({ k, label, def, n: rows.filter(x => x[k]).length })) };
+}
 export function workspaceStages({ groups = [], biz = [], now = Date.now() }) {
   const st = {}, last = {};
   const rank = { assigned: 1, handed: 2, approved: 3 };
@@ -100,14 +143,20 @@ export function taskBreakdown({ biz = [], from, to, now = Date.now() }) {
   const hand = {}, review = {};
   for (const e of biz) {
     const t = e.meta?.task; if (!t) continue;
-    if (e.eventName === "task_handed_over") hand[t] = true;
+    if (e.eventName === "task_handed_over") hand[t] = (hand[t] || 0) + 1;
     if ((e.eventName === "task_approved" || e.eventName === "task_changes_requested") && (!review[t] || e.occurredAt > review[t].at)) review[t] = { at: e.occurredAt, ok: e.eventName === "task_approved" };
   }
   const due = d => (d ? Date.parse(`${d}T23:59:59+07:00`) : null);
   const stateOf = a => { const t = a.meta?.task, r = review[t]; if (r?.ok) return "approved"; if (r) return "changes"; if (hand[t]) return "waiting"; const d = due(a.meta?.due); return d == null || Number.isNaN(d) ? "nodue" : d < now ? "overdue" : "notdue"; };
-  const seen = new Set(), list = [];
-  for (const a of assigned) { const t = a.meta?.task; if (!t || seen.has(t)) continue; seen.add(t); list.push(stateOf(a)); }
-  return { total: list.length, rows: TASK_STATES.map(([k, label]) => ({ k, label, n: list.filter(x => x === k).length })) };
+  const REASON = { approved: "Hoàn tất", changes: "Bàn giao bị yêu cầu sửa, chưa nộp lại được duyệt", waiting: "Đã nộp, chờ người duyệt", overdue: "Đã quá hạn mà chưa có bàn giao nào", notdue: "Chưa đến hạn – chưa bàn giao không phải là trễ", nodue: "Việc không có hạn, chưa bàn giao" };
+  const seen = new Set(), list = [], items = [];
+  for (const a of assigned) {
+    const t = a.meta?.task; if (!t || seen.has(t)) continue; seen.add(t);
+    const s = stateOf(a); list.push(s);
+    // Dữ liệu gốc từng nhiệm vụ: mỗi việc tính 1 lần dù bàn giao nhiều lần
+    items.push({ task: t, workspaceId: a.workspaceId, assignee: a.targetUserId || (a.schemaVersion >= 2 ? "" : a.userId), by: actorOf(a), assignedAt: a.occurredAt, due: a.meta?.due || "", state: s, handovers: hand[t] || 0, review: review[t]?.at || "", reason: REASON[s] });
+  }
+  return { total: list.length, items, rows: TASK_STATES.map(([k, label]) => ({ k, label, n: list.filter(x => x === k).length })) };
 }
 
 /** 04 – Hiệu quả sử dụng ONTA (từ cùng bizKpis, không đếm trùng nhiệm vụ bàn giao nhiều lần). */
@@ -347,8 +396,17 @@ export const SPEC_EVENTS = [
   ["Admin", [["admin_login", "adminLogs admin_login"], ["admin_action", "adminLogs"], ["permission_changed", "adminLogs permission_changed"]]]
 ];
 
-/** Chất lượng dữ liệu: mỗi kiểm tra có trạng thái ok | warn | bad | na và chi tiết. */
-export function dataQuality({ journey = [], biz = [], users = [], authCount = null, sync = null, now = Date.now() }) {
+/** 4 trạng thái chất lượng dữ liệu. ok = Đã xác minh · warn = Cần đối soát · na = Chưa đo · bad = Lỗi dữ liệu. */
+export const DQ_LABEL = { ok: "Đã xác minh", warn: "Cần đối soát", na: "Chưa đo", bad: "Lỗi dữ liệu" };
+export const DQ_HINT = { ok: "Có dữ liệu và đã đối chiếu đúng nguồn", warn: "Có dữ liệu nhưng kết quả chưa khớp / chưa xác minh", na: "Chưa triển khai hoặc thiếu sự kiện để đo", bad: "Truy vấn thất bại hoặc dữ liệu vi phạm quy tắc" };
+/** Giá trị KPI: nếu nguồn cần dùng bị lỗi truy vấn thì trả về lỗi, KHÔNG trả về 0. */
+export function kpiState(value, needs = [], srcErr = {}) {
+  const err = needs.filter(n => srcErr[n]);
+  if (err.length) return { state: "error", value: null, err: err.map(n => `${n}: ${srcErr[n]}`).join(" · ") };
+  return value == null ? { state: "na", value: null } : { state: "ok", value };
+}
+/** Chất lượng dữ liệu: mỗi kiểm tra có trạng thái ok | warn | bad | na và chi tiết. srcErr: lỗi truy vấn theo nguồn. */
+export function dataQuality({ journey = [], biz = [], users = [], authCount = null, sync = null, now = Date.now(), srcErr = {} }) {
   const ids = new Set(users.map(u => u.id));
   const bad = journey.filter(e => !Number.isFinite(ms(e.at)));
   const future = journey.filter(e => ms(e.at) > now + 5 * 60000);
@@ -360,14 +418,21 @@ export function dataQuality({ journey = [], biz = [], users = [], authCount = nu
   const sk = Object.values(sync?.skipped || {}).reduce((s, n) => s + n, 0);
   const signupEv = biz.filter(e => e.eventName === "signup_completed").length;
   const c = (k, name, status, detail) => ({ k, name, status, detail });
+  const SRC = { journey: "hành trình (journey)", biz: "sự kiện nghiệp vụ (bizEvents)", groupEvents: "sự kiện nhóm (events)" };
+  const errs = Object.entries(srcErr || {});
+  // Nguồn bị lỗi thì các kiểm tra dựa trên nguồn đó không được báo "Đạt" với dữ liệu rỗng
+  const jErr = Boolean(srcErr?.journey), bErr = Boolean(srcErr?.biz);
+  const J = (st) => (jErr ? "bad" : st), B = (st) => (bErr ? "bad" : st);
   return [
+    c("query", "Truy vấn dữ liệu", errs.length ? "bad" : "ok", errs.length ? `Đọc lỗi: ${errs.map(([k2, m]) => `${SRC[k2] || k2} – ${m}`).join(" · ")}. Số liệu từ nguồn này đang THIẾU, không phải bằng 0.` : "Đọc được mọi nguồn: hành trình, sự kiện nghiệp vụ, sự kiện nhóm"),
     c("recon", "Đối soát tài khoản", authCount == null ? "na" : authCount === users.length && users.length === signupEv ? "ok" : "warn", `Firebase Auth: ${authCount ?? "chưa lấy được"} · hồ sơ Firestore: ${users.length} · sự kiện đăng ký: ${signupEv}`),
     c("sync", "Độ mới sự kiện nghiệp vụ", !sync ? "bad" : now - ms(sync.at) > DAY ? "warn" : "ok", sync ? `Đồng bộ lúc ${new Date(sync.at).toLocaleString("vi-VN")} · quét ${sync.scanned}, mới ${sync.created}, đã có ${sync.existing}` : "Chưa đồng bộ lần nào"),
     c("skipped", "Bản ghi không dựng được", sk ? "warn" : sync ? "ok" : "na", sk ? `${sk} bản ghi thiếu thời điểm / người thực hiện – không tạo thời điểm giả` : "Không có"),
-    c("biz_schema", "Sự kiện nghiệp vụ đúng định dạng", bizBad.length || bizUnknown.length ? "bad" : biz.length ? "ok" : "na", `${biz.length} sự kiện · thiếu trường bắt buộc: ${bizBad.length} · tên lạ: ${bizUnknown.length}`),
-    c("time", "Thời điểm hợp lệ (trình duyệt)", bad.length || future.length ? "warn" : journey.length ? "ok" : "na", `${bad.length} sai định dạng · ${future.length} ở tương lai (> 5 phút, đồng hồ máy người dùng lệch)`),
-    c("dup", "Sự kiện trình duyệt trùng lặp", dup ? "warn" : journey.length ? "ok" : "na", `${dup} bản ghi trùng hoàn toàn (cùng phiên, sự kiện, thời điểm, trang)`),
-    c("ghost", "Sự kiện của tài khoản không còn", ghost.length ? "warn" : journey.length ? "ok" : "na", `${ghost.length} sự kiện gắn UID không có hồ sơ (tài khoản đã xoá hoặc chưa tạo hồ sơ)`)
+    c("biz_schema", "Sự kiện nghiệp vụ đúng định dạng", B(bizBad.length || bizUnknown.length ? "bad" : biz.length ? "ok" : "na"), `${biz.length} sự kiện · thiếu trường bắt buộc: ${bizBad.length} · tên lạ: ${bizUnknown.length}`),
+    c("actor", "Sự kiện nghiệp vụ có người thực hiện (actorId)", B(!biz.length ? "na" : biz.some(e => (e.schemaVersion || 1) < 2) ? "warn" : "ok"), `${biz.filter(e => (e.schemaVersion || 1) < 2).length} bản ghi schema cũ chưa có actorId / initiatorType – bấm “Đồng bộ lại” để cập nhật · ${biz.filter(e => e.initiatorType === "system").length} sự kiện hệ thống (không tính là hoạt động người dùng)`),
+    c("time", "Thời điểm hợp lệ (trình duyệt)", J(bad.length || future.length ? "warn" : journey.length ? "ok" : "na"), `${bad.length} sai định dạng · ${future.length} ở tương lai (> 5 phút, đồng hồ máy người dùng lệch)`),
+    c("dup", "Sự kiện trình duyệt trùng lặp", J(dup ? "warn" : journey.length ? "ok" : "na"), `${dup} bản ghi trùng hoàn toàn (cùng phiên, sự kiện, thời điểm, trang)`),
+    c("ghost", "Sự kiện của tài khoản không còn", J(ghost.length ? "warn" : journey.length ? "ok" : "na"), `${ghost.length} sự kiện gắn UID không có hồ sơ (tài khoản đã xoá hoặc chưa tạo hồ sơ)`)
   ];
 }
 
@@ -435,7 +500,8 @@ export function progressMap({ users = [], journey = [], biz = [], now = Date.now
   }
   for (const e of biz) {
     const lead = creator[e.workspaceId];
-    if (e.eventName === "task_assigned") { hit(e.userId, 3, e.occurredAt); if (lead) hit(lead, 3, e.occurredAt); }
+    // Có việc: người NHẬN việc (targetUserId; bản ghi v1 lưu ở userId) và người GIAO (actor / người tạo nhóm)
+    if (e.eventName === "task_assigned") { hit(e.targetUserId || (e.schemaVersion >= 2 ? "" : e.userId), 3, e.occurredAt); if (actorOf(e)) hit(actorOf(e), 3, e.occurredAt); if (lead) hit(lead, 3, e.occurredAt); }
     if (e.eventName === "task_handed_over") { hit(e.userId, 4, e.occurredAt); if (lead) hit(lead, 4, e.occurredAt); }
     if (e.eventName === "task_approved") { hit(e.userId, 5, e.occurredAt); for (const u of handBy[e.meta?.task] || []) hit(u, 5, e.occurredAt); }
   }

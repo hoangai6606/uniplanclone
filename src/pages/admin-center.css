@@ -179,3 +179,12 @@
 .v4-status { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 4px 24px; color: #475569; font-size: 13px; }
 .v4-dq { padding: 5px 12px; border-radius: 99px; border: 0; font: inherit; font-weight: 800; cursor: pointer; } .v4-dq.ok { background: #dcfce7; color: #15803d; } .v4-dq.warn { background: #fef3c7; color: #b45309; } .v4-dq.bad { background: #fee2e2; color: #b91c1c; }
 @media (max-width: 1100px) { .v4-split { grid-template-columns: 1fr; } }
+/* Phân tầng người dùng, dữ liệu gốc KPI, 4 trạng thái chất lượng dữ liệu */
+.v4-tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.v4-tier { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; text-align: left; background: #fff; border: 1px dashed #cbd5e1; border-radius: 10px; font: inherit; color: inherit; cursor: pointer; }
+.v4-tier:hover { border-color: #0f766e; } .v4-tier.on { border-style: solid; border-color: #0f766e; background: #f0fdfa; }
+.v4-tier small { color: #64748b; font-weight: 700; font-size: 12px; } .v4-tier b { font-size: 20px; } .v4-tier span { color: #64748b; font-size: 11.5px; }
+.v4-stat.err { border-color: #fecaca; background: #fef2f2; } .v4-stat.err b { color: #b91c1c; font-size: 20px; }
+.v4-source { margin-top: 12px; border-color: #99f6e4; }
+.v4-dqlegend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: 12px; color: #64748b; } .v4-dqlegend i { font-style: normal; }
+@media (max-width: 1100px) { .v4-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

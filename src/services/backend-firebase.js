@@ -374,7 +374,9 @@ export const backend = {
     const ts = nowIso();
     const ref = await guard(addDoc(collection(fs, "projects", projectId, "tasks"), {
       description: "", expectedOutput: "", checkpointDate: "", dependsOn: [], handoffs: [], reviews: [], helpNote: "",
-      priority: "medium", status: "todo", ...task, projectId, createdAt: ts, updatedAt: ts
+      priority: "medium", status: "todo", ...task, projectId, createdAt: ts, updatedAt: ts,
+      // Người giao việc (actor) – để Admin ghi công đúng người thực hiện, không dùng người được giao
+      createdBy: auth.currentUser?.uid || ""
     }));
     return ref.id;
   },
