@@ -70,8 +70,12 @@ export function execKpis({ users = [], journey = [], biz = [], days = 30, now = 
   const act30 = activeIn(act, now - 30 * DAY, to);
   const old30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now);
   const inactive30 = old30.filter(u => !act30.has(u.id));
-  // Kích hoạt: đã từng tạo hoặc vào một nhóm (mốc sử dụng đầu tiên)
-  const activated = only(new Set(biz.filter(e => (e.eventName === "group_created" || e.eventName === "workspace_joined") && actorOf(e)).map(e => actorOf(e))));
+  // Kích hoạt: đã từng tạo / vào một nhóm. Người TỰ làm nghiệp vụ trong nhóm (giao việc, bàn giao, duyệt) chắc chắn đã ở trong nhóm
+  // → cũng tính, kể cả khi thời điểm vào nhóm không được lưu (thành viên vào trước khi ONTA ghi joinedAt).
+  const activated = only(new Set([
+    ...biz.map(actorOf).filter(Boolean),
+    ...journey.filter(e => e.uid && ["group_create", "group_join"].includes(e.e)).map(e => e.uid)
+  ]));
   // Workspace hoạt động: có thao tác CHỦ ĐỘNG của người dùng trong kỳ (không tính sự kiện hệ thống / thụ động)
   const wsActive = p => new Set(biz.filter(e => e.workspaceId && actorOf(e) && e.occurredAt >= iso(p[0]) && e.occurredAt < iso(p[1])).map(e => e.workspaceId));
   const wsNow = wsActive([from, to]), wsPrev = wsActive([prevFrom, from]);
@@ -90,7 +94,7 @@ export function execKpis({ users = [], journey = [], biz = [], days = 30, now = 
     k("visitors", "Người truy cập", visitors.size, "Mở ONTA trong kỳ", top[1].def, top[1].formula, "users", { src: top[1].src, needs: ["journey"] }),
     k("interactors", "Người tương tác", interactors.size, "Bấm, mở chức năng, chọn gói…", "Người có thao tác chủ động trên giao diện trong kỳ.", "Số UID có sự kiện tương tác chủ động", "users", { src: { kind: "people", rows: userSrc(inter, interactors) }, needs: ["journey"] }),
     k("doers", "Người thực hiện nghiệp vụ", doers.size, "Tạo nhóm, giao việc, bàn giao, duyệt", "Người tự thực hiện hành động có giá trị trong kỳ (theo actorId, không theo người được giao).", "Số UID là actor của sự kiện nghiệp vụ", "users", { src: { kind: "people", rows: userSrc(busi, doers) }, needs: ["biz"] }),
-    k("activated", "Người đã kích hoạt", activated.size, `trên ${users.length} tài khoản`, "Đã đạt mốc sử dụng đầu tiên: tự tạo hoặc tự vào ít nhất một nhóm / workspace (mọi thời điểm).", "Số UID là actor của group_created / workspace_joined", "users", { src: { kind: "users", rows: [...activated].map(uid => ({ uid, at: "" })) }, needs: ["biz"] }),
+    k("activated", "Người đã kích hoạt", activated.size, `trên ${users.length} tài khoản`, "Đã đạt mốc sử dụng đầu tiên: tự tạo hoặc vào ít nhất một nhóm / workspace (mọi thời điểm). Người đã tự giao việc, bàn giao hoặc duyệt trong nhóm cũng tính – họ chắc chắn đã ở trong nhóm dù ONTA chưa lưu thời điểm vào nhóm.", "Số UID là người thực hiện của bất kỳ sự kiện nghiệp vụ nào (tạo / vào nhóm, giao việc, bàn giao, duyệt)", "users", { src: { kind: "users", rows: [...activated].map(uid => ({ uid, at: "" })) }, needs: ["biz"] }),
     k("inactive30", "Người không hoạt động", top[3].value, top[3].sub, top[3].def, top[3].formula, "users", { src: top[3].src, needs: ["journey", "biz"] })
   ];
   return { biz: bk, top, tiers, cards: [] };
