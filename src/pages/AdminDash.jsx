@@ -192,8 +192,8 @@ export function Dashboard(p) {
         </Box>
         <Box n="04" title="Giữ chân & rời bỏ" info="Cohort theo tuần đăng ký: D1 = quay lại thao tác ngày 1; D7 = ngày 7–13; D30 = ngày 30–36. Ô trống = chưa đủ thời gian quan sát" right={<span className="dz-tagx">(Retention)</span>}>
           <div className="dz-ret">
-            <table className="dz-coh"><thead><tr><th>Cohort (tuần)</th><th>Người dùng</th><th>D1</th><th>D7</th><th>D30</th></tr></thead>
-              <tbody>{coh.map(c => <tr key={c.week}><td>{c.week}</td><td>{c.size}</td>{["d1", "d7", "d30"].map(k => <td key={k} style={heat(c[k])} title={c[k] == null ? "Chưa đủ thời gian quan sát" : ""}>{c[k] == null ? "—" : `${Math.round(c[k])}%`}</td>)}</tr>)}</tbody></table>
+            <table className="dz-coh"><thead><tr><th>Tuần</th><th>Số người</th><th>D1</th><th>D7</th><th>D30</th></tr></thead>
+              <tbody>{coh.map(c => <tr key={c.week}><td>{c.week.replace(/^Tuần /, "")}</td><td>{c.size}</td>{["d1", "d7", "d30"].map(k => <td key={k} style={heat(c[k])} title={c[k] == null ? "Chưa đủ thời gian quan sát" : ""}>{c[k] == null ? "—" : `${Math.round(c[k])}%`}</td>)}</tr>)}</tbody></table>
             <div className="dz-side">
               <button onClick={() => go("retention")}><Ic n="usercheck" size={20} /><span><small>Người quay lại</small><b>{nf(uh.returned.length)}</b></span></button>
               <button onClick={() => go("users", { f: "not_activated" })}><Ic n="clock" size={20} /><span><small>Chưa kích hoạt</small><b>{nf(uh.notActivated.length)}</b></span></button>

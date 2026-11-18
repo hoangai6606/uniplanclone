@@ -120,3 +120,10 @@
 .cc-group button:not(.cc-group-h) span { min-width: 0; }
 .cc-group-h small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cc-app { grid-template-columns: 262px minmax(0, 1fr); }
+
+.dz-coh th, .dz-coh td { white-space: nowrap; }
+.dz-ret { grid-template-columns: minmax(0, 1fr) 128px; }
+.dz-side button { gap: 6px; padding: 7px 8px; }
+.dz-side button > .aic { flex: none; }
+.dz-side span { min-width: 0; }
+.dz-side small { white-space: nowrap; font-size: 11px; }
