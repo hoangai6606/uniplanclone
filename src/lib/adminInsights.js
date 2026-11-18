@@ -11,24 +11,56 @@ const pct = (k, n) => (n ? Math.round((k / n) * 1000) / 10 : null);
 const ddmm = t => { const d = new Date(t); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 /** Hoạt động hợp lệ của một người: hành động có ý nghĩa trên trình duyệt (không tính chỉ mở trang / bấm / lỗi) hoặc sự kiện nghiệp vụ. */
+// Chỉ những sự kiện nghiệp vụ do CHÍNH người đó làm. Không tính: được người khác giao việc (task_assigned đứng tên người nhận),
+// Rescue do hệ thống / nhóm trưởng mở (rescue_*), đăng ký. Trước đây các sự kiện này làm "Người hoạt động" bị thổi phồng.
+export const ACTOR_BIZ = new Set(["group_created", "workspace_joined", "task_handed_over", "task_approved", "task_changes_requested"]);
+// Không phải thao tác sử dụng: mở trang chính (ghi tự động), đăng ký / đăng nhập / đăng xuất thành công.
+// Đăng ký xong không có nghĩa là đang dùng ONTA – nếu tính, mọi người mới đăng ký đều thành "người hoạt động".
+const NOT_ACTION = new Set([...PASSIVE, "dashboard", "signup_ok", "login_ok", "logout"]);
 export function activityLog(journey = [], biz = []) {
   const out = [];
-  for (const e of journey) if (e.uid && !PASSIVE.has(e.e)) out.push([e.uid, ms(e.at)]);
-  for (const e of biz) if (e.userId && e.eventName !== "signup_completed") out.push([e.userId, ms(e.occurredAt)]);
+  for (const e of journey) if (e.uid && !NOT_ACTION.has(e.e)) out.push([e.uid, ms(e.at)]);
+  for (const e of biz) if (e.userId && ACTOR_BIZ.has(e.eventName)) out.push([e.userId, ms(e.occurredAt)]);
   return out.filter(([, t]) => Number.isFinite(t));
 }
+/** Lượt truy cập của người đã đăng nhập: mọi sự kiện trình duyệt, phiên khách được gắn tài khoản nếu trong phiên có sự kiện kèm uid. */
+export function visitLog(journey = []) {
+  const sidUser = {};
+  for (const e of journey) if (e.uid && e.sid && !sidUser[e.sid]) sidUser[e.sid] = e.uid;
+  const out = [];
+  for (const e of journey) { const u = e.uid || sidUser[e.sid]; const t = ms(e.at); if (u && Number.isFinite(t)) out.push([u, t]); }
+  return out;
+}
 export const activeIn = (log, from, to) => new Set(log.filter(([, t]) => t >= from && t < to).map(([u]) => u));
+const delta = (a, b) => (a == null || b == null ? null : a - b);
 
 /** 01 – Chỉ số điều hành (6 thẻ) + các chỉ số bizKpis dùng lại cho mục 04. */
-export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now() }) {
-  const from = now - days * DAY;
+export function execKpis({ users = [], journey = [], biz = [], days = 30, now = Date.now(), alerts = null }) {
+  const from = now - days * DAY, prevFrom = from - days * DAY;
   const bk = Object.fromEntries(bizKpis(biz, { from: iso(from), to: iso(now + 1), now }).map(k => [k.id, k]));
-  const log = activityLog(journey, biz);
-  const active = activeIn(log, from, now + 1);
+  const bp = Object.fromEntries(bizKpis(biz, { from: iso(prevFrom), to: iso(from), now: from }).map(k => [k.id, k]));
+  const log = activityLog(journey, biz), vis = visitLog(journey);
+  const active = activeIn(log, from, now + 1), activePrev = activeIn(log, prevFrom, from);
+  const visitors = activeIn(vis, from, now + 1);
+  const onlyView = [...visitors].filter(u => !active.has(u)).length;
+  const ids = new Set(users.map(u => u.id));
+  const act30 = activeIn(log, now - 30 * DAY, now + 1);
+  const inactive30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now && !act30.has(u.id)).length;
+  const old30 = users.filter(u => u.createdAt && ms(u.createdAt) + 30 * DAY <= now).length;
   const a2h = bk.assign2hand;
   const k = (id, label, value, sub, def, formula, tab, extra = {}) => ({ id, label, value, sub, def, formula, tab, ...extra });
+  const cmp = (cur, prev) => ({ change: delta(cur, prev), prev });
   return {
     biz: bk,
+    // Hàng KPI đầu trang (theo bố cục đề xuất): mỗi thẻ có so sánh kỳ trước và mở được danh sách liên quan
+    top: [
+      k("total", "Tài khoản thực", users.length, "Lũy kế, đã loại nội bộ / thử nghiệm", "Tài khoản hiện có trong tập dữ liệu đang xem. Không phụ thuộc kỳ.", "Số hồ sơ người dùng", "users", { filter: "all" }),
+      k("active", "Người hoạt động", active.size, `${active.size} có thao tác · ${onlyView} chỉ mở xem`, "Người đã đăng nhập và TỰ làm ít nhất một thao tác có ý nghĩa trong kỳ: tạo / vào nhóm, tạo việc, bàn giao, duyệt, thanh toán… Không tính: chỉ mở trang, được người khác giao việc, sự kiện Rescue do hệ thống tạo, đăng ký.", "Số UID duy nhất có thao tác do chính họ thực hiện trong kỳ", "users", { filter: "active", ...cmp(active.size, activePrev.size), ids: [...active].filter(x => ids.has(x)) }),
+      k("inactive30", "Không hoạt động 30 ngày", old30 ? inactive30 : null, old30 ? `trên ${old30} tài khoản đã đủ 30 ngày tuổi` : "Chưa có tài khoản nào đủ 30 ngày tuổi", "Tài khoản tạo từ 30 ngày trước trở lên, không có thao tác nào trong 30 ngày gần nhất.", "Đếm tài khoản ≥ 30 ngày tuổi không có thao tác trong 30 ngày", "users", { filter: "inactive", bad: true }),
+      k("signups", "Đăng ký mới", bk.signups.value, "Trong kỳ", bk.signups.def, bk.signups.formula, "users", { filter: "new", ...cmp(bk.signups.value, bp.signups.value) }),
+      k("workspaces", "Workspace hoạt động", bk.groups.value, "Có sự kiện nghiệp vụ trong kỳ", bk.groups.def, bk.groups.formula, "spaces", cmp(bk.groups.value, bp.groups.value)),
+      k("alerts", "Cảnh báo cần xử lý", alerts, alerts ? "Xem Action Center" : "Không có", "Số vấn đề Action Center phát hiện từ dữ liệu thật: lỗi, đăng nhập thất bại, ticket chưa phân công, dữ liệu chưa đồng bộ, giao dịch lỗi…", "Số mục trong Action Center", "actions", { bad: true })
+    ],
     cards: [
       k("total", "Tổng tài khoản", users.length, "Lũy kế hợp lệ", "Tài khoản hiện có trong phạm vi báo cáo (đã loại nội bộ / thử nghiệm nếu đang xem Người dùng thực). Không phụ thuộc kỳ.", "Số hồ sơ người dùng trong tập dữ liệu", "users"),
       k("signups", "Đăng ký mới", bk.signups.value, "Trong kỳ", bk.signups.def, bk.signups.formula, "users"),
@@ -38,6 +70,44 @@ export function execKpis({ users = [], journey = [], biz = [], days = 30, now = 
       k("a2h", "Tỷ lệ bàn giao", a2h.value, a2h.value == null ? "Chưa có việc được giao trong kỳ" : `${a2h.num}/${a2h.n} nhiệm vụ`, a2h.def, a2h.formula, "spaces", { unit: "pct" })
     ]
   };
+}
+
+/**
+ * Mỗi workspace đang ở giai đoạn nào (lấy giai đoạn xa nhất đã đạt) + cờ ngừng hoạt động 30 ngày.
+ * "Đang thực hiện" chưa đo được: ONTA chưa lưu thời điểm đổi trạng thái việc – không đoán.
+ */
+export const WS_STAGES = [["created", "Chỉ mới tạo", "Có nhóm nhưng chưa có việc nào"], ["assigned", "Đã giao việc", "Có việc được phân công, chưa ai bàn giao"], ["handed", "Đã bàn giao", "Có bàn giao, chưa có bàn giao nào được duyệt"], ["approved", "Đã duyệt", "Có ít nhất một bàn giao được duyệt"]];
+export function workspaceStages({ groups = [], biz = [], now = Date.now() }) {
+  const st = {}, last = {};
+  const rank = { assigned: 1, handed: 2, approved: 3 };
+  for (const e of biz) {
+    if (!e.workspaceId) continue;
+    const t = ms(e.occurredAt); if (Number.isFinite(t) && (!last[e.workspaceId] || t > last[e.workspaceId])) last[e.workspaceId] = t;
+    const s = e.eventName === "task_assigned" ? "assigned" : e.eventName === "task_handed_over" ? "handed" : e.eventName === "task_approved" ? "approved" : null;
+    if (s && (!st[e.workspaceId] || rank[s] > rank[st[e.workspaceId]])) st[e.workspaceId] = s;
+  }
+  const rows = groups.map(g => ({ g, stage: st[g.bid] || "created", last: last[g.bid] ? iso(last[g.bid]) : "", stopped: !last[g.bid] || now - last[g.bid] > 30 * DAY }));
+  return { rows, stages: WS_STAGES.map(([k, label, def]) => ({ k, label, def, n: rows.filter(r => r.stage === k).length, stopped: rows.filter(r => r.stage === k && r.stopped).length })), stopped: rows.filter(r => r.stopped).length };
+}
+
+/**
+ * Tình trạng các việc được giao TRONG KỲ (cohort giao trong kỳ, tình trạng tính tới hiện tại).
+ * Thứ tự ưu tiên: đã duyệt → bị yêu cầu sửa (lần duyệt gần nhất) → đã bàn giao chờ duyệt → quá hạn chưa bàn giao → chưa đến hạn → không có hạn.
+ */
+export const TASK_STATES = [["approved", "Đã duyệt"], ["changes", "Bị yêu cầu sửa"], ["waiting", "Đã bàn giao, chờ duyệt"], ["overdue", "Quá hạn, chưa bàn giao"], ["notdue", "Chưa đến hạn, chưa bàn giao"], ["nodue", "Không có hạn, chưa bàn giao"]];
+export function taskBreakdown({ biz = [], from, to, now = Date.now() }) {
+  const assigned = biz.filter(e => e.eventName === "task_assigned" && e.occurredAt >= from && e.occurredAt < to);
+  const hand = {}, review = {};
+  for (const e of biz) {
+    const t = e.meta?.task; if (!t) continue;
+    if (e.eventName === "task_handed_over") hand[t] = true;
+    if ((e.eventName === "task_approved" || e.eventName === "task_changes_requested") && (!review[t] || e.occurredAt > review[t].at)) review[t] = { at: e.occurredAt, ok: e.eventName === "task_approved" };
+  }
+  const due = d => (d ? Date.parse(`${d}T23:59:59+07:00`) : null);
+  const stateOf = a => { const t = a.meta?.task, r = review[t]; if (r?.ok) return "approved"; if (r) return "changes"; if (hand[t]) return "waiting"; const d = due(a.meta?.due); return d == null || Number.isNaN(d) ? "nodue" : d < now ? "overdue" : "notdue"; };
+  const seen = new Set(), list = [];
+  for (const a of assigned) { const t = a.meta?.task; if (!t || seen.has(t)) continue; seen.add(t); list.push(stateOf(a)); }
+  return { total: list.length, rows: TASK_STATES.map(([k, label]) => ({ k, label, n: list.filter(x => x === k).length })) };
 }
 
 /** 04 – Hiệu quả sử dụng ONTA (từ cùng bizKpis, không đếm trùng nhiệm vụ bàn giao nhiều lần). */

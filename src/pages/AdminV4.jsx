@@ -43,7 +43,7 @@ export function TrackingSelfTest() {
 }
 import { AREAS, areaOf, liveSummary, featureOf, DEVICE, STATE_LABEL, dur, ONLINE_MS, HEARTBEAT_MS } from "../lib/live.js";
 import { ROLES, MATRIX, ROLE_IDS, GRANTABLE, CAPS, cellLabel } from "../lib/adminRoles.js";
-import { execKpis, usageEffect, dauWauMau, trendSeries, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, HEALTH_LABEL, actionItems, dataQuality, REGISTRY_BIZ, SPEC_EVENTS, progressMap, MILESTONES, NEXT_HINT } from "../lib/adminInsights.js";
+import { execKpis, usageEffect, dauWauMau, trendSeries, cohortRetention, workspaceStatus, userHealth, featureUsage, dropoffs, finance, healthRows, HEALTH_LABEL, actionItems, dataQuality, REGISTRY_BIZ, SPEC_EVENTS, progressMap, MILESTONES, NEXT_HINT, workspaceStages, taskBreakdown, activityLog, activeIn } from "../lib/adminInsights.js";
 
 const DAY = 86400000;
 const vnd = n => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
@@ -88,6 +88,10 @@ function Bars({ rows, total, unit = "phiên" }) {
 /** Khối Live dùng trong Tổng quan và Live Monitor. */
 function LiveBlock({ live, compact }) {
   const [view, setView] = useState("area");
+  // 0 phiên phải giải thích được: phiên gần nhất lúc nào, và phiên của admin (nội bộ) đã bị loại khỏi "Người dùng thực"
+  const lastReal = live.rows[0]?.lastAt;
+  const mins = lastReal ? Math.round((Date.now() - Date.parse(lastReal)) / 60000) : null;
+  const empty = `Không có phiên nào đang mở trong tập dữ liệu này. ${lastReal ? `Phiên gần nhất cách đây ${mins < 60 ? `${mins} phút` : `${Math.round(mins / 60)} giờ`} (${formatDateTime(lastReal)}).` : "Không có phiên nào trong 6 giờ qua."} Phiên của bạn là tài khoản nội bộ nên không được tính – chọn “Tất cả” để thấy. Người dùng chỉ hiện ở đây khi đang mở ONTA bản mới trên màn hình.`;
   return (
     <>
       <div className="v4-stats two">
@@ -95,7 +99,7 @@ function LiveBlock({ live, compact }) {
         <Stat label="Người dùng đăng nhập" value={live.users} sub={`UID duy nhất trong ${live.sessions} phiên · ${live.guests} phiên khách`} />
       </div>
       <div className="v4-toggle"><button className={view === "area" ? "on" : ""} onClick={() => setView("area")}>Đang ở trang nào</button><button className={view === "feature" ? "on" : ""} onClick={() => setView("feature")}>Đang sử dụng gì</button></div>
-      {view === "area" ? <Bars rows={live.byArea.map(([a, n]) => [AREAS[a] || a, n])} total="Hiện không có phiên nào đang hoạt động." /> : <Bars rows={live.byFeature.slice(0, compact ? 6 : 30)} total="Hiện không có phiên nào đang hoạt động." />}
+      {view === "area" ? <Bars rows={live.byArea.map(([a, n]) => [AREAS[a] || a, n])} total={empty} /> : <Bars rows={live.byFeature.slice(0, compact ? 6 : 30)} total={empty} />}
       <p className="v4-foot">Trạng thái là lần quan sát gần nhất (trang, chức năng, tên sự kiện), không phải nội dung người dùng đang nhập. Một tài khoản có thể mở nhiều phiên.</p>
     </>
   );
@@ -121,8 +125,13 @@ export function ExecOverview(p) {
   const feats = useMemo(() => featureUsage({ journey, biz, from, to }), [journey, biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
   const fin = finance({ groups, plans, effectivePlan, orders: canRevenue ? orders : null, payments, from, now });
   const health = healthRows({ journey, svc, sync, payEnabled, now });
-  const acts = actionItems({ users, biz, journey, sync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs, authCount, now });
-  const cur = ex.cards.find(c => c.id === open);
+  const acts = p.acts || actionItems({ users, biz, journey, sync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs, authCount, now });
+  const top = useMemo(() => execKpis({ users, journey, biz, days, now, alerts: acts.length }).top, [users, journey, biz, days, acts.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wsSt = useMemo(() => workspaceStages({ groups, biz, now }), [groups, biz]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tasks = useMemo(() => taskBreakdown({ biz, from, to, now }), [biz, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dq = useMemo(() => dataQuality({ journey, biz, users, authCount, sync, now }), [journey, biz, users, authCount, sync]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inactive7 = useMemo(() => { const a = activeIn(activityLog(journey, biz), now - 7 * DAY, now + 1); return users.filter(u => u.createdAt && Date.parse(u.createdAt) + 7 * DAY <= now && !a.has(u.id)).length; }, [users, journey, biz]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = top.find(c => c.id === open);
   const evNames = EV_GROUPS.find(g => g[0] === evg)?.[2];
   const rows = stream.filter(keepJourney).filter(e => (!area || areaOf(e.path, Boolean(e.uid)) === area) && (!evNames || evNames.includes(e.e)) && (evg === "other" || evg === "access" || e.e !== "click" || evg === "")).slice(0, 12);
   const stale = !sync || now - Date.parse(sync.at) > DAY;
@@ -136,22 +145,72 @@ export function ExecOverview(p) {
       </div>
       {stale && <div className="ad-error">Báo cáo chưa hoàn tất: nguồn sự kiện nghiệp vụ {sync ? "đã hơn 24 giờ chưa đồng bộ" : "chưa đồng bộ"} – các KPI nghiệp vụ có thể thiếu hoạt động mới.</div>}
 
-      <Sec n="01" title="Chỉ số điều hành" tag="Analytics" tagCls="green">
+      <Sec n="01" title="Chỉ số điều hành" tag={`${days} ngày · so với ${days} ngày trước`} tagCls="green">
         <div className="v4-stats">
-          {ex.cards.map(c => (
-            <button key={c.id} className={`v4-stat btn ${open === c.id ? "on" : ""} ${c.star ? "star" : ""}`} onClick={() => setOpen(open === c.id ? "" : c.id)} aria-expanded={open === c.id}>
-              <small>{c.label}</small><b>{c.unit === "pct" ? pctS(c.value) : num(c.value)}</b><span>{c.sub}</span>
+          {top.map(c => (
+            <button key={c.id} className={`v4-stat btn ${open === c.id ? "on" : ""} ${c.bad && c.value ? "warn" : ""}`} onClick={() => setOpen(open === c.id ? "" : c.id)} aria-expanded={open === c.id}>
+              <small>{c.label}</small><b>{num(c.value)}</b><span>{c.sub}</span>
+              {c.change != null && <em className={`v4-delta ${c.change > 0 ? "up" : c.change < 0 ? "down" : ""}`}>{c.change > 0 ? "▲ +" : c.change < 0 ? "▼ " : "= "}{c.change} so với kỳ trước ({c.prev})</em>}
             </button>
           ))}
         </div>
-        {cur && <div className="bz-def"><dl><dt>Định nghĩa</dt><dd>{cur.def}</dd><dt>Công thức</dt><dd>{cur.formula}</dd><dt>Kỳ đo</dt><dd>{cur.id === "total" ? "Lũy kế tới hiện tại" : `${days} ngày gần nhất`} · {segInfo}</dd></dl><button className="ad-btn ghost" onClick={() => go(cur.tab)}>Mở danh sách →</button></div>}
+        {cur && <div className="bz-def"><dl><dt>Định nghĩa</dt><dd>{cur.def}</dd><dt>Công thức</dt><dd>{cur.formula}</dd><dt>Kỳ đo</dt><dd>{cur.id === "total" || cur.id === "inactive30" ? "Tính tới hiện tại" : `${days} ngày gần nhất, so với ${days} ngày liền trước`} · {segInfo}</dd></dl><button className="ad-btn primary" onClick={() => go(cur.tab, cur.filter ? { f: cur.filter } : {})}>Mở danh sách liên quan →</button></div>}
       </Sec>
 
-      <Sec n="02" title="Giám sát người dùng trực tuyến" tag="Live" tagCls="green" more="Mở Live Monitor" onMore={() => go("live")}>
-        <LiveBlock live={live} compact />
+      <div className="v4-split">
+        <Sec n="02" title="Người dùng đang làm gì?" tag="Live" tagCls="green" more="Mở Live Monitor" onMore={() => go("live")}>
+          <LiveBlock live={live} compact />
+        </Sec>
+        <Sec n="03" title="Vấn đề cần xử lý" tag={acts.length ? `${acts.length} mục` : "Ổn"} tagCls={acts.some(a => a.level === "bad") ? "red" : acts.length ? "amber" : "green"} more="Mở Action Center" onMore={() => go("actions")}>
+          <div className="v4-acts">
+            {acts.slice(0, 7).map(a => <button key={a.key} className={`v4-act ${a.level}`} onClick={() => go(a.tab)}><span><b>{a.title}</b><small>{a.cause}</small></span><strong>{a.count}</strong><i>›</i></button>)}
+            {!acts.length && <p className="cc-ok">Không có việc cần xử lý: không có lỗi, đăng nhập thất bại bất thường, ticket chờ, dữ liệu lệch hay giao dịch lỗi.</p>}
+          </div>
+        </Sec>
+      </div>
+
+      <Sec n="04" title="Xu hướng sử dụng nền tảng" tag={days > 30 ? "Theo tuần" : "Theo ngày"}>
+        <div className="v4-stats">
+          <Stat label="DAU" value={dwm.dau} sub="Người có thao tác trong 24 giờ – không phải số online" />
+          <Stat label="WAU / MAU" value={`${dwm.wau} / ${dwm.mau}`} sub="Có thao tác trong 7 / 30 ngày" />
+          <Stat label="Tỷ lệ kích hoạt" value={pctS(ex.biz.activation.value)} sub={ex.biz.activation.note ? `Tạo / vào nhóm trong 7 ngày đầu · ${ex.biz.activation.note}` : "Tạo / vào nhóm trong 7 ngày đầu"} />
+        </div>
+        <div className="cc-card v4-charts">{trend.some(d => d.active || d.signups) ? <Chart data={trend} keys={[{ key: "active", label: "Người hoạt động (có thao tác)", color: "#2563eb" }, { key: "signups", label: "Đăng ký mới", color: "#16a34a" }]} /> : <p className="cc-nodata">Chưa có đăng ký hay thao tác nào trong kỳ.</p>}</div>
       </Sec>
 
-      <Sec n="03" title="Dòng hoạt động gần đây" tag="Gần thời gian thực" more="Xem hành trình đầy đủ" onMore={() => go("journey")}>
+      <Sec n="05" title="Giá trị sử dụng ONTA" tag={`Việc giao trong ${days} ngày`}>
+        <div className="v4-stats">
+          <Stat label="Nhóm có giao việc" value={wsSt.rows.filter(r => r.stage !== "created").length} sub={`trên ${groups.length} nhóm / workspace`} />
+          <Stat label="Tỷ lệ bàn giao" value={pctS(ex.biz.assign2hand.value)} sub={ex.biz.assign2hand.value == null ? "Chưa có việc được giao trong kỳ" : `${ex.biz.assign2hand.num}/${ex.biz.assign2hand.n} việc giao trong kỳ đã có bàn giao`} />
+          <Stat label="Bàn giao được duyệt" value={num(ex.biz.north.value)} sub="Nhóm có việc bàn giao được duyệt (North Star)" />
+          <Stat label="Rescue hoàn tất" value={num(ex.biz.rescue.value)} sub={`trên ${ex.biz.rescue.of} hồ sơ mở trong kỳ`} />
+        </div>
+        <div className="cc-grid2 v4-charts">
+          <div className="cc-card"><h3>{tasks.total} việc giao trong kỳ đang ở đâu</h3>
+            {tasks.total ? <Bars rows={tasks.rows.filter(r => r.n).map(r => [r.label, r.n])} unit="việc" /> : <p className="cc-nodata">Chưa có việc nào được giao trong {days} ngày.</p>}
+            <small className="v4-src">Cohort: việc được giao trong kỳ, tình trạng tính tới hiện tại. Việc chưa đến hạn chưa bàn giao không phải là thất bại. “Đang thực hiện” chưa đo được vì ONTA chưa lưu thời điểm đổi trạng thái việc.</small>
+          </div>
+          <div className="cc-card"><h3>Nhóm / workspace đang ở giai đoạn nào</h3>
+            {groups.length ? <Bars rows={wsSt.stages.map(s2 => [`${s2.label}${s2.stopped ? ` (${s2.stopped} đã ngừng 30 ngày)` : ""}`, s2.n])} unit="nhóm" /> : <p className="cc-nodata">Chưa có nhóm nào.</p>}
+            <small className="v4-src">Lấy giai đoạn xa nhất đã đạt. {wsSt.stopped} nhóm không có sự kiện nghiệp vụ hơn 30 ngày.</small>
+          </div>
+        </div>
+      </Sec>
+
+      <Sec n="06" title="Người dùng đi tới đâu & ai đã ngừng dùng" more="Xem từng người dừng ở đâu" onMore={() => go("journey")}>
+        <div className="v4-stats">
+          <button className="v4-stat btn" onClick={() => go("users", { f: "not_activated" })}><small>Đăng ký nhưng chưa kích hoạt</small><b>{uh.notActivated.length}</b><span>Đủ 7 ngày, chưa tạo / vào nhóm · bấm để xem</span></button>
+          <button className="v4-stat btn" onClick={() => go("retention")}><small>Không hoạt động 7 ngày</small><b>{inactive7}</b><span>Tài khoản ≥ 7 ngày tuổi, không thao tác 7 ngày</span></button>
+          <button className="v4-stat btn" onClick={() => go("users", { f: "inactive" })}><small>Không hoạt động 30 ngày</small><b>{uh.inactive30.length}</b><span>Tài khoản ≥ 30 ngày tuổi · bấm để xem</span></button>
+          <button className="v4-stat btn" onClick={() => go("retention")}><small>Quay lại</small><b>{uh.returned.length}</b><span>Thao tác lại sau ≥ 14 ngày gián đoạn</span></button>
+          <button className="v4-stat btn" onClick={() => go("retention")}><small>Giữ chân D7 (tuần gần nhất đủ dữ liệu)</small><b>{pctS([...coh].reverse().find(c => c.d7 != null)?.d7 ?? null)}</b><span>Cohort theo tuần đăng ký · xem bảng đầy đủ</span></button>
+          <button className="v4-stat btn" onClick={() => go("spaces")}><small>Workspace ngừng 30 ngày</small><b>{wsSt.stopped}</b><span>trên {groups.length} nhóm / workspace</span></button>
+        </div>
+        <h3 className="v4-h3">Mỗi mốc có bao nhiêu người, dừng lại ở đâu</h3>
+        <UsageProgress users={users} journey={journey} biz={biz} days={days} go={go} compact />
+      </Sec>
+
+      <Sec n="07" title="Dòng hoạt động gần đây" tag="Gần thời gian thực" more="Xem hành trình đầy đủ" onMore={() => go("journey")}>
         <div className="v4-filters">
           <select value={area} onChange={e => setArea(e.target.value)}><option value="">Tất cả khu vực</option>{Object.entries(AREAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={evg} onChange={e => setEvg(e.target.value)}>{EV_GROUPS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
@@ -166,37 +225,6 @@ export function ExecOverview(p) {
           ))}
           {!rows.length && <p className="cc-nodata">Chưa có sự kiện phù hợp bộ lọc.</p>}
         </div>
-      </Sec>
-
-      <Sec n="04" title="Hiệu quả sử dụng ONTA" tag={`${days} ngày`}>
-        <div className="v4-stats">{eff.map(x => <Stat key={x.label} label={x.label} value={x.unit === "pct" ? pctS(x.value) : num(x.value)} sub={x.def} />)}</div>
-      </Sec>
-
-      <Sec n="05" title="Vấn đề cần Admin xử lý" tag={acts.length ? `${acts.length} mục` : "Ổn"} tagCls={acts.some(a => a.level === "bad") ? "red" : acts.length ? "amber" : "green"} more="Mở Action Center" onMore={() => go("actions")}>
-        <div className="v4-acts">
-          {acts.slice(0, 6).map(a => <button key={a.key} className={`v4-act ${a.level}`} onClick={() => go(a.tab)}><span><b>{a.title}</b><small>{a.tag} · {a.count}</small></span><i>›</i></button>)}
-          {!acts.length && <p className="cc-ok">Không có việc cần xử lý từ dữ liệu hiện có.</p>}
-        </div>
-      </Sec>
-
-      <Sec n="06" title="Tăng trưởng, giữ chân & rời bỏ">
-        <div className="v4-stats">
-          <Stat label="DAU" value={dwm.dau} sub="UID có hoạt động hợp lệ trong 24 giờ – không phải số online" />
-          <Stat label="WAU / MAU" value={`${dwm.wau} / ${dwm.mau}`} sub="Trong 7 / 30 ngày" />
-          <Stat label="Chưa kích hoạt" value={uh.notActivated.length} sub="Đã đủ 7 ngày, chưa tạo / tham gia nhóm" warn={uh.notActivated.length > 0} />
-          <Stat label="Không hoạt động 30 ngày" value={uh.inactive30.length} sub="Tài khoản ≥ 30 ngày tuổi, không có hoạt động hợp lệ" />
-          <Stat label="Quay lại" value={uh.returned.length} sub="Hoạt động lại sau ≥ 14 ngày gián đoạn (30 ngày qua)" />
-        </div>
-        <div className="cc-grid3 v4-charts">
-          <div className="cc-card"><h3>Biểu đồ 1 – Xu hướng người dùng hoạt động</h3>{trend.some(d => d.active || d.signups) ? <Chart data={trend} keys={[{ key: "active", label: "Người hoạt động", color: "#2563eb" }, { key: "signups", label: "Đăng ký mới", color: "#16a34a" }]} /> : <p className="cc-nodata">Chưa có hoạt động trong kỳ.</p>}<small className="v4-src">{days > 30 ? "Theo tuần" : "Theo ngày"} · journey + bizEvents</small></div>
-          <div className="cc-card"><h3>Biểu đồ 2 – Giữ chân theo nhóm đăng ký</h3>{coh.some(c => c.d7 != null || c.d30 != null) ? <Chart data={coh} keys={[{ key: "d7", label: "Giữ chân D7", color: "#2563eb" }, { key: "d30", label: "Giữ chân D30", color: "#16a34a" }]} unit="%" /> : <p className="cc-nodata">Chưa đo được: cần người đăng ký đủ 14 ngày (D7) / 37 ngày (D30).</p>}<small className="v4-src">Cohort theo tuần đăng ký · D7 = hoạt động ngày 7–13 · D30 = ngày 30–36 · {coh.map(c => `${c.week}: ${c.size}`).join(" · ")}</small></div>
-          <div className="cc-card"><h3>Biểu đồ 3 – Tình trạng workspace</h3>{groups.length ? <Chart type="bar" data={ws.map(w => ({ day: w.label, n: w.n }))} keys={[{ key: "n", label: "Số nhóm", color: "#2563eb" }]} /> : <p className="cc-nodata">Chưa có nhóm.</p>}<small className="v4-src">{groups.length} workspace · {ws.map(w => `${w.label}: ${w.def.toLowerCase()}`).join(" · ")}</small></div>
-        </div>
-        <p className="v4-foot">Churn người dùng và churn workspace theo dõi riêng: một thành viên ngừng đăng nhập không có nghĩa cả nhóm bỏ ONTA.</p>
-      </Sec>
-
-      <Sec n="07" title="Người dùng đang đi tới đâu" tag="Từ đăng ký tới bàn giao được duyệt" more="Xem từng người dừng ở đâu" onMore={() => go("journey")}>
-        <UsageProgress users={users} journey={journey} biz={biz} days={days} go={go} compact />
       </Sec>
 
       <Sec n="08" title="Điểm bỏ dở & tính năng đang được dùng" more="Mở Mức sử dụng tính năng" onMore={() => go("features")}>
@@ -223,6 +251,10 @@ export function ExecOverview(p) {
       <Sec n="10" title="Sức khỏe hệ thống & dữ liệu" more="Mở Hạ tầng & lỗi" onMore={() => go("monitor")}>
         <HealthTable rows={health} />
       </Sec>
+      <div className="v4-status">
+        <span>Dữ liệu cập nhật: {sync ? formatDateTime(sync.at) : "chưa đồng bộ"} · sự kiện trình duyệt gần nhất: {journey.length ? formatDateTime(journey.reduce((m, e) => (e.at > m ? e.at : m), "")) : "chưa có"}</span>
+        <button className={`v4-dq ${dq.some(c => c.status === "bad") ? "bad" : dq.some(c => c.status === "warn") ? "warn" : "ok"}`} onClick={() => go("data")}>Chất lượng dữ liệu: {dq.some(c => c.status === "bad") ? "Có lỗi" : dq.some(c => c.status === "warn") ? `${dq.filter(c => c.status === "warn").length} mục cần kiểm tra` : "Đạt"} →</button>
+      </div>
     </div>
   );
 }

@@ -94,8 +94,8 @@ test("chỉ số điều hành: bàn giao nhiều lần không nhân đôi nhi�
   assert.equal(c.signups.value, 2); // u2 (20 ngày), u3 (3 ngày)
   assert.deepEqual([c.a2h.value, c.a2h.sub], [100, "1/1 nhiệm vụ"]);
   assert.equal(c.north.value, 1);
-  // u4 chỉ mở trang → không hoạt động; u1, u2 (sự kiện nghiệp vụ), u3 (dashboard) có
-  assert.equal(c.active.value, 3);
+  // Chỉ tính thao tác do chính người đó làm: u1 (tạo nhóm, duyệt), u2 (bàn giao). u3 chỉ đăng ký + mở trang chính, u4 chỉ mở trang → không tính
+  assert.equal(c.active.value, 2);
   const eff = Object.fromEntries(usageEffect(bk).map(x => [x.label, x.value]));
   assert.equal(eff["Đã bàn giao"], 1);
   assert.equal(eff["Đúng hạn"], 1);
@@ -104,7 +104,7 @@ test("Người đăng ký nhưng không làm gì không được tính là kích
   const h = userHealth({ users, journey, biz, now: NOW });
   assert.deepEqual(h.notActivated.map(u => u.id).sort(), ["u2"]); // u3 chưa đủ 7 ngày, u1 & u4 tạo nhóm
   assert.deepEqual(h.inactive30.map(u => u.id).sort(), ["u4"]); // u1 có hoạt động 5 ngày trước
-  assert.deepEqual(dauWauMau(journey, biz, NOW), { dau: 2, wau: 3, mau: 3 });
+  assert.deepEqual(dauWauMau(journey, biz, NOW), { dau: 1, wau: 2, mau: 2 });
 });
 test("giữ chân D7 / D30 chỉ tính người đã đủ thời gian quan sát", () => {
   const r = cohortRetention({ users, journey, biz, weeks: 8, now: NOW });
@@ -189,4 +189,30 @@ test("hành trình tổng: mỗi người dừng ở mốc nào; nhóm trưởng
   assert.equal(by.u3.state, "moving");
   assert.deepEqual(steps.map(s => s.reached), [4, 4, 3, 2, 2, 2]);
   assert.deepEqual(steps.map(s => s.here), [0, 1, 1, 0, 0, 2]);
+});
+
+test("phản hồi Admin: tài khoản ≠ đăng ký ≠ hoạt động; được giao việc không phải là hoạt động", async () => {
+  const { execKpis: ek, workspaceStages, taskBreakdown } = await import("../src/lib/adminInsights.js");
+  // 3 người cùng đăng ký trong kỳ; chỉ 1 người tự làm việc, 1 người chỉ được giao việc, 1 người chỉ mở trang
+  const U = [{ id: "a", createdAt: at(5) }, { id: "b", createdAt: at(5) }, { id: "c", createdAt: at(5) }];
+  const B = [
+    ...U.map(u => ({ eventId: `s${u.id}`, eventName: "signup_completed", userId: u.id, occurredAt: u.createdAt })),
+    { eventId: "g", eventName: "group_created", userId: "a", workspaceId: "project_x", occurredAt: at(4) },
+    { eventId: "t", eventName: "task_assigned", userId: "b", workspaceId: "project_x", occurredAt: at(3), meta: { task: "t1", due: "2026-11-01" } }
+  ];
+  const J = [{ e: "signup_ok", sid: "c1", uid: "c", at: at(5) }, { e: "dashboard", sid: "c1", uid: "c", at: at(5) }, { e: "page", sid: "b1", uid: "b", at: at(2) }];
+  const top = Object.fromEntries(ek({ users: U, journey: J, biz: B, days: 30, now: NOW, alerts: 2 }).top.map(x => [x.id, x]));
+  assert.deepEqual([top.total.value, top.signups.value, top.active.value], [3, 3, 1]);
+  assert.match(top.active.sub, /1 có thao tác · 2 chỉ mở xem/);
+  assert.equal(top.inactive30.value, null); // chưa ai đủ 30 ngày tuổi → không ghi 0 sai nghĩa
+  assert.equal(top.alerts.value, 2);
+  // Workspace: giai đoạn xa nhất
+  const ws = workspaceStages({ groups: [{ bid: "project_x" }, { bid: "project_y" }], biz: B, now: NOW });
+  assert.deepEqual(ws.stages.map(s => s.n), [1, 1, 0, 0]); // y chỉ mới tạo, x đã giao việc
+  // Việc giao trong kỳ: hạn 01/11 đã qua, chưa bàn giao → quá hạn
+  const tb = taskBreakdown({ biz: B, from: at(30), to: new Date(NOW + 1).toISOString(), now: NOW });
+  assert.equal(tb.total, 1);
+  assert.equal(tb.rows.find(r => r.k === "overdue").n, 1);
+  const tb2 = taskBreakdown({ biz, from: at(30), to: new Date(NOW + 1).toISOString(), now: NOW });
+  assert.equal(tb2.rows.find(r => r.k === "approved").n, 1); // bàn giao 2 lần, được duyệt → 1 việc đã duyệt
 });

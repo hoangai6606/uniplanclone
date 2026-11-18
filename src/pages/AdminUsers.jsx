@@ -17,10 +17,10 @@ const TABS360 = [["info", "Thông tin tài khoản"], ["security", "Bảo mật"
 const pctS = v => (v == null ? "—" : `${String(v).replace(".", ",")}%`);
 
 // ===================== 2.1 Quản lý tài khoản =====================
-export function UsersCenter({ users, groups, plans, events, biz, presence, feedback, logs, internal, me, initial = "", analytics, onSaveAnalytics, reloadLogs }) {
+export function UsersCenter({ users, groups, plans, events, biz, presence, feedback, logs, internal, me, initial = "", initialFilter = "all", analytics, onSaveAnalytics, reloadLogs }) {
   const { backend, notify, adminRole, adminGrants } = useApp();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(initialFilter);
   const [auth, setAuth] = useState(null);
   const [authErr, setAuthErr] = useState("");
   const [sel, setSelRaw] = useState(initial || null);

@@ -171,3 +171,11 @@
 .v4-prog-row small { display: block; margin-top: 4px; font-size: 12px; color: #475569; } .v4-prog-row small.v4-stop { color: #b45309; font-weight: 700; }
 .v4-dots { display: inline-flex; gap: 3px; } .v4-dots i { width: 14px; height: 6px; border-radius: 3px; background: #e2e8f0; } .v4-dots i.on { background: #0f766e; }
 .v4-count { align-self: center; color: #64748b; font-size: 13px; }
+/* Tổng quan theo bố cục đề xuất */
+.v4-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .v4-split .v4-sec { margin-bottom: 14px; }
+.v4-delta { display: block; margin-top: 4px; font-style: normal; font-size: 12px; font-weight: 700; color: #64748b; } .v4-delta.up { color: #15803d; } .v4-delta.down { color: #b91c1c; }
+.v4-act strong { margin-left: auto; padding: 0 10px; font-size: 18px; } .v4-act small { line-height: 1.4; }
+.v4-h3 { margin: 16px 0 8px; font-size: 15px; }
+.v4-status { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 4px 24px; color: #475569; font-size: 13px; }
+.v4-dq { padding: 5px 12px; border-radius: 99px; border: 0; font: inherit; font-weight: 800; cursor: pointer; } .v4-dq.ok { background: #dcfce7; color: #15803d; } .v4-dq.warn { background: #fef3c7; color: #b45309; } .v4-dq.bad { background: #fee2e2; color: #b91c1c; }
+@media (max-width: 1100px) { .v4-split { grid-template-columns: 1fr; } }
