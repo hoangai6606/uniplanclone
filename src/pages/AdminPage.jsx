@@ -14,6 +14,8 @@ import { JourneySection, BehaviorSection, MonitorSection, PurgeCard } from "./Ad
 import { TrackingSelfTest, UsageProgress, ExecOverview, LiveMonitor, ActionCenter, FeaturesSection, DataCenter, useServiceHealth } from "./AdminV4.jsx";
 import { SessionsCenter, WorkspacesCenter, TicketsCenter, GrowthAnalytics, WorkspaceAnalytics, RevenueReports, NotifyCenter, ResourcesCenter, RolesCenter, SecurityHub, AuditLog, DataGovernance, AdminOpsPanel, ApprovalsPanel, AdminBell, AdminProfile } from "./AdminV5.jsx";
 import { CmsCenter, MediaLibrary } from "./AdminCMS.jsx";
+import { Dashboard } from "./AdminDash.jsx";
+import { Ic, NAV_ICON, GROUP_ICON } from "./AdminIcons.jsx";
 import { SettingsCenter } from "./AdminSettings.jsx";
 import { useSiteConfig } from "../lib/useSite.js";
 import { ENVS, inEnv, isOpenIncident } from "../lib/adminV5.js";
@@ -25,16 +27,17 @@ import { groupErrors, versionStats } from "../lib/errorCenter.js";
 import { can, ROLES } from "../lib/adminRoles.js";
 import "./admin-center.css";
 import "./admin-v5.css";
+import "./admin-dash.css";
 
 // Menu chính thức ONTA Admin V5.0: 7 khu vực quản trị. Mục vai trò không được dùng thì ẩn (máy chủ / Firestore Rules vẫn chặn riêng).
 const MENU = [
-  ["01 · ĐIỀU HÀNH", [["overview", "1.1", "Tổng quan Dashboard"], ["live", "1.2", "Live Monitor"], ["actions", "1.3", "Action Center & cảnh báo"]]],
-  ["02 · NGƯỜI DÙNG & KHÁCH HÀNG", [["users", "2.1", "Quản lý tài khoản"], ["sessions", "2.2", "Phiên & đăng nhập"], ["spaces", "2.3", "Workspace & thành viên"], ["billing", "2.4", "Gói đăng ký & thanh toán"], ["support", "2.5", "Hỗ trợ khách hàng"]]],
-  ["03 · NỘI DUNG WEBSITE", [["cms_pages", "3.1", "Quản lý trang nội dung"], ["cms_faq", "3.2", "FAQ & Trung tâm trợ giúp"], ["cms_notices", "3.3", "Thông báo & chính sách"], ["media", "3.4", "Media Library"]]],
-  ["04 · PHÂN TÍCH & BÁO CÁO", [["growth", "4.1", "Người dùng & tăng trưởng"], ["behavior", "4.2", "Truy cập & nguồn"], ["journey", "4.3", "Hành trình & phễu"], ["features", "4.4", "Hành vi & tính năng"], ["retention", "4.5", "Giữ chân & rời bỏ"], ["ws_analytics", "4.6", "Phân tích workspace"], ["reports", "4.7", "Doanh thu & báo cáo"]]],
-  ["05 · VẬN HÀNH KỸ THUẬT", [["monitor", "5.1", "Hạ tầng & hiệu năng"], ["errors", "5.2", "Trung tâm lỗi & sự cố"], ["notify", "5.3", "Thông báo & email"], ["releases", "5.4", "Triển khai & phiên bản"], ["resources", "5.5", "Tài nguyên, chi phí & sao lưu"]]],
-  ["06 · BẢO MẬT & KIỂM SOÁT", [["roles", "6.1", "Phân quyền Admin"], ["security", "6.2", "Trung tâm bảo mật"], ["audit", "6.3", "Nhật ký kiểm toán"], ["data", "6.4", "Chất lượng & quản trị dữ liệu"]]],
-  ["07 · CÀI ĐẶT HỆ THỐNG", [["set_brand", "7.1", "Thông tin & thương hiệu"], ["set_seo", "7.2", "Giao diện, SEO & ngôn ngữ"], ["set_auth", "7.3", "Xác thực & tích hợp"], ["set_plans", "7.4", "Tính năng, gói & giới hạn"], ["set_ops", "7.5", "Bảo trì & cấu hình vận hành"]]]
+  ["Điều hành", [["overview", "1.1", "Tổng quan Dashboard"], ["live", "1.2", "Live Monitor"], ["actions", "1.3", "Action Center & cảnh báo"]]],
+  ["Người dùng & khách hàng", [["users", "2.1", "Quản lý tài khoản"], ["sessions", "2.2", "Phiên & đăng nhập"], ["spaces", "2.3", "Workspace & thành viên"], ["billing", "2.4", "Gói đăng ký & thanh toán"], ["support", "2.5", "Hỗ trợ khách hàng"]]],
+  ["Nội dung website (CMS)", [["cms_pages", "3.1", "Quản lý trang nội dung"], ["cms_faq", "3.2", "FAQ & Trung tâm trợ giúp"], ["cms_notices", "3.3", "Thông báo & chính sách"], ["media", "3.4", "Media Library"]]],
+  ["Phân tích & báo cáo", [["growth", "4.1", "Người dùng & tăng trưởng"], ["behavior", "4.2", "Truy cập & nguồn"], ["journey", "4.3", "Hành trình & phễu"], ["features", "4.4", "Hành vi & tính năng"], ["retention", "4.5", "Giữ chân & rời bỏ"], ["ws_analytics", "4.6", "Phân tích workspace"], ["reports", "4.7", "Doanh thu & báo cáo"]]],
+  ["Vận hành kỹ thuật", [["monitor", "5.1", "Hạ tầng & hiệu năng"], ["errors", "5.2", "Trung tâm lỗi & sự cố"], ["notify", "5.3", "Thông báo & email"], ["releases", "5.4", "Triển khai & phiên bản"], ["resources", "5.5", "Tài nguyên, chi phí & sao lưu"]]],
+  ["Bảo mật & kiểm soát", [["roles", "6.1", "Phân quyền Admin"], ["security", "6.2", "Trung tâm bảo mật"], ["audit", "6.3", "Nhật ký kiểm toán"], ["data", "6.4", "Chất lượng & quản trị dữ liệu"]]],
+  ["Cài đặt hệ thống", [["set_brand", "7.1", "Thông tin & thương hiệu"], ["set_seo", "7.2", "Giao diện, SEO & ngôn ngữ"], ["set_auth", "7.3", "Xác thực & tích hợp"], ["set_plans", "7.4", "Tính năng, gói & giới hạn"], ["set_ops", "7.5", "Bảo trì & cấu hình vận hành"]]]
 ];
 const TABS = MENU.flatMap(([, items]) => items.map(i => i[0]));
 const TITLE = Object.fromEntries(MENU.flatMap(([, items]) => items.map(([id, n, t]) => [id, `${n} ${t}`])));
@@ -417,14 +420,14 @@ export default function AdminPage() {
   return (
     <div className={`cc-app ${mini ? "mini" : ""}`}>
       <aside className="cc-side">
-        <div className="cc-brand"><span className="cc-shield">🛡</span><div><b>ONTA Admin</b><small>Control Center</small></div><button className="cc-mini" onClick={() => setMini(!mini)} aria-label={mini ? "Mở rộng menu" : "Thu gọn menu"}>{mini ? "»" : "«"}</button></div>
+        <div className="cc-brand"><span className="cc-shield"><Ic n="shieldok" size={22} /></span><div><b>ONTA Admin</b><small>Control Center</small></div><button className="cc-mini" onClick={() => setMini(!mini)} aria-label={mini ? "Mở rộng menu" : "Thu gọn menu"}>{mini ? "»" : "«"}</button></div>
         <nav>
-          {MENU.map(([group, items]) => {
+          {MENU.map(([group, items], gi) => {
             const shown = items.filter(([id]) => tabAllowed(id, adminRole, adminGrants));
             const hasOn = shown.some(([id]) => id === tab);
             return shown.length ? (
-              <div key={group} className={`cc-group ${collapsed[group] && !hasOn ? "closed" : ""}`}><button className="cc-group-h" onClick={() => toggleGroup(group)} aria-expanded={!collapsed[group]}><small>{group}</small><i>{collapsed[group] && !hasOn ? "▸" : "▾"}</i></button>
-                {(!collapsed[group] || hasOn) && shown.map(([id, n, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)} title={t}><i>{n}</i><span><b>{t}{id === "actions" && acts.length ? <u className={`cc-badge ${acts.some(a => a.level === "bad") ? "bad" : ""}`}>{acts.length}</u> : null}{id === "live" ? <u className="cc-badge live">{presence.filter(r => r.state !== "ended" && Date.now() - Date.parse(r.lastAt) <= 150000 && keepSession(r)).length}</u> : null}</b></span></button>)}
+              <div key={group} className={`cc-group ${collapsed[group] && !hasOn ? "closed" : ""}`}><button className="cc-group-h" onClick={() => toggleGroup(group)} aria-expanded={!collapsed[group]} title={group}><Ic n={GROUP_ICON[gi]} size={18} /><small>{group}</small><i><Ic n={collapsed[group] && !hasOn ? "chevronR" : "chevron"} size={14} /></i></button>
+                {(!collapsed[group] || hasOn) && shown.map(([id, n, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => go(id)} title={`${n} ${t}`}><i><Ic n={NAV_ICON[id]} size={16} /></i><span><b>{t}{id === "actions" && acts.length ? <u className={`cc-badge ${acts.some(a => a.level === "bad") ? "bad" : ""}`}>{acts.length}</u> : null}{id === "live" ? <u className="cc-badge live">{presence.filter(r => r.state !== "ended" && Date.now() - Date.parse(r.lastAt) <= 150000 && keepSession(r)).length}</u> : null}</b></span></button>)}
               </div>
             ) : null;
           })}
@@ -433,29 +436,32 @@ export default function AdminPage() {
       </aside>
       <main className="cc-main">
         <header className="cc-top">
-          {data && users ? <GlobalSearch go={go} sources={{ users: adminRole === "analyst" ? usersSeg.map(x => ({ id: x.id })) : usersSeg, groups: data.groups, orders: orders || [], biz: biz || [], presence, journey: journey || [], logs: logs || [] }} /> : <span className="ad-skel" />}
+          <div className="cc-q"><Ic n="search" size={16} />{data && users ? <GlobalSearch go={go} sources={{ users: adminRole === "analyst" ? usersSeg.map(x => ({ id: x.id })) : usersSeg, groups: data.groups, orders: orders || [], biz: biz || [], presence, journey: journey || [], logs: logs || [] }} /> : <span className="ad-skel" />}</div>
+          <label className="cc-pill">Môi trường: {mode === "demo" ? <b>Demo</b> : <select value={env} onChange={e => setEnv(e.target.value)}>{ENVS.map(([k2, t]) => <option key={k2} value={k2}>{t}</option>)}</select>}</label>
+          <label className="cc-pill">Đối tượng: <select value={seg} onChange={e => setSeg(e.target.value)}>{SEGMENTS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select></label>
+          <span className="cc-range">{RANGES.map(([d, t]) => <button key={d} className={days === d && !customFrom ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}<label className={customFrom ? "on" : ""} title="Tùy chọn: từ ngày"><Ic n="clock" size={14} /><input type="date" value={customFrom} max={todayStr()} onChange={e => setCustom(e.target.value)} aria-label="Tùy chọn từ ngày" /></label></span>
           <div className="cc-top-r">
             <AdminBell acts={acts} feedback={feedback} go={go} />
+            <a className="cc-help" href="#/tro-giup" target="_blank" rel="noreferrer" title="Trung tâm trợ giúp"><Ic n="help" size={20} /></a>
             <AdminProfile back={back} go={go} />
           </div>
         </header>
-        <div className="cc-filters" role="group" aria-label="Bộ lọc chung">
-          <label>Môi trường {mode === "demo" ? <b className="cc-envb demo">Demo (trình duyệt)</b> : <select value={env} onChange={e => setEnv(e.target.value)}>{ENVS.map(([k2, t]) => <option key={k2} value={k2}>{t}</option>)}</select>}</label>
-          <label>Đối tượng <select value={seg} onChange={e => setSeg(e.target.value)}>{SEGMENTS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select></label>
-          <span className="cc-range">{RANGES.map(([d, t]) => <button key={d} className={days === d && !customFrom ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}<input type="date" value={customFrom} max={todayStr()} onChange={e => setCustom(e.target.value)} title="Tùy chọn: từ ngày" aria-label="Tùy chọn từ ngày" /></span>
-          <label>So sánh <select value={compare} onChange={e => setCompare(e.target.value)}><option value="prev">Kỳ trước</option><option value="yoy">Cùng kỳ năm trước</option></select></label>
-          <span className="cc-sync">Đồng bộ: <b>{analytics.lastSync ? formatDateTime(analytics.lastSync.at) : "chưa"}</b> <button className="ad-btn ghost sm" onClick={resync} disabled={syncing || !["super", "ops"].includes(adminRole)}>{syncing ? "…" : "↻"}</button></span>
-          <button className={`cc-dqb ${dqState[0]}`} onClick={() => go("data")}>Dữ liệu: {dqState[1]}</button>
-          <button className="ad-btn ghost sm" onClick={() => go("reports")}>⬇ Xuất báo cáo</button>
+        <div className="cc-title">
+          <div>{tab === "overview" ? <><h1>Trung tâm điều hành</h1><p>Tổng quan phân tích toàn nền tảng ONTA · {segInfo}</p></> : <p className="cc-crumb">{TITLE[tab]} · {segInfo}</p>}</div>
+          <div className="cc-tools">
+            <span className="cc-info"><Ic n="info" size={14} />KPI tính trong kỳ · Live dùng heartbeat hiện tại · Đồng bộ {analytics.lastSync ? formatDateTime(analytics.lastSync.at) : "chưa"} <button onClick={resync} disabled={syncing || !["super", "ops"].includes(adminRole)} title="Đồng bộ lại sự kiện nghiệp vụ">{syncing ? "…" : "↻"}</button></span>
+            <label className="cc-pill sm">So sánh: <select value={compare} onChange={e => setCompare(e.target.value)}><option value="prev">Kỳ trước</option><option value="yoy">Cùng kỳ năm trước</option></select></label>
+            <button className={`cc-dqb ${dqState[0]}`} onClick={() => go("data")}>Dữ liệu: {dqState[1]}</button>
+            <button className="cc-pill sm btn" onClick={() => go("reports")}>Xuất báo cáo</button>
+          </div>
         </div>
-        <p className="cc-crumb">{TITLE[tab]} · {segInfo}{mode !== "demo" ? ` · ${ENVS.find(e => e[0] === env)?.[1]}` : ""} · {days === 1 ? "24 giờ" : customFrom ? `từ ${customFrom}` : `${days} ngày`}</p>
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k2, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ" }[k2]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && (
-              <ExecOverview users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
+              <Dashboard users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
                 feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} segInfo={segInfo}
                 onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"}
                 compare={compare} dataStart={dataStart} errGroups={errGroups} errStates={errStates} />

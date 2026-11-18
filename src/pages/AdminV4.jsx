@@ -318,7 +318,7 @@ export function ExecOverview(p) {
 
 /** Dữ liệu gốc của một KPI: danh sách UID / tài khoản / workspace / nhiệm vụ đã tạo nên con số. */
 const TASK_LABEL = { approved: ["ok", "Đã duyệt"], changes: ["warn", "Bị yêu cầu sửa"], waiting: ["info", "Chờ duyệt"], overdue: ["bad", "Quá hạn"], notdue: ["info", "Chưa đến hạn"], nodue: ["info", "Không có hạn"] };
-function SourceTable({ kpi, nameOf, gName, go, onClose }) {
+export function SourceTable({ kpi, nameOf, gName, go, onClose }) {
   const src = kpi.src || {};
   const rows = src.rows || src.ids || [];
   return (
