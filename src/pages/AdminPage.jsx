@@ -15,6 +15,7 @@ import { TrackingSelfTest, UsageProgress, ExecOverview, LiveMonitor, ActionCente
 import { SessionsCenter, WorkspacesCenter, TicketsCenter, GrowthAnalytics, WorkspaceAnalytics, RevenueReports, NotifyCenter, ResourcesCenter, RolesCenter, SecurityHub, AuditLog, DataGovernance, AdminOpsPanel, ApprovalsPanel, AdminBell, AdminProfile } from "./AdminV5.jsx";
 import { CmsCenter, MediaLibrary } from "./AdminCMS.jsx";
 import { Dashboard } from "./AdminDash.jsx";
+import { LiveMonitorV5, LIVE_WINDOWS } from "./AdminLive.jsx";
 import { Ic, NAV_ICON, GROUP_ICON } from "./AdminIcons.jsx";
 import { SettingsCenter } from "./AdminSettings.jsx";
 import { useSiteConfig } from "../lib/useSite.js";
@@ -28,6 +29,7 @@ import { can, ROLES } from "../lib/adminRoles.js";
 import "./admin-center.css";
 import "./admin-v5.css";
 import "./admin-dash.css";
+import "./admin-live.css";
 
 // Menu chính thức ONTA Admin V5.0: 7 khu vực quản trị. Mục vai trò không được dùng thì ẩn (máy chủ / Firestore Rules vẫn chặn riêng).
 const MENU = [
@@ -262,6 +264,7 @@ export default function AdminPage() {
   const svc = useServiceHealth();
   const [errStates, setErrStates] = useState({});
   const [days, setDays] = useState(30);
+  const [liveWin, setLiveWin] = useState(60);
   const [customFrom, setCustomFrom] = useState("");
   const [compare, setCompare] = useState("prev");
   const [env, setEnv] = useState("prod");
@@ -325,7 +328,7 @@ export default function AdminPage() {
   // Live: phiên 6 giờ gần nhất + dòng sự kiện mới nhất, cập nhật theo thời gian thực; đồng hồ 15 giây để phiên tự hết hạn
   useEffect(() => {
     if (!isAdmin || !backend.adminWatchPresence) return undefined;
-    const u1 = backend.adminWatchPresence(new Date(Date.now() - 6 * 3600000).toISOString(), setPresence);
+    const u1 = backend.adminWatchPresence(new Date(Date.now() - 24 * 3600000).toISOString(), setPresence);
     const u2 = backend.adminWatchJourney?.(80, setStream);
     const t = setInterval(() => setTick(x => x + 1), 15000);
     return () => { u1?.(); u2?.(); clearInterval(t); };
@@ -439,13 +442,14 @@ export default function AdminPage() {
           <div className="cc-q"><Ic n="search" size={16} />{data && users ? <GlobalSearch go={go} sources={{ users: adminRole === "analyst" ? usersSeg.map(x => ({ id: x.id })) : usersSeg, groups: data.groups, orders: orders || [], biz: biz || [], presence, journey: journey || [], logs: logs || [] }} /> : <span className="ad-skel" />}</div>
           <label className="cc-pill">Môi trường: {mode === "demo" ? <b>Demo</b> : <select value={env} onChange={e => setEnv(e.target.value)}>{ENVS.map(([k2, t]) => <option key={k2} value={k2}>{t}</option>)}</select>}</label>
           <label className="cc-pill">Đối tượng: <select value={seg} onChange={e => setSeg(e.target.value)}>{SEGMENTS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select></label>
-          <span className="cc-range">{RANGES.map(([d, t]) => <button key={d} className={days === d && !customFrom ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}<label className={customFrom ? "on" : ""} title="Tùy chọn: từ ngày"><Ic n="clock" size={14} /><input type="date" value={customFrom} max={todayStr()} onChange={e => setCustom(e.target.value)} aria-label="Tùy chọn từ ngày" /></label></span>
+          {tab === "live" ? <span className="cc-range">{LIVE_WINDOWS.map(([m, t]) => <button key={m} className={liveWin === m ? "on" : ""} onClick={() => setLiveWin(m)}>{t}</button>)}</span> : <span className="cc-range">{RANGES.map(([d, t]) => <button key={d} className={days === d && !customFrom ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}<label className={customFrom ? "on" : ""} title="Tùy chọn: từ ngày"><Ic n="clock" size={14} /><input type="date" value={customFrom} max={todayStr()} onChange={e => setCustom(e.target.value)} aria-label="Tùy chọn từ ngày" /></label></span>}
           <div className="cc-top-r">
             <AdminBell acts={acts} feedback={feedback} go={go} />
             <a className="cc-help" href="#/tro-giup" target="_blank" rel="noreferrer" title="Trung tâm trợ giúp"><Ic n="help" size={20} /></a>
             <AdminProfile back={back} go={go} />
           </div>
         </header>
+        {tab !== "live" && (
         <div className="cc-title">
           <div>{tab === "overview" ? <><h1>Trung tâm điều hành</h1><p>Tổng quan phân tích toàn nền tảng ONTA · {segInfo}</p></> : <p className="cc-crumb">{TITLE[tab]} · {segInfo}</p>}</div>
           <div className="cc-tools">
@@ -455,6 +459,7 @@ export default function AdminPage() {
             <button className="cc-pill sm btn" onClick={() => go("reports")}>Xuất báo cáo</button>
           </div>
         </div>
+        )}
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k2, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ" }[k2]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
@@ -466,7 +471,7 @@ export default function AdminPage() {
                 onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"}
                 compare={compare} dataStart={dataStart} errGroups={errGroups} errStates={errStates} />
             )}
-            {tab === "live" && <LiveMonitor presence={presence} keepSession={keepSession} go={go} tick={tick} />}
+            {tab === "live" && <LiveMonitorV5 presence={presence} keepSession={keepSession} users={users} go={go} win={liveWin} masked={adminRole === "analyst"} />}
             {tab === "actions" && <><ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} /><div className="v4"><h2 className="cc-h2">Hiệu quả vận hành của đội Admin</h2><AdminOpsPanel errors={errGroups} states={errStates} feedback={feedback} go={go} /><ApprovalsPanel compact /></div></>}
 
             {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs || []} internal={segm.internal} me={user} initial={query.u || ""} initialFilter={query.f || "all"} key={query.f || "all"} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={loadLogs} />}

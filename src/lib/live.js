@@ -56,6 +56,17 @@ export function browserOf(ua = "") {
   return "Khác";
 }
 
+/** Hệ điều hành (chỉ tên họ, không ghi phiên bản chi tiết). */
+export function osOf(ua = "") {
+  if (/Android/i.test(ua)) return "Android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iOS";
+  if (/CrOS/i.test(ua)) return "ChromeOS";
+  if (/Windows/i.test(ua)) return "Windows";
+  if (/Mac OS X|Macintosh/i.test(ua)) return "macOS";
+  if (/Linux/i.test(ua)) return "Linux";
+  return "";
+}
+
 /** Trạng thái phiên: "active" | "stale" (không còn heartbeat) | "ended" (đã đóng tab / đăng xuất). */
 export function stateOf(s, now = Date.now()) {
   if (s.state === "ended") return "ended";

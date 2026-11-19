@@ -1,7 +1,7 @@
 // Bộ ghi hành trình người dùng của ONTA (tự lưu vào Firestore "journey", không dùng dịch vụ bên thứ ba).
 // Chỉ ghi: tên sự kiện, mã phiên ẩn danh, uid (nếu đã đăng nhập), thời điểm, trang (đã bỏ mã nhóm/việc), thiết bị, nguồn vào,
 // nhãn nút (data-track), mã lỗi. KHÔNG ghi nội dung bài, tên nhóm, mật khẩu, token, email.
-import { areaOf, featureOf, deviceOf, browserOf, HEARTBEAT_MS, IDLE_STOP_MS } from "./live.js";
+import { areaOf, featureOf, deviceOf, browserOf, osOf, HEARTBEAT_MS, IDLE_STOP_MS } from "./live.js";
 
 /* global __APP_VERSION__ */
 export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
@@ -99,7 +99,7 @@ function touch(ev) {
   const area = areaOf(path, Boolean(uid));
   const moved = !pres || pres.page !== path || pres.area !== area || pres.view !== view || pres.sid !== ev.sid;
   if (!pres || pres.sid !== ev.sid) pres = { sid: ev.sid, startedAt: ev.at, state: "active" };
-  Object.assign(pres, { env: ENV, uid, area, page: path, view, feature: cut(featureOf(path, view), 40), lastEvent: cut(ev.e === "click" && ev.meta ? `click:${ev.meta}` : ev.e, 60), dev: ev.dev, br: browserOf(navigator.userAgent), state: "active" });
+  Object.assign(pres, { env: ENV, uid, area, page: path, view, feature: cut(featureOf(path, view), 40), lastEvent: cut(ev.e === "click" && ev.meta ? `click:${ev.meta}` : ev.e, 60), dev: ev.dev, br: browserOf(navigator.userAgent), os: osOf(navigator.userAgent), state: "active" });
   if (/error|fail/.test(ev.e)) { pres.err = cut(ev.err || ev.meta || ev.e, 60); pres.errAt = ev.at; }
   writePresence(moved || /error|fail|login_ok|logout/.test(ev.e));
 }

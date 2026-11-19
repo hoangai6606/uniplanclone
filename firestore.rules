@@ -123,7 +123,8 @@ service cloud.firestore {
     match /presence/{sid} {
       allow read: if isAdmin();
       allow create, update: if sid.size() < 40 && request.resource.data.sid == sid
-        && request.resource.data.keys().hasOnly(['sid', 'uid', 'area', 'page', 'view', 'feature', 'lastEvent', 'lastAt', 'startedAt', 'dev', 'br', 'err', 'errAt', 'state', 'env'])
+        && request.resource.data.keys().hasOnly(['sid', 'uid', 'area', 'page', 'view', 'feature', 'lastEvent', 'lastAt', 'startedAt', 'dev', 'br', 'err', 'errAt', 'state', 'env', 'os'])
+        && request.resource.data.get('os', '') is string && request.resource.data.get('os', '').size() <= 12
         && request.resource.data.get('env', 'prod') in ['prod', 'stg', 'dev']
         && request.resource.data.lastAt is string && request.resource.data.lastAt.size() < 40
         && request.resource.data.startedAt is string && request.resource.data.startedAt.size() < 40

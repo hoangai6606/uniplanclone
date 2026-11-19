@@ -582,6 +582,7 @@ export const backend = {
     db.adminLogs.unshift({ id: uid("log"), adminId: me.id, adminEmail: me.email, role, targetId: id, targetEmail: db.users[id]?.email || "", action: `user_${action}`, detail: { disable: "Vô hiệu hoá tài khoản", enable: "Mở lại tài khoản", revoke: "Thu hồi mọi phiên đăng nhập" }[action] || action, at: nowIso() });
     persist(); return { ok: true };
   },
+  async adminSessionEvents(sid) { ensureAdmin(); return clone(db.journey.filter(e => e.sid === sid).sort((a, b) => String(a.at).localeCompare(String(b.at)))); },
   async savePresence(d) { ensureAdmin(); db.presence ||= {}; db.presence[d.sid] = clone(d); persist(); },
   adminWatchPresence(sinceIso, cb) { ensureAdmin(); return subscribe(() => Object.values(db.presence || {}).filter(p => p.lastAt >= sinceIso), cb); },
   async logJourney(e) { ensureAdmin(); db.journey.push(clone(e)); if (db.journey.length > 8000) db.journey.splice(0, db.journey.length - 8000); persist(); },

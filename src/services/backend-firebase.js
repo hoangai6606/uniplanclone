@@ -633,6 +633,8 @@ export const backend = {
   // ---------- Admin Control Center: hành trình người dùng, góp ý, cấu hình vận hành ----------
   async logJourney(e) { await addDoc(collection(fs, "journey"), e); },
   /** Live Monitor: heartbeat của phiên này (ghi đè cả bản ghi, chỉ trường cho phép). */
+  /** Mọi sự kiện hành trình của một phiên (Live Monitor → Chi tiết phiên → Dòng sự kiện). */
+  async adminSessionEvents(sid) { const snap = await guard(getDocs(query(collection(fs, "journey"), where("sid", "==", sid), limit(1000)))); return snap.docs.map(withId).sort((a, b) => String(a.at).localeCompare(String(b.at))); },
   async savePresence(d) { await setDoc(doc(fs, "presence", d.sid), d); },
   adminWatchPresence(sinceIso, cb, onErr) {
     return onSnapshot(query(collection(fs, "presence"), where("lastAt", ">=", sinceIso), orderBy("lastAt", "desc"), limit(2000)), snap => cb(snap.docs.map(d => d.data())), e => { cb([]); onErr?.(e); });
