@@ -16,6 +16,7 @@ import { SessionsCenter, WorkspacesCenter, TicketsCenter, GrowthAnalytics, Works
 import { CmsCenter, MediaLibrary } from "./AdminCMS.jsx";
 import { Dashboard } from "./AdminDash.jsx";
 import { LiveMonitorV5, LIVE_WINDOWS } from "./AdminLive.jsx";
+import { ActionCenterV5 } from "./AdminActions.jsx";
 import { Ic, NAV_ICON, GROUP_ICON } from "./AdminIcons.jsx";
 import { SettingsCenter } from "./AdminSettings.jsx";
 import { useSiteConfig } from "../lib/useSite.js";
@@ -30,6 +31,7 @@ import "./admin-center.css";
 import "./admin-v5.css";
 import "./admin-dash.css";
 import "./admin-live.css";
+import "./admin-actions.css";
 
 // Menu chính thức ONTA Admin V5.0: 7 khu vực quản trị. Mục vai trò không được dùng thì ẩn (máy chủ / Firestore Rules vẫn chặn riêng).
 const MENU = [
@@ -449,7 +451,7 @@ export default function AdminPage() {
             <AdminProfile back={back} go={go} />
           </div>
         </header>
-        {tab !== "live" && (
+        {!["live", "actions"].includes(tab) && (
         <div className="cc-title">
           <div>{tab === "overview" ? <><h1>Trung tâm điều hành</h1><p>Tổng quan phân tích toàn nền tảng ONTA · {segInfo}</p></> : <p className="cc-crumb">{TITLE[tab]} · {segInfo}</p>}</div>
           <div className="cc-tools">
@@ -472,7 +474,7 @@ export default function AdminPage() {
                 compare={compare} dataStart={dataStart} errGroups={errGroups} errStates={errStates} />
             )}
             {tab === "live" && <LiveMonitorV5 presence={presence} keepSession={keepSession} users={users} go={go} win={liveWin} masked={adminRole === "analyst"} />}
-            {tab === "actions" && <><ActionCenter items={acts} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} /><div className="v4"><h2 className="cc-h2">Hiệu quả vận hành của đội Admin</h2><AdminOpsPanel errors={errGroups} states={errStates} feedback={feedback} go={go} /><ApprovalsPanel compact /></div></>}
+            {tab === "actions" && <><ActionCenterV5 acts={acts} journey={ev} presence={presence.filter(keepSession)} feedback={feedback} logs={logs || []} payments={canRevenue ? payments : []} sync={analytics.lastSync} errGroups={errGroups} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} /><div className="v4"><h2 className="cc-h2">Hiệu quả vận hành của đội Admin</h2><AdminOpsPanel errors={errGroups} states={errStates} feedback={feedback} go={go} /><ApprovalsPanel compact /></div></>}
 
             {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs || []} internal={segm.internal} me={user} initial={query.u || ""} initialFilter={query.f || "all"} key={query.f || "all"} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={loadLogs} />}
             {tab === "sessions" && <SessionsCenter journey={ev} presence={presence} users={usersSeg} keepSession={keepSession} go={go} days={days} masked={adminRole === "analyst"} authUsers={authUsers} />}
