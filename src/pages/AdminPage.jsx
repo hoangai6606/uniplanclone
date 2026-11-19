@@ -461,7 +461,7 @@ export default function AdminPage() {
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && (
-              <Dashboard users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
+              <Dashboard todayMode={days === 1 && !customFrom} users={usersSeg} journey={ev} stream={stream} biz={bizSeg} groups={groupsSeg} plans={data.plans} groupEvents={gEv} presence={presence} keepSession={keepSession} keepJourney={keepJourney} tick={tick}
                 feedback={feedback} orders={orders} payments={payments} logs={logs || []} sync={analytics.lastSync} authCount={seg === "all" ? authCount : null} svc={svc} days={days} segInfo={segInfo}
                 onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"}
                 compare={compare} dataStart={dataStart} errGroups={errGroups} errStates={errStates} />

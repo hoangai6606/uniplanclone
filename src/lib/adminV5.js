@@ -100,12 +100,14 @@ export function growthSeries({ users = [], journey = [], biz = [], days = 30, no
   for (const [u, t] of act) if (!firstAct[u] || t < firstAct[u]) firstAct[u] = t;
   const actFirstBiz = {};
   for (const e of biz) { const u = actorOf(e); const t = ms(e.occurredAt); if (u && Number.isFinite(t) && (!actFirstBiz[u] || t < actFirstBiz[u])) actFirstBiz[u] = t; }
-  const n = Math.min(days, 90);
+  // Theo NGÀY LỊCH (giờ máy admin = giờ Việt Nam): điểm cuối luôn là hôm nay (tính tới hiện tại), nhãn = đúng ngày đó
+  const n = Math.max(1, Math.min(Math.round(days), 90));
+  const end0 = new Date(now); end0.setHours(24, 0, 0, 0);
   return [...Array(n)].map((_, i) => {
-    const to = now - (n - 1 - i) * DAY + 1, f = to - DAY;
+    const to = end0.getTime() - (n - 1 - i) * DAY, f = to - DAY;
     const a = activeIn(act, f, to);
     return {
-      day: ddmm(f + 1), signups: users.filter(u => u.createdAt && ms(u.createdAt) >= f && ms(u.createdAt) < to).length,
+      day: ddmm(f), signups: users.filter(u => u.createdAt && ms(u.createdAt) >= f && ms(u.createdAt) < to).length,
       visitors: activeIn(vis, f, to).size, active: a.size,
       newUsers: [...a].filter(u => firstAct[u] >= f).length, returning: [...a].filter(u => firstAct[u] < f).length,
       activated: Object.values(actFirstBiz).filter(t => t >= f && t < to).length

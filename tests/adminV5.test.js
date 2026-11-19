@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULTS, mergeContent, validate, canEditCms, canPublishCms, faqFor, annState, activeAnnouncements, pushVersion, nextVersion, MAX_VERSIONS, parseRich, boldParts, move } from "../src/lib/cms.js";
 import { withDefaults, validateSettings, changesOf, flagOn, bucketOf, sitemapXml } from "../src/lib/siteConfig.js";
-import { canApprove, approvalExpired, adminOpsMetrics, workspaceRows, lifecycleFunnel, loginStats, sessionRows, sessionAnomalies, inEnv, envOfEvent, normIncident, isOpenIncident, isConfirmed, ticketOverdue } from "../src/lib/adminV5.js";
+import { growthSeries, canApprove, approvalExpired, adminOpsMetrics, workspaceRows, lifecycleFunnel, loginStats, sessionRows, sessionAnomalies, inEnv, envOfEvent, normIncident, isOpenIncident, isConfirmed, ticketOverdue } from "../src/lib/adminV5.js";
 import { execKpis, kpiDisplayState } from "../src/lib/adminInsights.js";
 import { envOf } from "../src/lib/tracker.js";
 
@@ -179,4 +179,15 @@ test("KPI: chưa đủ dữ liệu ≠ chưa đo ≠ 0; cùng kỳ năm trước
   assert.equal(kpiDisplayState({ value: 0 }).label, "Đã xác minh");
   const prev = Object.fromEntries(execKpis({ users, journey, biz: [], days: 7, now: NOW }).top.map(x => [x.id, x]));
   assert.equal(prev.active.change, 1); // 1 người kỳ này, 0 kỳ trước – so với kỳ trước bình thường
+});
+
+test("Biểu đồ tăng trưởng theo ngày lịch: điểm cuối là hôm nay, gồm cả hoạt động sáng nay", () => {
+  const now = new Date(2026, 10, 18, 19, 0).getTime();
+  const today9 = new Date(2026, 10, 18, 9, 0).toISOString();
+  const s = growthSeries({ users: [{ id: "u", createdAt: today9 }], journey: [{ e: "click", uid: "u", sid: "s", at: today9 }], biz: [], days: 30, now });
+  assert.equal(s.length, 30);
+  assert.equal(s[29].day, "18/11");
+  assert.equal(s[29].signups, 1);
+  assert.equal(s[29].active, 1);
+  assert.equal(s[28].active, 0);
 });

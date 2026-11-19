@@ -31,7 +31,7 @@ export function Chart({ data, keys, height = 180, type = "line", unit = "" }) {
         {[0, 0.5, 1].map(f => <g key={f}><line x1={pad} x2={W - pad} y1={y(max * f)} y2={y(max * f)} className="cc-grid" /><text x={4} y={y(max * f) + 4} className="cc-axis">{Math.round(max * f)}{unit}</text></g>)}
         {type === "bar" ? data.map((d, i) => keys.map((k, j) => { const bw = Math.max(3, ((W - pad * 2) / data.length) / (keys.length + 0.6)); const bx = pad + i * ((W - pad * 2) / data.length) + j * bw; return <rect key={`${i}${k.key}`} x={bx} y={y(d[k.key])} width={bw - 1} height={Hh - pad - y(d[k.key])} fill={k.color}><title>{`${d.day || d.week}: ${k.label} ${d[k.key] ?? "—"}${unit}`}</title></rect>; }))
           : keys.map(k => <g key={k.key}><polyline fill="none" stroke={k.color} strokeWidth="2.5" points={data.map((d, i) => (d[k.key] == null ? null : `${x(i)},${y(d[k.key])}`)).filter(Boolean).join(" ")} />{data.map((d, i) => d[k.key] == null ? null : <circle key={i} cx={x(i)} cy={y(d[k.key])} r="3" fill={k.color}><title>{`${d.day || d.week}: ${k.label} ${d[k.key] ?? "—"}${unit}`}</title></circle>)}</g>)}
-        {data.map((d, i) => (i % step === 0 ? <text key={i} x={type === "bar" ? pad + i * ((W - pad * 2) / data.length) : x(i)} y={Hh - 8} className="cc-axis">{d.day || d.week}</text> : null))}
+        {data.map((d, i) => (i === data.length - 1 || (i % step === 0 && data.length - 1 - i >= Math.ceil(step / 2)) ? <text key={i} x={type === "bar" ? pad + i * ((W - pad * 2) / data.length) : x(i)} y={Hh - 8} className="cc-axis">{d.day || d.week}</text> : null))}
       </svg>
       <div className="cc-legend">{keys.map(k => <span key={k.key}><i style={{ background: k.color }} />{k.label}</span>)}</div>
     </div>

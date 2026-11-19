@@ -56,7 +56,9 @@ const TAG = { errors: ["bad", "Sự cố"], monitor: ["bad", "Sự cố"], suppo
 const HEALTH_SHOW = { ok: ["ok", "Ổn định"], warn: ["warn", "Cảnh báo"], bad: ["bad", "Sự cố"], nomon: ["info", "Chưa giám sát"], none: ["info", "Không sử dụng"] };
 
 export function Dashboard(p) {
-  const { users, journey, stream, biz, groups, plans, presence, keepSession, keepJourney, feedback, orders, payments, logs, sync, authCount, svc, days, segInfo, go, stats, effectivePlan, payEnabled, canRevenue, compare = "prev", dataStart = null } = p;
+  const { users, journey, stream, biz, groups, plans, presence, keepSession, keepJourney, feedback, orders, payments, logs, sync, authCount, svc, days: days0, segInfo, go, stats, effectivePlan, payEnabled, canRevenue, compare = "prev", dataStart = null } = p;
+  // "Hôm nay" = từ 0:00 hôm nay (giờ Việt Nam) tới hiện tại, không phải 24 giờ lùi
+  const days = p.todayMode ? Math.max(1 / 24, (Date.now() - new Date().setHours(0, 0, 0, 0)) / DAY) : days0;
   const { backend } = useApp();
   const now = Date.now();
   const from = now - days * DAY, prevFrom = compare === "yoy" ? from - 365 * DAY : from - days * DAY, prevTo = compare === "yoy" ? now - 365 * DAY : from;
@@ -160,7 +162,7 @@ export function Dashboard(p) {
             </button>
           ); })}
         </div>
-        {cur && <div className="bz-def dz-def"><dl><dt>Định nghĩa</dt><dd>{cur.def}</dd><dt>Công thức</dt><dd>{cur.formula}</dd><dt>Khoảng thời gian</dt><dd>{cur.id === "total" || cur.id === "inactive30" ? "Tính tới hiện tại" : `${days} ngày gần nhất, so với ${compare === "yoy" ? "cùng kỳ năm trước" : "kỳ trước"}`} · {segInfo}</dd><dt>Trạng thái dữ liệu</dt><dd><b>{show(cur).st.label}</b> – {DQ_HINT[show(cur).st.s]}</dd></dl>
+        {cur && <div className="bz-def dz-def"><dl><dt>Định nghĩa</dt><dd>{cur.def}</dd><dt>Công thức</dt><dd>{cur.formula}</dd><dt>Khoảng thời gian</dt><dd>{cur.id === "total" || cur.id === "inactive30" ? "Tính tới hiện tại" : `${days <= 1 ? "Hôm nay (từ 0:00)" : `${Math.round(days)} ngày gần nhất`}, so với ${compare === "yoy" ? "cùng kỳ năm trước" : "kỳ trước"}`} · {segInfo}</dd><dt>Trạng thái dữ liệu</dt><dd><b>{show(cur).st.label}</b> – {DQ_HINT[show(cur).st.s]}</dd></dl>
           {{ total: "signups", visitors: "visitors", active: "active" }[cur.id] && <Chart data={gs} keys={[{ key: { total: "signups", visitors: "visitors", active: "active" }[cur.id], label: cur.label, color: "#0f9488" }]} height={140} />}
           <div className="cc-actions">{cur.src && <button className="ad-btn primary" onClick={() => setSrcOpen(cur)}>Xem dữ liệu gốc ({cur.src.rows?.length ?? cur.src.ids?.length ?? 0}) →</button>}<button className="ad-btn ghost" onClick={() => go(cur.tab, cur.filter ? { f: cur.filter } : {})}>Mở trang liên quan →</button></div></div>}
         {srcOpen && <SourceTable kpi={srcOpen} nameOf={nameOf} gName={gName} go={go} onClose={() => setSrcOpen(null)} />}
@@ -169,7 +171,7 @@ export function Dashboard(p) {
       {/* 02 + nguồn + thiết bị */}
       <div className="dz-row r2">
         <Box n="02" title="Tăng trưởng & sử dụng" info="Người truy cập = UID mở ONTA; người thao tác thật = tự tương tác / làm nghiệp vụ; không tính được giao việc hay sự kiện hệ thống">
-          <p className="dz-sub">Xu hướng truy cập & sử dụng ({days === 1 ? "24 giờ" : `${Math.max(days, 7)} ngày`})</p>
+          <p className="dz-sub">Xu hướng truy cập & sử dụng ({days <= 1 ? "7 ngày gần nhất, tới hôm nay" : `${Math.round(days)} ngày, tới hôm nay`})</p>
           {gs.some(d => d.visitors || d.active || d.signups) ? <Chart data={gs} keys={[{ key: "visitors", label: "Người truy cập", color: "#1d6fd8" }, { key: "active", label: "Người thao tác thật", color: "#22c55e" }, { key: "signups", label: "Đăng ký mới", color: "#a78bfa" }]} height={170} /> : <p className="cc-nodata">Chưa có truy cập hay đăng ký trong kỳ.</p>}
         </Box>
         <Box title="Nguồn truy cập" info="Nguồn của phiên (session) trong kỳ: Direct = gõ link / không có trang giới thiệu; Search = Google, Bing, Cốc Cốc; Social = Facebook, Zalo, TikTok; Referral = trang web khác; Khác = mã UTM riêng">
