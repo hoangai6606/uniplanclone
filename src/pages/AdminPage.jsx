@@ -295,7 +295,7 @@ export default function AdminPage() {
       loadLogs(); // Audit Log: Support / Analyst không được cấp quyền → null ("không có quyền"), không làm hỏng cả trang
       const since = new Date(Date.now() - retention * 86400000).toISOString();
       // Không nuốt lỗi đọc: nếu đọc hỏng, Admin phải thấy "đọc lỗi" chứ không hiện như "chưa có ai dùng"
-      setSrcErr({});
+      setSrcErr(x => (x.presence ? { presence: x.presence } : {}));
       const fail = k => e => setSrcErr(s => ({ ...s, [k]: e?.code || e?.message || "lỗi không rõ" }));
       backend.adminListJourney?.(since).then(setJourney, e => { setJourney([]); fail("journey")(e); });
       backend.adminListEvents?.(new Date(Date.now() - 90 * 86400000).toISOString()).then(setGEvents, e => { setGEvents([]); fail("groupEvents")(e); });
@@ -328,7 +328,7 @@ export default function AdminPage() {
   // Live: phiên 6 giờ gần nhất + dòng sự kiện mới nhất, cập nhật theo thời gian thực; đồng hồ 15 giây để phiên tự hết hạn
   useEffect(() => {
     if (!isAdmin || !backend.adminWatchPresence) return undefined;
-    const u1 = backend.adminWatchPresence(new Date(Date.now() - 24 * 3600000).toISOString(), setPresence);
+    const u1 = backend.adminWatchPresence(new Date(Date.now() - 24 * 3600000).toISOString(), rows => { setPresence(rows); setSrcErr(x => { if (!x.presence) return x; const { presence: _p, ...rest } = x; return rest; }); }, e => setSrcErr(x => ({ ...x, presence: e?.code || e?.message || "lỗi không rõ" })));
     const u2 = backend.adminWatchJourney?.(80, setStream);
     const t = setInterval(() => setTick(x => x + 1), 15000);
     return () => { u1?.(); u2?.(); clearInterval(t); };
@@ -462,7 +462,7 @@ export default function AdminPage() {
         )}
         {mode === "demo" && <div className="ad-note">Chế độ demo – dữ liệu nằm trên trình duyệt này.</div>}
         {error && <div className="ad-error">{error} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
-        {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k2, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ" }[k2]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
+        {Object.keys(srcErr).length > 0 && <div className="ad-error">Không đọc được dữ liệu – các số liệu liên quan đang thiếu, KHÔNG phải là không có người dùng: {Object.entries(srcErr).map(([k2, m]) => `${{ journey: "hành trình (truy cập, bấm, trang)", groupEvents: "sự kiện nhóm", biz: "sự kiện nghiệp vụ", presence: "phiên trực tuyến (Live Monitor)" }[k2]}: ${m}`).join(" · ")} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
         {loading && !error ? <div className="cc-loading"><span className="ad-skel wide" /><span className="ad-skel wide" /></div> : (
           <>
             {tab === "overview" && (

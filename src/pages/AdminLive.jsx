@@ -48,13 +48,16 @@ function Donut({ parts, total }) {
 export function LiveMonitorV5({ presence, keepSession, users = [], go, win = 60, masked }) {
   const { backend, user, notify } = useApp();
   const [auto, setAuto] = useState(true);
-  const [snap, setSnap] = useState({ at: Date.now(), rows: presence });
-  // Tự động làm mới 60 giây: bảng và số liệu lấy ảnh chụp mới nhất mỗi 60 giây; tắt thì chỉ cập nhật khi bấm ↻
-  useEffect(() => { if (!auto) return undefined; setSnap({ at: Date.now(), rows: presence }); const t = setInterval(() => setSnap(s => ({ ...s, at: Date.now() })), 60000); return () => clearInterval(t); }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (auto) setSnap(s => ({ ...s, rows: presence })); }, [snap.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const refresh = () => setSnap({ at: Date.now(), rows: presence });
+  // Bật tự động: dữ liệu phiên cập nhật ngay khi Firebase báo về (thời gian thực) và đồng hồ tính lại mỗi 60 giây.
+  // Tắt: giữ nguyên ảnh chụp tại thời điểm tắt, chỉ cập nhật khi bấm ↻.
+  const [frozen, setFrozen] = useState(null);
+  const [, setTick] = useState(0);
+  useEffect(() => { if (!auto) return undefined; const t = setInterval(() => setTick(x => x + 1), 60000); return () => clearInterval(t); }, [auto]);
+  useEffect(() => { if (!auto) setFrozen({ at: Date.now(), rows: presence }); }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refresh = () => (auto ? setTick(x => x + 1) : setFrozen({ at: Date.now(), rows: presence }));
+  const snap = auto || !frozen ? { at: Date.now(), rows: presence } : frozen;
   const now = snap.at;
-  const all = useMemo(() => snap.rows.filter(keepSession).map(r => ({ ...r, st: statusOf(r, now) })).sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt))), [snap, keepSession]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => snap.rows.filter(keepSession).map(r => ({ ...r, st: statusOf(r, now) })).sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt))), [snap.rows, snap.at, keepSession]); // eslint-disable-line react-hooks/exhaustive-deps
   const inWin = all.filter(r => Date.parse(r.lastAt) >= now - win * MIN);
   const active = all.filter(r => stateOf(r, now) === "active");
   const [view, setView] = useState("active");
