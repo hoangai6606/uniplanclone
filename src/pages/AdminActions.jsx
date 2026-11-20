@@ -8,6 +8,7 @@ import { Ic } from "./AdminIcons.jsx";
 import { buildAlerts, withState, closedFromStates, alertKpis, isOpen, isOverdue, SEVERITY, SOURCES, AL_STATUS } from "../lib/alerts.js";
 import { useApprovals } from "./AdminV5.jsx";
 
+const impactText = a => (a.impact?.unit === "toàn hệ thống" ? "Toàn hệ thống" : `${a.impact?.n ?? "—"} ${a.impact?.unit ?? ""}`);
 const ST_CLS = { new: "warn", ack: "info", doing: "info", done: "ok", ignored: "info" };
 const fmt = t => (t ? formatDateTime(t) : "—");
 const looksTime = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v);
@@ -124,7 +125,7 @@ export function ActionCenterV5({ acts, journey, presence, feedback, logs, paymen
                 <td className="ac-t"><b>{a.title}{a.reopened && <u className="ac-re">tái phát</u>}</b><small>{a.desc}</small></td>
                 <td><span className="ac-src">{a.source}</span></td>
                 <td><span className={`lv-st ${SEVERITY[a.severity][0]}`}>{SEVERITY[a.severity][1]}</span></td>
-                <td><span className="ac-imp"><Ic n={/phiên|người|tài khoản/.test(a.impact?.unit) ? "user" : "layers"} size={14} /> {a.impact?.n} {a.impact?.unit}</span></td>
+                <td><span className="ac-imp"><Ic n={/phiên|người|tài khoản/.test(a.impact?.unit) ? "user" : "layers"} size={14} /> {impactText(a)}</span></td>
                 <td><span className={`lv-st ${isOverdue(a, now) ? "bad" : ST_CLS[a.status]}`}>{isOverdue(a, now) ? "Quá hạn" : a.severity === "low" && a.status === "new" ? "Theo dõi" : AL_STATUS[a.status]}</span></td>
                 <td className="ac-time">{a.detectedAt ? formatDateTime(a.detectedAt) : "—"}</td>
                 <td><Ic n="chevronR" size={14} /></td>
@@ -143,7 +144,7 @@ export function ActionCenterV5({ acts, journey, presence, feedback, logs, paymen
               <div className="ac-grid">
                 {[["shield", "Mức độ", <b key="s" className={SEVERITY[cur.severity][0]}>{SEVERITY[cur.severity][1]}</b>], ["list", "Trạng thái", <span key="t" className={`lv-st ${ST_CLS[cur.status]}`}>{AL_STATUS[cur.status]}</span>],
                   ["link", "Nguồn phát hiện", cur.source], ["user", "Người phụ trách", cur.owner || <span key="o" className="ac-mut">Chưa phân công</span>],
-                  ["users", "Ảnh hưởng", `${cur.impact?.n ?? "—"} ${cur.impact?.unit ?? ""}`], ["card", "Hạn xử lý", cur.due ? <span key="d">{fmt(cur.due)}{cur.dueAuto && <small className="ac-mut"> (mặc định theo mức độ)</small>}</span> : "—"],
+                  ["users", "Ảnh hưởng", impactText(cur)], ["card", "Hạn xử lý", cur.due ? <span key="d">{fmt(cur.due)}{cur.dueAuto && <small className="ac-mut"> (mặc định theo mức độ)</small>}</span> : "—"],
                   ["clock", "Thời gian phát hiện", fmt(cur.detectedAt)], ["globe", "Khu vực liên quan", cur.area || "—"]].map(([ic, k2, v]) => <div key={k2}><Ic n={ic} size={15} /><small>{k2}</small><span>{v}</span></div>)}
               </div>
               <div className="ac-desc"><b><Ic n="file" size={15} /> Mô tả chi tiết</b><p>{cur.desc}</p>{cur.reopened && <p className="cc-err">Cảnh báo đã xử lý nhưng số lượng tăng lại → tự mở lại.</p>}{!cur.live && <p className="ac-mut">Cảnh báo này không còn xuất hiện trong dữ liệu hiện tại.</p>}</div>
