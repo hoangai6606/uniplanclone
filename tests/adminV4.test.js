@@ -150,7 +150,7 @@ test("Action Center và chất lượng dữ liệu", () => {
   const sync = { at: new Date(NOW - 3600000).toISOString(), scanned: 10, created: 0, existing: 10, skipped: { "x": 2 } };
   const items = actionItems({ users, biz, journey: [...journey, { e: "js_error", sid: "s1", at: at(0.1) }], sync, feedback: [{ status: "open" }, { status: "open", assignee: "a" }], logs: [{ action: "denied", at: at(1) }], authCount: 5, now: NOW });
   const keys = items.map(i => i.key);
-  assert.deepEqual(keys, ["denied", "signup_mismatch", "errors_24h", "tickets_unassigned", "skipped_events"]);
+  assert.deepEqual(keys, ["denied", "signup_mismatch", "errors_24h", "tickets_unassigned"]); // bản ghi cũ thiếu thời điểm không sửa được → chỉ ở Chất lượng dữ liệu, không phải việc cần xử lý
   assert.equal(items.find(i => i.key === "tickets_unassigned").count, 1);
   const q = Object.fromEntries(dataQuality({ journey: [...journey, journey[0]], biz, users, authCount: 4, sync, now: NOW }).map(c => [c.k, c.status]));
   // actor: "warn" vì dữ liệu thử là schema v1 (chưa có actorId)

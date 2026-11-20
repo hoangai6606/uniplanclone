@@ -388,7 +388,7 @@ export default function AdminPage() {
   const segInfo = seg === "real" ? `Người dùng thực · đã loại ${segm.internal.size} tài khoản nội bộ${segm.test.size ? ` và ${segm.test.size} nhóm thử nghiệm` : ""}` : seg === "internal" ? "Chỉ nội bộ & thử nghiệm" : "Tất cả dữ liệu (gồm nội bộ)";
   const groupsSeg = data ? bySegment(data.groups, seg, g => segm.test.has(g.bid)) : [];
   const errGroups = groupErrors(ev);
-  const p1Errors = errGroups.filter(g => { const s = errorState(g, errStates); return s.priority === "P1" && isOpenIncident(s.status); }).length;
+  const p1Errors = errGroups.filter(g => { const s = errorState(g, errStates); return s.priority === "P1" && !g.external && !g.userErr && isOpenIncident(s.status); }).length;
   const acts = data ? actionItems({ p1Errors, users: usersSeg, biz: bizSeg, journey: ev, sync: analytics.lastSync, feedback, payments: canRevenue ? payments : null, plansExpiring: stats?.expiring || 0, logs: logs || [], authCount: seg === "all" ? authCount : null, now: Date.now() }) : [];
   const loading = !data || !users || journey === null || biz === null;
   const dataStart = (journey || []).reduce((m, e) => (!m || e.at < m ? e.at : m), "") || null;

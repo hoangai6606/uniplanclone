@@ -134,7 +134,9 @@ export function installTracker() {
   installPresence();
   track("visit", { onceKey: sid() });
   // Lỗi từ tệp không thuộc ONTA (mã do trình duyệt trong Zalo / Facebook… chèn vào) → đánh dấu "ext:" để Admin tách khỏi lỗi của ONTA
-  window.addEventListener("error", e => { const f = e.filename || ""; const ext = !f || !f.startsWith(location.origin); track("js_error", { meta: e.message || "error", err: cut(`${ext ? "ext:" : ""}${f.split("/").pop() || "inline"}:${e.lineno || 0}`, 60) }); });
+  // Lỗi đã biết do trình duyệt trong Zalo / Facebook… tự chèn mã (vd "zaloJSV2 is not defined"): bỏ qua, không phải lỗi ONTA
+  const IGNORE = /zaloJSV2|ZaloJavaScriptInterface|zaloNative|__gCrWeb|webkit\.messageHandlers|ReactNativeWebView|_AutofillCallbackHandler|instantSearchSDKJSBridgeClearHighlight/i;
+  window.addEventListener("error", e => { if (IGNORE.test(String(e.message || ""))) return; const f = e.filename || ""; const ext = !f || !f.startsWith(location.origin); track("js_error", { meta: e.message || "error", err: cut(`${ext ? "ext:" : ""}${f.split("/").pop() || "inline"}:${e.lineno || 0}`, 60) }); });
   window.addEventListener("unhandledrejection", e => track("js_error", { meta: (e.reason && (e.reason.code || e.reason.message)) || "promise" }));
   document.addEventListener("click", e => { const el = e.target.closest?.("[data-track]"); if (el) track("click", { meta: el.getAttribute("data-track") }); }, true);
 }

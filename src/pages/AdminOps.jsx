@@ -21,9 +21,9 @@ export function errorState(g, st) {
 
 export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
   const { user } = useApp();
-  const [f, setF] = useState({ status: "open", kind: "", pr: "" });
+  const [f, setF] = useState({ status: "onta", kind: "", pr: "" });
   const [sel, setSel] = useState(null);
-  const rows = groups.map(g => ({ g, s: errorState(g, states) })).filter(({ g, s }) => (f.status === "onta" ? !g.external && isOpenIncident(s.status) : f.status === "external" ? g.external : f.status === "all" || (f.status === "open" ? isOpenIncident(s.status) : f.status === "suspect" ? s.status === "detected" : f.status === "confirmed" ? isConfirmed(s.status) && isOpenIncident(s.status) : s.status === f.status)) && (!f.kind || g.kind === f.kind) && (!f.pr || s.priority === f.pr));
+  const rows = groups.map(g => ({ g, s: errorState(g, states) })).filter(({ g, s }) => (f.status === "onta" ? !g.external && !g.userErr && isOpenIncident(s.status) : f.status === "external" ? g.external : f.status === "all" || (f.status === "open" ? isOpenIncident(s.status) : f.status === "suspect" ? s.status === "detected" : f.status === "confirmed" ? isConfirmed(s.status) && isOpenIncident(s.status) : s.status === f.status)) && (!f.kind || g.kind === f.kind) && (!f.pr || s.priority === f.pr));
   const cur = sel && groups.find(g => g.id === sel);
   const cs = cur && errorState(cur, states);
   const save = patch => onSave(cur.id, { ...(states?.[cur.id] || {}), ...patch, by: user.email, at: new Date().toISOString() });
@@ -32,18 +32,20 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
     const now = Date.now();
     return [...Array(7)].map((_, i) => { const to = now - (6 - i) * DAY, from = to - DAY; const d = new Date(to); return { day: `${d.getDate()}/${d.getMonth() + 1}`, n: journey.filter(e => e.e === cur.kind && Date.parse(e.at) >= from && Date.parse(e.at) < to && errorKey(e) === cur.key).length }; });
   }, [cur, journey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const open = groups.filter(g => isOpenIncident(errorState(g, states).status));
+  // Sự cố thật của ONTA: bỏ lỗi do trình duyệt trong app chèn mã và lỗi do người dùng nhập sai (sai mật khẩu…)
+  const open = groups.filter(g => !g.external && !g.userErr && isOpenIncident(errorState(g, states).status));
+  const noise = groups.filter(g => (g.external || g.userErr) && isOpenIncident(errorState(g, states).status)).length;
   const suspect = open.filter(g => errorState(g, states).status === "detected");
   return (
     <div className="v4">
       <div className="cc-h"><div><h1>Trung tâm lỗi & sự cố</h1><p>Lỗi người dùng gặp, gom theo mã ổn định. Quy trình: {INCIDENT_FLOW.map(x => x[1]).join(" → ")}. “Phát hiện” là cảnh báo nghi ngờ – chỉ thành lỗi thật khi Admin Xác nhận.</p></div></div>
       <div className="v4-stats">
-        <div className="v4-stat"><small>Sự cố đang mở</small><b>{open.length}</b><span>{open.length - suspect.length} lỗi đã xác nhận · {suspect.length} cảnh báo nghi ngờ</span></div>
+        <div className="v4-stat"><small>Sự cố đang mở</small><b>{open.length}</b><span>{open.length - suspect.length} lỗi đã xác nhận · {suspect.length} cảnh báo nghi ngờ{noise ? ` · không tính ${noise} mục ngoài ONTA / do người dùng nhập sai` : ""}</span></div>
         <div className="v4-stat warn"><small>P1 đang mở</small><b>{open.filter(g => errorState(g, states).priority === "P1").length}</b><span>≥ 5 phiên bị ảnh hưởng trong 24 giờ</span></div>
         <div className="v4-stat"><small>Phiên bị ảnh hưởng (24 giờ)</small><b>{new Set(journey.filter(e => /error/.test(e.e) && Date.parse(e.at) > Date.now() - DAY).map(e => e.sid)).size}</b><span>Lỗi giao diện + lưu dữ liệu</span></div>
       </div>
       <div className="v4-filters" style={{ marginTop: 12 }}>
-        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="open">Đang mở</option><option value="confirmed">Lỗi đã xác nhận (đang mở)</option><option value="suspect">Cảnh báo nghi ngờ</option><option value="onta">Chỉ lỗi của ONTA</option><option value="external">Ngoài ONTA (Zalo, Facebook…)</option><option value="all">Mọi trạng thái</option>{Object.entries(INCIDENT_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="open">Đang mở</option><option value="confirmed">Lỗi đã xác nhận (đang mở)</option><option value="suspect">Cảnh báo nghi ngờ</option><option value="onta">Chỉ lỗi của ONTA (đang mở)</option><option value="external">Ngoài ONTA (Zalo, Facebook…)</option><option value="all">Mọi trạng thái</option>{Object.entries(INCIDENT_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="">Mọi loại lỗi</option>{Object.entries(KIND_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select value={f.pr} onChange={e => setF({ ...f, pr: e.target.value })}><option value="">Mọi mức ưu tiên</option>{Object.entries(PRIORITY).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
       </div>

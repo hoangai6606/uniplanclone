@@ -24,7 +24,7 @@ const AREA = { errors_p1: "Giao diện / lưu dữ liệu", errors_24h: "Giao di
  * Danh sách cảnh báo đang hiệu lực. ctx: { acts (actionItems), journey, presence (đã lọc theo bộ lọc), feedback, logs, payments, sync, errGroups, approvals, now }.
  * Mỗi cảnh báo: { key, id, title, desc, source, severity, impact: {n, unit}, area, detectedAt, evidence: {cols, rows}, tab }.
  */
-export function buildAlerts({ acts = [], journey = [], presence = [], feedback = [], logs = [], payments = [], sync = null, errGroups = [], approvals = [], now = Date.now() }) {
+export function buildAlerts({ acts = [], journey = [], presence = [], feedback = [], logs = [], payments = [], sync = null, errGroups = [], approvals = [], backup = undefined, now = Date.now() }) {
   const out = [];
   const d1 = journey.filter(e => ms(e.at) > now - DAY);
   for (const a of acts) {
@@ -66,6 +66,8 @@ export function buildAlerts({ acts = [], journey = [], presence = [], feedback =
   // Phê duyệt đang chờ
   const pend = approvals.filter(a => a.status === "pending" && now - ms(a.requestedAt) <= 7 * DAY);
   if (pend.length) out.push({ key: "approvals_pending", title: "Thay đổi chờ phê duyệt", desc: `${pend.length} thay đổi nhạy cảm đang chờ Super Admin phê duyệt.`, source: "Phê duyệt", severity: "medium", impact: { n: pend.length, unit: "yêu cầu" }, area: "Phân quyền & cấu hình", detectedAt: pend.map(a => a.requestedAt).sort()[0], evidence: { cols: ["Mã", "Nội dung", "Người đề nghị", "Lúc"], rows: pend.map(a => [a.id, a.title, a.requestedByEmail, a.requestedAt]) }, tab: "roles" });
+  // Sao lưu: chưa có hoặc quá 7 ngày chưa tải bản sao lưu toàn bộ dữ liệu (backup === undefined: chưa đọc được → không cảnh báo)
+  if (backup !== undefined && (!backup?.lastFullAt || now - ms(backup.lastFullAt) > 7 * DAY)) out.push({ key: "backup_due", title: backup?.lastFullAt ? "Quá 7 ngày chưa sao lưu dữ liệu" : "Chưa sao lưu dữ liệu lần nào", desc: "Firestore chưa có sao lưu tự động. Nếu dữ liệu bị xoá nhầm sẽ không khôi phục được. Tải bản sao lưu toàn bộ ở 5.5 Tài nguyên, chi phí & sao lưu.", source: "Hạ tầng", severity: backup?.lastFullAt ? "medium" : "high", impact: { n: 1, unit: "toàn hệ thống" }, area: "Dữ liệu", detectedAt: backup?.lastFullAt || null, evidence: { cols: ["Nội dung", "Giá trị"], rows: [["Lần sao lưu toàn bộ gần nhất", backup?.lastFullAt || "Chưa có"], ["Sao lưu tự động Google Cloud", "Chưa bật (cần gói Blaze)"]] }, tab: "resources" });
   return out.map(a => ({ ...a, id: alertId(a.key) }));
 }
 

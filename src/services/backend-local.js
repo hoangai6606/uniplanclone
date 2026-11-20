@@ -555,6 +555,15 @@ export const backend = {
     if (!a) throw new Error("Bạn không có quyền quản trị");
     const role = a === true ? "super" : roleOf(a), grants = a === true ? [] : a.grants || [];
     const owner = a === true;
+    if (action === "backup_all") {
+      if (role !== "super") throw new Error("Chỉ Super Admin được tải sao lưu toàn bộ dữ liệu");
+      const { journey, presence, bizEvents, ...rest } = db; // eslint-disable-line no-unused-vars
+      const at = nowIso();
+      const out = { kind: "onta-full-backup", version: 1, at, by: me.email, demo: true, collections: clone(rest) };
+      db.adminDocs ||= {}; db.adminDocs["adminConfig/backup"] = { ...(db.adminDocs["adminConfig/backup"] || {}), lastFullAt: at, lastFullBy: me.email, lastFullSize: JSON.stringify(out).length };
+      db.adminLogs.unshift({ id: uid("log"), adminId: me.id, adminEmail: me.email, targetId: "backup", targetEmail: "Sao lưu toàn bộ dữ liệu", action: "backup_full", detail: "Tải sao lưu toàn bộ (demo)", at }); persist();
+      return out;
+    }
     const log = (targetId, targetEmail, act, detail) => db.adminLogs.unshift({ id: uid("log"), adminId: me.id, adminEmail: me.email, targetId, targetEmail, action: act, detail, role, at: nowIso() });
     const deny = why => { log(id || "", db.users[id]?.email || "", "denied", `Từ chối "${action}" (${ROLES[role].name}): ${why}`); persist(); throw new Error(why); };
     const need = { disable: "disable", enable: "disable", revoke: "disable", setrole: "grant" }[action];

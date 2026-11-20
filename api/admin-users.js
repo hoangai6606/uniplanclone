@@ -134,6 +134,34 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, ...done });
     }
 
+    // Sao lưu toàn bộ dữ liệu nghiệp vụ (chỉ Super Admin). Bỏ dữ liệu phân tích lớn (journey, presence, bizEvents – dựng lại được)
+    // và nội dung nhị phân của tệp (chunks). Có danh sách tài khoản Auth (không có mật khẩu). Ghi Audit Log và thời điểm sao lưu.
+    if (action === "backup_all") {
+      if (role !== "super") return deny("Chỉ Super Admin được tải sao lưu toàn bộ dữ liệu");
+      const SKIP = new Set(["journey", "presence", "bizEvents"]);
+      let docs = 0;
+      const dump = async ref => {
+        const o = {};
+        for (const d of (await ref.get()).docs) {
+          docs++;
+          const sub = {};
+          for (const c of await d.ref.listCollections()) sub[c.id] = c.id === "chunks" ? { skipped: "nội dung tệp (nhị phân)" } : await dump(c);
+          o[d.id] = Object.keys(sub).length ? { data: d.data(), sub } : { data: d.data() };
+        }
+        return o;
+      };
+      const collections = {};
+      for (const col of await db.listCollections()) collections[col.id] = SKIP.has(col.id) ? { skipped: "dữ liệu phân tích – dựng lại được" } : await dump(col);
+      const authUsers = (await listAll()).map(u => ({ uid: u.localId, email: u.email || "", name: u.displayName || "", created: u.createdAt ? new Date(Number(u.createdAt)).toISOString() : "", verified: Boolean(u.emailVerified), disabled: Boolean(u.disabled) }));
+      const at = new Date().toISOString();
+      const text = JSON.stringify({ kind: "onta-full-backup", version: 1, at, by: caller.email, collections, authUsers }, (k, v) => (v && typeof v === "object" && typeof v.toDate === "function" ? v.toDate().toISOString() : v));
+      if (text.length > 4200000) return res.status(413).json({ error: `Bản sao lưu ${Math.round(text.length / 1048576)} MB vượt giới hạn tải về của máy chủ – cần sao lưu tự động của Google Cloud (gói Blaze)` });
+      await db.collection("adminConfig").doc("backup").set({ lastFullAt: at, lastFullBy: caller.email, lastFullSize: text.length, lastFullDocs: docs }, { merge: true });
+      await log("backup", "Sao lưu toàn bộ dữ liệu", "backup_full", `Tải sao lưu toàn bộ: ${docs} bản ghi, ${authUsers.length} tài khoản, ${Math.round(text.length / 1024)} KB`);
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.status(200).send(text);
+    }
+
     // Sự kiện nghiệp vụ: dựng từ dữ liệu thật (tài khoản, nhóm, việc, bàn giao, duyệt, Rescue) – chạy lại không sinh trùng.
     if (action === "bizsync") {
       const users = (await listAll()).map(u => ({ uid: u.localId, email: u.email || "", createdAt: u.createdAt ? new Date(Number(u.createdAt)).toISOString() : "" }));

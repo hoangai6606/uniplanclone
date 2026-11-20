@@ -23,10 +23,12 @@ export function ActionCenterV5({ acts, journey, presence, feedback, logs, paymen
   const [at, setAt] = useState(Date.now());
   const { list: approvals } = useApprovals();
   const [admins, setAdmins] = useState([]);
+  const [backup, setBackup] = useState(undefined);
+  useEffect(() => { backend.adminGetDoc?.("adminConfig", "backup").then(d => setBackup(d || null), () => setBackup(undefined)); }, [backend]);
   const load = () => backend.adminGetActions?.().then(s => { setStates(s || {}); setAt(Date.now()); }, () => setStates({}));
   useEffect(() => { load(); if (["super", "ops"].includes(adminRole)) backend.adminUserAction?.("admins").then(r => setAdmins((r.admins || []).map(a => a.email).filter(Boolean)), () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const now = at;
-  const alerts = useMemo(() => buildAlerts({ acts, journey, presence, feedback, logs, payments, sync, errGroups, approvals, now }), [acts, journey, presence, feedback, logs, payments, sync, errGroups, approvals, now]);
+  const alerts = useMemo(() => buildAlerts({ acts, journey, presence, feedback, logs, payments, sync, errGroups, approvals, backup, now }), [acts, journey, presence, feedback, logs, payments, sync, errGroups, approvals, backup, now]);
   const live = useMemo(() => withState(alerts, states || {}, now), [alerts, states, now]);
   const closed = useMemo(() => closedFromStates(states || {}, new Set(alerts.map(a => a.key)), now), [states, alerts, now]);
   const all = [...live, ...closed];

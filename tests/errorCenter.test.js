@@ -47,3 +47,15 @@ test("Lỗi do trình duyệt Zalo / Facebook chèn mã → 'Ngoài ONTA': P3, k
   const row = vs.versions.find(v => v.v === "261118-0827");
   assert.equal(row.errSessions, 1); // chỉ phiên có lỗi của chính ONTA
 });
+
+test("Sai mật khẩu / lỗi Zalo không phải sự cố đang mở của ONTA; cảnh báo sao lưu khi quá 7 ngày", async () => {
+  const { groupErrors } = await import("../src/lib/errorCenter.js");
+  const { buildAlerts } = await import("../src/lib/alerts.js");
+  const now = Date.parse("2026-11-19T10:00:00Z");
+  const g = groupErrors([{ e: "login_fail", sid: "a", at: "2026-11-19T09:00:00Z", err: "auth/wrong-password" }, { e: "js_error", sid: "b", at: "2026-11-19T09:00:00Z", meta: "zaloJSV2 is not defined", err: ":0" }], now);
+  assert.ok(g.every(x => x.userErr || x.external));
+  assert.ok(buildAlerts({ backup: null, now }).some(a => a.key === "backup_due"));
+  assert.ok(buildAlerts({ backup: { lastFullAt: "2026-11-01T00:00:00Z" }, now }).some(a => a.key === "backup_due"));
+  assert.ok(!buildAlerts({ backup: { lastFullAt: "2026-11-18T00:00:00Z" }, now }).some(a => a.key === "backup_due"));
+  assert.ok(!buildAlerts({ now }).some(a => a.key === "backup_due")); // chưa đọc được thông tin sao lưu → không cảnh báo bừa
+});

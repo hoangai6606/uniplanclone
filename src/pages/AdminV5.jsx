@@ -506,6 +506,17 @@ export function ResourcesCenter({ users = [], groups = [], journey = [], biz = [
     } catch (e) { notify(`Sao lưu thất bại: ${e.message}`, "error"); await backend.adminSetDoc("adminConfig", "backup", { lastFailAt: new Date().toISOString(), lastError: String(e.message).slice(0, 200) }).catch(() => {}); }
     finally { setBusy(false); }
   };
+  const fullBackup = async () => {
+    if (!window.confirm("Tải bản sao lưu TOÀN BỘ dữ liệu (tài khoản, nhóm, việc, workspace, gói, thanh toán, cấu hình…)?\nTệp chứa dữ liệu cá nhân của người dùng – lưu nơi an toàn, không gửi cho người khác.")) return;
+    setBusy(true);
+    try {
+      const data = await backend.adminUserAction("backup_all", "");
+      const text = JSON.stringify(data, null, 1);
+      downloadFile(`onta-full-backup-${todayStr()}.json`, text, "application/json");
+      setBk(await backend.adminGetDoc("adminConfig", "backup").catch(() => bk) || bk);
+      notify("Đã tải bản sao lưu toàn bộ dữ liệu về máy", "success");
+    } catch (e) { notify(`Sao lưu thất bại: ${e.message}`, "error"); } finally { setBusy(false); }
+  };
   const restore = async file => {
     if (!file) return;
     try {
@@ -540,12 +551,14 @@ export function ResourcesCenter({ users = [], groups = [], journey = [], biz = [
       </section>
       <section className="cc-card"><h3>Sao lưu</h3>
         <div className="ad-table-w"><table className="ad-table"><tbody>
-          <tr><td>Toàn bộ Firestore</td><td><span className="cc-sev warn">Chưa cấu hình sao lưu tự động</span> – cần bật Point-in-time recovery / lịch export trong Google Cloud (gói trả phí).</td></tr>
+          <tr><td>Toàn bộ dữ liệu (tải thủ công)</td><td>{bk?.lastFullAt ? <><span className={`cc-sev ${Date.now() - Date.parse(bk.lastFullAt) > 7 * DAY ? "warn" : "ok"}`}>{Date.now() - Date.parse(bk.lastFullAt) > 7 * DAY ? "Đã quá 7 ngày" : "Thành công"}</span> lúc {formatDateTime(bk.lastFullAt)} bởi {bk.lastFullBy} · {Math.round((bk.lastFullSize || 0) / 1024)} KB{bk.lastFullDocs ? ` · ${bk.lastFullDocs} bản ghi` : ""}</> : <span className="cc-sev warn">Chưa sao lưu lần nào</span>} <small className="cc-sub">Gồm tài khoản, nhóm, việc, workspace, gói, thanh toán, cấu hình, nhật ký. Không gồm dữ liệu phân tích (dựng lại được) và nội dung nhị phân của tệp đính kèm. Nên tải ít nhất mỗi tuần.</small></td></tr>
+          <tr><td>Sao lưu tự động (Google Cloud)</td><td><span className="cc-sev info">Chưa bật</span> – cần nâng Firebase lên gói Blaze rồi bật Point-in-time recovery / lịch export. Việc này do chủ tài khoản thanh toán thực hiện trong Google Cloud Console.</td></tr>
           <tr><td>Cấu hình & nội dung CMS</td><td>{bk === undefined ? "Đang tải…" : bk.lastAt ? <><span className="cc-sev ok">Thành công</span> lúc {formatDateTime(bk.lastAt)} bởi {bk.by} · {Math.round((bk.size || 0) / 1024)} KB · phạm vi: {(bk.scope || []).join(", ")}</> : <span className="cc-sev info">Chưa sao lưu lần nào</span>}{bk?.lastFailAt && <small className="cc-sub cc-err">Lần lỗi gần nhất {formatDateTime(bk.lastFailAt)}: {bk.lastError}</small>}</td></tr>
           <tr><td>Chính sách lưu</td><td>Tệp sao lưu tải về máy quản trị viên; Admin lưu lịch sử 20 lần gần nhất. Khôi phục kiểm tra định dạng tệp trước khi ghi.</td></tr>
         </tbody></table></div>
         <div className="cc-actions">
-          <button className="ad-btn primary" disabled={busy || !["super", "ops"].includes(adminRole)} onClick={backup}>{busy ? "Đang xử lý…" : "Sao lưu cấu hình & CMS ngay"}</button>
+          <button className="ad-btn primary" disabled={busy || adminRole !== "super"} onClick={fullBackup} title={adminRole !== "super" ? "Chỉ Super Admin" : ""}>{busy ? "Đang xử lý…" : "⬇ Tải sao lưu toàn bộ dữ liệu"}</button>
+          <button className="ad-btn ghost" disabled={busy || !["super", "ops"].includes(adminRole)} onClick={backup}>Sao lưu cấu hình & CMS</button>
           <label className={`ad-btn ghost ${adminRole !== "super" ? "disabled" : ""}`}>Khôi phục từ tệp…<input type="file" accept="application/json" hidden disabled={adminRole !== "super" || busy} onChange={e => { restore(e.target.files?.[0]); e.target.value = ""; }} /></label>
           <small className="cc-sub">Khôi phục chỉ Super Admin, phải gõ xác nhận và ghi lý do.</small>
         </div>
