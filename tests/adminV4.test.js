@@ -107,7 +107,7 @@ test("Người đăng ký nhưng không làm gì không được tính là kích
   const h = userHealth({ users, journey, biz, now: NOW });
   assert.deepEqual(h.notActivated.map(u => u.id).sort(), ["u2"]); // u3 chưa đủ 7 ngày, u1 & u4 tạo nhóm
   assert.deepEqual(h.inactive30.map(u => u.id).sort(), ["u4"]); // u1 có hoạt động 5 ngày trước
-  assert.deepEqual(dauWauMau(journey, biz, NOW), { dau: 1, wau: 2, mau: 2 });
+  assert.deepEqual(dauWauMau(journey, biz, NOW), { dau: 0, wau: 2, mau: 2 }); // DAU theo ngày lịch: hôm nay (16/11) chưa ai thao tác – hoạt động gần nhất là hôm qua
 });
 test("giữ chân D7 / D30 chỉ tính người đã đủ thời gian quan sát", () => {
   const r = cohortRetention({ users, journey, biz, weeks: 8, now: NOW });

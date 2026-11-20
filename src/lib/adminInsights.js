@@ -4,6 +4,7 @@
 import { PASSIVE, funnel } from "./journey.js";
 import { bizKpis, BIZ_EVENTS } from "./bizMetrics.js";
 import { isExternalError } from "./errorCenter.js";
+import { toDateStr, addDays } from "./date.js";
 
 const DAY = 86400000;
 const iso = t => new Date(t).toISOString();
@@ -181,9 +182,54 @@ export function usageEffect(bk) {
 }
 
 /** DAU / WAU / MAU (UID duy nhất có hoạt động hợp lệ trong 1 / 7 / 30 ngày). Không phải số trực tuyến. */
+/**
+ * Hoạt động theo NGÀY LỊCH (giờ máy admin = giờ Việt Nam, 00:00–23:59): ngày → tập UID có thao tác thật.
+ * Dựng lại từ lịch sử sự kiện đã lưu → xem lại được mọi ngày đã có dữ liệu, không cần chụp ảnh số liệu.
+ */
+export function activityByDay(journey = [], biz = []) {
+  const byDay = new Map();
+  for (const [u, t] of activityLog(journey, biz)) { const d = toDateStr(new Date(t)); if (!byDay.has(d)) byDay.set(d, new Set()); byDay.get(d).add(u); }
+  return byDay;
+}
+/** DAU / WAU / MAU tại một ngày: DAU = có thao tác trong ngày đó; WAU = 7 ngày kết thúc ngày đó; MAU = 30 ngày. */
+export function dauWauMauOn(byDay, day) {
+  const uni = n => { const s2 = new Set(); for (let i = 0; i < n; i++) for (const u of byDay.get(addDays(day, -i)) || []) s2.add(u); return s2; };
+  const d = byDay.get(day) || new Set(), w = uni(7), m = uni(30);
+  return { day, dau: d.size, wau: w.size, mau: m.size, dauIds: [...d], wauIds: [...w], mauIds: [...m] };
+}
+/** DAU / WAU / MAU của HÔM NAY (ngày lịch, tính tới hiện tại). */
 export function dauWauMau(journey, biz, now = Date.now()) {
-  const log = activityLog(journey, biz);
-  return { dau: activeIn(log, now - DAY, now + 1).size, wau: activeIn(log, now - 7 * DAY, now + 1).size, mau: activeIn(log, now - 30 * DAY, now + 1).size };
+  const r = dauWauMauOn(activityByDay(journey, biz), toDateStr(new Date(now)));
+  return { dau: r.dau, wau: r.wau, mau: r.mau };
+}
+/** Lịch sử theo ngày: [{ day, dau, wau, mau, dauIds }] cho "days" ngày, kết thúc ở ngày "to". */
+export function activityHistory(journey = [], biz = [], { to = toDateStr(), days = 30 } = {}) {
+  const byDay = activityByDay(journey, biz);
+  return [...Array(days)].map((_, i) => dauWauMauOn(byDay, addDays(to, i - days + 1)));
+}
+/**
+ * Giữ chân D1 thật theo từng ngày bắt đầu (cohort theo ngày).
+ * basis "first_active": ngày đầu tiên người đó có thao tác thật · basis "signup": ngày tạo tài khoản.
+ * Quay lại D1 = có thao tác thật vào NGÀY LỊCH tiếp theo. Ngày tiếp theo chưa kết thúc → "đang đo" (chưa tính vào tỷ lệ chung).
+ * → { rows: [{ day, n, back, rate, state: "done"|"measuring"|"future", ids, backIds }], total: { n, back, rate } }
+ */
+export function d1Cohorts({ journey = [], biz = [], users = [], basis = "first_active", today = toDateStr(), days = 30 } = {}) {
+  const byDay = activityByDay(journey, biz);
+  const start = {};
+  if (basis === "signup") { for (const u of users) if (u.createdAt) start[u.id] = toDateStr(new Date(u.createdAt)); }
+  else for (const [d, set] of [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0]))) for (const u of set) if (!start[u]) start[u] = d;
+  const groups = {};
+  for (const [u, d] of Object.entries(start)) if (d >= addDays(today, -days)) (groups[d] ||= []).push(u);
+  const rows = Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0])).map(([day, ids]) => {
+    const next = addDays(day, 1);
+    const act = byDay.get(next) || new Set();
+    const backIds = ids.filter(u => act.has(u));
+    const state = next > today ? "future" : next === today ? "measuring" : "done";
+    return { day, n: ids.length, back: backIds.length, rate: state === "future" ? null : Math.round((backIds.length / ids.length) * 1000) / 10, state, ids, backIds };
+  });
+  const done = rows.filter(r => r.state === "done");
+  const n = done.reduce((s2, r) => s2 + r.n, 0), back = done.reduce((s2, r) => s2 + r.back, 0);
+  return { rows, total: { n, back, rate: n ? Math.round((back / n) * 1000) / 10 : null, cohorts: done.length } };
 }
 
 /** Biểu đồ 1 – người hoạt động và đăng ký mới theo ngày (90 ngày → theo tuần). */

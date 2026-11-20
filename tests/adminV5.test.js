@@ -191,3 +191,24 @@ test("Biểu đồ tăng trưởng theo ngày lịch: điểm cuối là hôm na
   assert.equal(s[29].active, 1);
   assert.equal(s[28].active, 0);
 });
+
+test("Xem lại DAU / WAU / MAU ngày bất kỳ (ngày lịch giờ VN) và D1 thật theo từng ngày bắt đầu", async () => {
+  const { activityHistory, d1Cohorts, activityByDay, dauWauMauOn } = await import("../src/lib/adminInsights.js");
+  const L = (d, h) => new Date(2026, 10, d, h, 0).toISOString(); // giờ địa phương
+  const j = [
+    { e: "click", uid: "a", sid: "1", at: L(18, 9) }, { e: "click", uid: "b", sid: "2", at: L(18, 23) },
+    { e: "click", uid: "a", sid: "3", at: L(19, 8) },                      // a quay lại D1, b không
+    { e: "click", uid: "c", sid: "4", at: L(19, 10) }, { e: "click", uid: "c", sid: "5", at: L(20, 7) }, // c bắt đầu 19, quay lại 20
+    { e: "page", uid: "d", sid: "6", at: L(19, 11) }                       // chỉ mở trang → không tính
+  ];
+  const byDay = activityByDay(j, []);
+  assert.deepEqual([dauWauMauOn(byDay, "2026-11-19").dau, dauWauMauOn(byDay, "2026-11-19").wau], [2, 3]);
+  const h = activityHistory(j, [], { to: "2026-11-20", days: 3 });
+  assert.deepEqual(h.map(x => [x.day, x.dau]), [["2026-11-18", 2], ["2026-11-19", 2], ["2026-11-20", 1]]);
+  const r = d1Cohorts({ journey: j, biz: [], today: "2026-11-21" });
+  const by = Object.fromEntries(r.rows.map(x => [x.day, x]));
+  assert.deepEqual([by["2026-11-18"].n, by["2026-11-18"].back, by["2026-11-18"].rate], [2, 1, 50]);
+  assert.deepEqual([by["2026-11-19"].n, by["2026-11-19"].back], [1, 1]);
+  assert.equal(r.total.rate, 66.7);
+  assert.equal(d1Cohorts({ journey: j, biz: [], today: "2026-11-20" }).rows.find(x => x.day === "2026-11-19").state, "measuring"); // ngày 20 chưa hết
+});

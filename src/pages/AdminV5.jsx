@@ -2,6 +2,7 @@
 // · 04.1 Người dùng & tăng trưởng · 04.6 Phân tích workspace · 04.7 Doanh thu & báo cáo · 05.3 Thông báo & email · 05.5 Tài nguyên, chi phí & sao lưu
 // · 06.1 Phân quyền Admin + phê duyệt · 06.2 Trung tâm bảo mật · 06.3 Nhật ký kiểm toán · 06.4 Vòng đời dữ liệu & yêu cầu dữ liệu
 // · Hiệu quả vận hành Admin · Chuông thông báo & hồ sơ quản trị viên. Chỉ dữ liệu thật; chưa có nguồn → nói rõ "Chưa đo".
+import { ActivityHistory } from "./AdminHistory.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { formatDateTime, todayStr } from "../lib/date.js";
@@ -381,10 +382,11 @@ export function GrowthAnalytics({ users = [], journey = [], biz = [], days, go }
       <div className="v4-stats">
         <Stat label="Tổng tài khoản" value={users.length} onClick={() => go("users")} sub="Mở danh sách" />
         <Stat label="Đăng ký mới" value={cmp.signups.cur} sub={ch(cmp.signups)} />
-        <Stat label="DAU / WAU / MAU" value={`${dwm.dau} / ${dwm.wau} / ${dwm.mau}`} sub="Người có thao tác thật – không phải số online" />
+        <Stat label="DAU / WAU / MAU (hôm nay)" value={`${dwm.dau} / ${dwm.wau} / ${dwm.mau}`} sub="Theo ngày lịch giờ VN · xem lại ngày khác ở bên dưới" />
         <Stat label="Người kích hoạt" value={cmp.activated.cur} sub={`Lần đầu tự làm nghiệp vụ · ${ch(cmp.activated)}`} />
         <Stat label="Chưa kích hoạt (≥ 7 ngày)" value={uh.notActivated.length} onClick={() => go("users", { f: "not_activated" })} sub="Bấm để xem" warn={uh.notActivated.length > 0} />
       </div>
+      <ActivityHistory users={users} journey={journey} biz={biz} go={go} />
       <section className="cc-card"><h3>Đăng ký mới & người kích hoạt theo ngày</h3>{s.some(d => d.signups || d.activated) ? <Chart data={s} keys={[{ key: "signups", label: "Đăng ký mới", color: "#0f766e" }, { key: "activated", label: "Kích hoạt (lần đầu làm nghiệp vụ)", color: "#f59e0b" }]} type="bar" /> : <p className="cc-nodata">Chưa có đăng ký trong kỳ.</p>}</section>
       <section className="cc-card"><h3>Người truy cập so với người tương tác</h3>{s.some(d => d.visitors) ? <Chart data={s} keys={[{ key: "visitors", label: "Người truy cập (đã đăng nhập)", color: "#94a3b8" }, { key: "active", label: "Người có thao tác thật", color: "#2563eb" }]} /> : <p className="cc-nodata">Chưa có lượt truy cập trong kỳ.</p>}</section>
       <section className="cc-card"><h3>Người mới và người quay lại</h3>{s.some(d => d.active) ? <Chart data={s} keys={[{ key: "newUsers", label: "Lần đầu có thao tác", color: "#16a34a" }, { key: "returning", label: "Quay lại", color: "#7c3aed" }]} type="bar" /> : <p className="cc-nodata">Chưa có thao tác trong kỳ.</p>}</section>

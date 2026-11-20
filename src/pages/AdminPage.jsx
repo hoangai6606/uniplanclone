@@ -15,6 +15,7 @@ import { TrackingSelfTest, UsageProgress, ExecOverview, LiveMonitor, ActionCente
 import { SessionsCenter, WorkspacesCenter, TicketsCenter, GrowthAnalytics, WorkspaceAnalytics, RevenueReports, NotifyCenter, ResourcesCenter, RolesCenter, SecurityHub, AuditLog, DataGovernance, AdminOpsPanel, ApprovalsPanel, AdminBell, AdminProfile, EduQualityPanel } from "./AdminV5.jsx";
 import { CmsCenter, MediaLibrary } from "./AdminCMS.jsx";
 import { Dashboard } from "./AdminDash.jsx";
+import { ActivityHistory } from "./AdminHistory.jsx";
 import { LiveMonitorV5, LIVE_WINDOWS } from "./AdminLive.jsx";
 import { ActionCenterV5 } from "./AdminActions.jsx";
 import { Ic, NAV_ICON, GROUP_ICON } from "./AdminIcons.jsx";
@@ -503,6 +504,7 @@ export default function AdminPage() {
             {tab === "behavior" && <BehaviorSection events={ev} groupEvents={gEv} days={days} setDays={setRange} />}
             {tab === "journey" && <><div className="cc-h"><div><h1>Hành trình & phễu</h1><p>Mỗi người đã đi tới đâu, bao nhiêu người tới từng mốc và dừng lại ở đâu.</p></div></div><div className="v4"><UsageProgress users={usersSeg} journey={ev} biz={bizSeg} days={days} go={go} /></div><h2 className="cc-h2">Phễu chi tiết theo từng hành trình</h2><JourneySection events={ev} users={usersSeg} days={days} setDays={setRange} /></>}
             {tab === "features" && <><FeaturesSection journey={ev} biz={bizSeg} days={days} setDays={setRange} /><div className="v4"><EduQualityPanel journey={ev} biz={bizSeg} days={days} /></div></>}
+            {tab === "retention" && <div className="v4"><ActivityHistory users={usersSeg} journey={ev} biz={bizSeg} go={go} masked={adminRole === "analyst"} showHistory={false} /></div>}
             {tab === "retention" && <RetentionSection users={usersSeg} journey={ev} biz={bizSeg} groups={groupsSeg} groupEvents={gEv} go={go} masked={adminRole === "analyst"} />}
             {tab === "ws_analytics" && <WorkspaceAnalytics groups={groupsSeg} biz={bizSeg} plans={data.plans} days={days} testGroups={segm.test} />}
             {tab === "reports" && <RevenueReports groups={data.groups} plans={data.plans} orders={orders} payments={payments} canRevenue={canRevenue} payEnabled={Boolean(isPaymentEnabled)} users={usersSeg} journey={ev} />}

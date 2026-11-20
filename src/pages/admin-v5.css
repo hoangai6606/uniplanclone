@@ -120,3 +120,11 @@
 .ip-faq { margin-bottom: 8px; padding: 10px 14px; border: 1px solid #e3e8f2; border-radius: 12px; background: #fff; }
 .ip-faq summary { font-weight: 700; cursor: pointer; }
 .ip-img { display: block; max-width: 100%; margin: 12px 0; border-radius: 12px; }
+
+/* Lịch sử DAU / WAU / MAU + D1 */
+.ah-pick { display: flex; gap: 6px; align-items: center; } .ah-pick input { padding: 5px 8px; border: 1px solid #d6dbe6; border-radius: 8px; font: inherit; }
+.ah .v4-stat em { font-style: normal; font-size: 12px; font-weight: 700; } .ah .v4-stat em.good { color: #16a34a; } .ah .v4-stat em.bad { color: #dc2626; } .ah .v4-stat em.na { color: #64748b; font-weight: 500; }
+.ah-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; } .ah-people button { padding: 4px 10px; border: 1px solid #d6dbe6; border-radius: 999px; background: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
+.ah-people button.ok { color: #15803d; border-color: #86efac; background: #f0fdf4; } .ah-people button.no { color: #64748b; }
+.ah tr.on td { background: #e7f6f2; }
+.ah .v4-stat em { background: none !important; padding: 0 !important; border: 0 !important; }
