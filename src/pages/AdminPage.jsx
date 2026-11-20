@@ -266,7 +266,7 @@ export default function AdminPage() {
   const svc = useServiceHealth();
   const [errStates, setErrStates] = useState({});
   const [days, setDays] = useState(30);
-  const [liveWin, setLiveWin] = useState(60);
+  const [liveWin, setLiveWin] = useState(43200);
   const [customFrom, setCustomFrom] = useState("");
   const [compare, setCompare] = useState("prev");
   const [env, setEnv] = useState("prod");
@@ -473,7 +473,7 @@ export default function AdminPage() {
                 onSync={resync} syncing={syncing} go={go} stats={stats} effectivePlan={effectivePlan} payEnabled={Boolean(isPaymentEnabled)} canRevenue={canRevenue} acts={acts} srcErr={srcErr} masked={adminRole === "analyst"}
                 compare={compare} dataStart={dataStart} errGroups={errGroups} errStates={errStates} />
             )}
-            {tab === "live" && <LiveMonitorV5 presence={presence} keepSession={keepSession} users={users} go={go} win={liveWin} masked={adminRole === "analyst"} loadErr={srcErr.presence || ""} seg={seg} />}
+            {tab === "live" && <LiveMonitorV5 presence={presence} journey={(() => { const seen = new Set(); return [...stream, ...(journey || [])].filter(e => { const k2 = e.id || `${e.sid}|${e.at}|${e.e}`; if (seen.has(k2)) return false; seen.add(k2); return keepJourney(e); }); })()} keepSession={keepSession} users={users} go={go} win={liveWin} masked={adminRole === "analyst"} loadErr={srcErr.presence || ""} seg={seg} />}
             {tab === "actions" && <><ActionCenterV5 acts={acts} journey={ev} presence={presence.filter(keepSession)} feedback={feedback} logs={logs || []} payments={canRevenue ? payments : []} sync={analytics.lastSync} errGroups={errGroups} go={go} canEdit={["super", "ops", "support"].includes(adminRole)} /><div className="v4"><h2 className="cc-h2">Hiệu quả vận hành của đội Admin</h2><AdminOpsPanel errors={errGroups} states={errStates} feedback={feedback} go={go} /><ApprovalsPanel compact /></div></>}
 
             {tab === "users" && <UsersCenter users={usersSeg} groups={data.groups} plans={data.plans} events={ev} biz={bizSeg} presence={presence} feedback={feedback} logs={logs || []} internal={segm.internal} me={user} initial={query.u || ""} initialFilter={query.f || "all"} key={query.f || "all"} analytics={analytics} onSaveAnalytics={saveAnalytics} reloadLogs={loadLogs} />}
