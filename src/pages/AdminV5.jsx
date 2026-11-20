@@ -5,14 +5,14 @@
 import { ActivityHistory } from "./AdminHistory.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { formatDateTime, todayStr } from "../lib/date.js";
+import { formatDateTime, todayStr, toDateStr, addDays } from "../lib/date.js";
 import { downloadFile } from "../lib/utils.js";
 import { Chart } from "./AdminCenter.jsx";
 import { FEEDBACK_TYPES } from "../components/Feedback.jsx";
 import { ROLES, MATRIX, ROLE_IDS, GRANTABLE, CAPS, cellLabel, can } from "../lib/adminRoles.js";
 import { DEVICE, AREAS } from "../lib/live.js";
 import { loginStats, sessionRows, sessionAnomalies, workspaceRows, lifecycleFunnel, newWorkspacesByWeek, WS_LIFECYCLE, WS_ACTIVITY, growthSeries, growthCompare, adminOpsMetrics, APPROVAL_KINDS, APPROVAL_STATUS, LARGE_EXPORT, canApprove, approvalExpired, DATA_LIFECYCLE, LIFECYCLE_MODE, DATA_REQ_STEPS, ticketCode, TICKET_STATUS, ticketOverdue, ENVS } from "../lib/adminV5.js";
-import { cohortRetention, dauWauMau, userHealth, finance } from "../lib/adminInsights.js";
+import { cohortRetention, dauWauMau, userHealth, finance, activityByDay, dauWauMauOn } from "../lib/adminInsights.js";
 import { effectivePlan } from "../lib/plans.js";
 import { CMS_KEYS } from "../lib/cms.js";
 
@@ -376,15 +376,27 @@ export function GrowthAnalytics({ users = [], journey = [], biz = [], days, go }
   const coh = useMemo(() => cohortRetention({ journey, biz, users, weeks: 8, now }), [journey, biz, users]); // eslint-disable-line react-hooks/exhaustive-deps
   const uh = useMemo(() => userHealth({ users, journey, biz, now }), [users, journey, biz]); // eslint-disable-line react-hooks/exhaustive-deps
   const ch = c => (c.change == null ? "kỳ trước chưa có" : `${c.change > 0 ? "+" : ""}${String(c.change).replace(".", ",")}% so với nửa kỳ trước`);
+  // Số theo KỲ đang chọn (Hôm nay / 7 / 30 / 90 ngày) – tính theo ngày lịch giờ VN, so với kỳ liền trước cùng độ dài
+  const today = todayStr(), span = Math.max(1, Math.round(days));
+  const byDay = useMemo(() => activityByDay(journey, biz), [journey, biz]);
+  const uniq = (end, n) => { const set = new Set(); for (let i = 0; i < n; i++) for (const u of byDay.get(addDays(end, -i)) || []) set.add(u); return set; };
+  const startP = addDays(today, -(span - 1)), startPrev = addDays(startP, -span);
+  const activeP = uniq(today, span).size, activePrev = uniq(addDays(startP, -1), span).size;
+  const dayOf = u => (u.createdAt ? toDateStr(new Date(u.createdAt)) : "");
+  const signP = users.filter(u => dayOf(u) >= startP).length, signPrev = users.filter(u => dayOf(u) >= startPrev && dayOf(u) < startP).length;
+  const yest = dauWauMauOn(byDay, addDays(today, -1));
+  const fmtD = d => d.split("-").reverse().slice(0, 2).join("/");
+  const periodLbl = span === 1 ? `hôm nay ${fmtD(today)} (từ 0:00)` : `${span} ngày (${fmtD(startP)}–${fmtD(today)})`;
+  const vs = (a, b) => (b ? `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 1000) / 10}% so với ${span === 1 ? "hôm qua" : `${span} ngày trước đó`} (${b})` : a ? `${span === 1 ? "hôm qua" : "kỳ trước"}: 0` : `${span === 1 ? "hôm qua" : "kỳ trước"} cũng 0`);
   return (
     <div className="v4">
       <H title="Người dùng & tăng trưởng" sub={`KPI → Xu hướng → So sánh → Bảng nguồn · ${days} ngày. Đăng ký không đồng nghĩa hoạt động; truy cập không đồng nghĩa tương tác.`} />
       <div className="v4-stats">
-        <Stat label="Tổng tài khoản" value={users.length} onClick={() => go("users")} sub="Mở danh sách" />
-        <Stat label="Đăng ký mới" value={cmp.signups.cur} sub={ch(cmp.signups)} />
-        <Stat label="DAU / WAU / MAU (hôm nay)" value={`${dwm.dau} / ${dwm.wau} / ${dwm.mau}`} sub="Theo ngày lịch giờ VN · xem lại ngày khác ở bên dưới" />
-        <Stat label="Người kích hoạt" value={cmp.activated.cur} sub={`Lần đầu tự làm nghiệp vụ · ${ch(cmp.activated)}`} />
-        <Stat label="Chưa kích hoạt (≥ 7 ngày)" value={uh.notActivated.length} onClick={() => go("users", { f: "not_activated" })} sub="Bấm để xem" warn={uh.notActivated.length > 0} />
+        <Stat label={`Người hoạt động · ${periodLbl}`} value={activeP} sub={`Có thao tác thật · ${vs(activeP, activePrev)}`} />
+        <Stat label={`Đăng ký mới · ${periodLbl}`} value={signP} sub={vs(signP, signPrev)} />
+        <Stat label="DAU hôm nay (từ 0:00)" value={dwm.dau} sub={`${dwm.dau === 0 ? "Chưa ai thao tác từ 0:00 hôm nay · " : ""}Hôm qua ${fmtD(yest.day)}: ${yest.dau} · WAU ${dwm.wau} · MAU ${dwm.mau} (không theo kỳ)`} />
+        <Stat label="Tổng tài khoản" value={users.length} onClick={() => go("users")} sub="Lũy kế – không theo kỳ · bấm để mở danh sách" />
+        <Stat label="Chưa kích hoạt (≥ 7 ngày)" value={uh.notActivated.length} onClick={() => go("users", { f: "not_activated" })} sub="Tính tới hiện tại – không theo kỳ · bấm để xem" warn={uh.notActivated.length > 0} />
       </div>
       <ActivityHistory users={users} journey={journey} biz={biz} go={go} />
       <section className="cc-card"><h3>Đăng ký mới & người kích hoạt theo ngày</h3>{s.some(d => d.signups || d.activated) ? <Chart data={s} keys={[{ key: "signups", label: "Đăng ký mới", color: "#0f766e" }, { key: "activated", label: "Kích hoạt (lần đầu làm nghiệp vụ)", color: "#f59e0b" }]} type="bar" /> : <p className="cc-nodata">Chưa có đăng ký trong kỳ.</p>}</section>
