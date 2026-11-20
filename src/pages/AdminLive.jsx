@@ -45,7 +45,7 @@ function Donut({ parts, total }) {
   );
 }
 
-export function LiveMonitorV5({ presence, keepSession, users = [], go, win = 60, masked }) {
+export function LiveMonitorV5({ presence, keepSession, users = [], go, win = 60, masked, loadErr = "", seg = "real" }) {
   const { backend, user, notify } = useApp();
   const [auto, setAuto] = useState(true);
   // Bật tự động: dữ liệu phiên cập nhật ngay khi Firebase báo về (thời gian thực) và đồng hồ tính lại mỗi 60 giây.
@@ -130,6 +130,18 @@ export function LiveMonitorV5({ presence, keepSession, users = [], go, win = 60,
         </div>
       </div>
 
+      {(() => {
+        const raw = snap.rows || [];
+        const internal = raw.length - all.length;
+        const last = all[0]?.lastAt;
+        return (
+          <div className={`lv-conn ${loadErr ? "bad" : "ok"}`}>
+            <Ic n={loadErr ? "alert" : "check"} size={16} />
+            {loadErr ? <span><b>Không đọc được dữ liệu phiên:</b> {loadErr}. Số 0 lúc này KHÔNG có nghĩa là không có người dùng.</span>
+              : <span><b>Đã kết nối dữ liệu phiên (heartbeat).</b> 24 giờ qua: <b>{all.length}</b> phiên {seg === "all" ? "" : "người dùng thực"}{last ? ` · gần nhất ${ago(last)} (${formatDateTime(last)})` : " · chưa có phiên nào"}{internal > 0 ? ` · đã loại ${internal} phiên nội bộ / admin – chọn Đối tượng: Tất cả để thấy` : ""}.{!active.length && all.length ? " Hiện không có ai đang mở ONTA – xem tab Lịch sử phiên." : ""}</span>}
+          </div>
+        );
+      })()}
       <div className="lv-cards">
         {card("users", "teal", "Phiên đang hoạt động", active.length, prevAll, sAll, "#14b8a6")}
         {card("user", "blue", "UID đang hoạt động", uidNow, prevUid, sUid, "#3b82f6")}

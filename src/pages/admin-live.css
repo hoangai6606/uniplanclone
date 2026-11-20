@@ -93,3 +93,7 @@
 .lv-pager label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .lv-pager select { width: auto; }
 .lv-tbl .lv-chip, .lv-tbl td .lv-chip { text-transform: none !important; font-variant: normal; }
+
+.lv-conn { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-radius: 10px; font-size: 13px; }
+.lv-conn.ok { color: #14532d; background: #ecfdf5; border: 1px solid #bbf7d0; } .lv-conn.bad { color: #7f1d1d; background: #fef2f2; border: 1px solid #fecaca; }
+.lv-conn .aic { flex: none; margin-top: 1px; }
