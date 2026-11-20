@@ -1,3 +1,4 @@
+import { replyState } from "../lib/nudges.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../context/AppContext.jsx";
@@ -8,7 +9,8 @@ import { downloadFile } from "../lib/utils.js";
 import { dueLabel, todayStr, daysUntil } from "../lib/date.js";
 import { isDone, roleOf, memberName } from "../lib/task.js";
 import { useSeen, markSeen } from "../lib/seen.js";
-import { eduNotices } from "../lib/notices.js";
+import { eduNotices, organizeNotices, TIERS } from "../lib/notices.js";
+import { blockOf } from "../lib/blocking.js";
 import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
@@ -65,7 +67,7 @@ function BottomNav({ items, active }) {
   );
 }
 
-function useNotifications() {
+export function useNotifications() {
   const { user, projects, tasksByProject, joinRequests, analysis, forecasts, myTasks, announcements } = useApp();
   const seenDocs = useSeen(user?.id);
   return useMemo(() => {
@@ -104,15 +106,31 @@ function useNotifications() {
         }));
       }
     }
+    // Phản hồi #4: nhóm trưởng – thành viên chưa phản hồi yêu cầu cập nhật (không kết luận bỏ việc)
+    for (const p of projects) if (roleOf(p, user.id) === "leader") for (const t of tasksByProject[p.id] || []) {
+      const rs = replyState(t);
+      if (rs.state === "no_reply") items.push({ id: `nr:${t.id}:${rs.nudge.id}`, level: "high", taskId: t.id, title: `${memberName(p, t.assigneeId)} chưa phản hồi yêu cầu cập nhật`, meta: `${p.name} · “${t.title}” · chọn bước tiếp theo`, go: `/projects/${p.id}?tab=tasks&task=${t.id}` });
+    }
+    // Người làm đầu vào: có bạn đang chờ phần của mình để làm tiếp
+    for (const p of projects) for (const t of tasksByProject[p.id] || []) {
+      const b = blockOf(t.id);
+      if (!b?.blocked || b.level === "none" || t.blockNote?.state === "can_work" || t.assigneeId === user.id) continue;
+      for (const w of b.waiting) if (w.state === "todo" && (tasksByProject[p.id] || []).find(x => x.id === w.id)?.assigneeId === user.id) items.push({
+        id: `dep:${w.id}:${t.id}`, level: "high", taskId: w.id, title: `${memberName(p, t.assigneeId)} đang chờ phần “${w.title}” của bạn`,
+        meta: `${p.name} · bàn giao phần tối thiểu để bạn ấy làm tiếp`, go: `/projects/${p.id}?tab=tasks&task=${w.id}`
+      });
+    }
     myTasks.filter(t => !isDone(t) && t.status !== "submitted" && daysUntil(t.dueDate) <= 1).forEach(t => items.push({
-      id: `due:${t.id}`, level: daysUntil(t.dueDate) < 0 ? "high" : "medium",
+      id: `due:${t.id}`, overdue: daysUntil(t.dueDate) < 0, level: daysUntil(t.dueDate) < 0 ? "high" : "medium",
       title: `${t.title} – ${dueLabel(t.dueDate)}`, meta: t.projectName,
       go: t.kind === "group" ? `/projects/${t.projectId}?tab=tasks&task=${t.id}` : "/tasks"
     }));
     items.push(...eduNotices({ userId: user.id, projects, tasksByProject, joinRequests }).filter(n => !n.seenable || !seenDocs.has(n.id)));
     const seen = new Set();
-    return items.filter(i => (seen.has(i.id) ? false : seen.add(i.id)))
-      .sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.level] - { high: 0, medium: 1, low: 2 }[b.level]));
+    const uniq = items.filter(i => (seen.has(i.id) ? false : seen.add(i.id)));
+    const tasks = {}, blocks = {}, daysLeft = {};
+    for (const p of projects) { for (const t of tasksByProject[p.id] || []) { tasks[t.id] = t; const b = blockOf(t.id); if (b) blocks[t.id] = b; } if (forecasts[p.id]) daysLeft[p.id] = forecasts[p.id].daysLeft ?? 99; }
+    return organizeNotices(uniq, { tasks, blocks, daysLeft });
   }, [user, projects, tasksByProject, joinRequests, analysis, forecasts, myTasks, announcements, seenDocs]);
 }
 
@@ -239,6 +257,7 @@ function NotificationBell() {
   const items = useNotifications();
   const { user } = useApp();
   const seenable = items.filter(i => i.seenable);
+  const need = items.filter(i => i.tier === "urgent" || i.tier === "action").length;
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -252,19 +271,19 @@ function NotificationBell() {
     <div className="dropdown-wrap" ref={ref}>
       <button className="icon-btn" title="Thông báo" aria-label="Thông báo" onClick={() => setOpen(o => !o)}>
         <Glyph name="bell" size={22} stroke={1.8} />
-        {items.length > 0 && <span className="e-bell-n">{items.length > 9 ? "9+" : items.length}</span>}
+        {need > 0 && <span className="e-bell-n" title="Khẩn cấp + cần hành động">{need > 9 ? "9+" : need}</span>}
       </button>
       {open && (
         <div className="dropdown">
           <div className="account-menu-title notif-head">Thông báo ({items.length}){seenable.length > 0 && <button onClick={() => markSeen(user.id, seenable.map(i => i.id))}>Đánh dấu đã xem</button>}</div>
           {items.length === 0 && <div className="empty" style={{ padding: 18 }}>Không có gì cần xử lý. Tuyệt vời!</div>}
           <div className="dropdown-scroll">
-            {[["Cần xử lý", items.filter(i => i.level === "high")], ["Để biết", items.filter(i => i.level !== "high")]].map(([label, list]) => list.length > 0 && (
-              <div key={label}>
-                <div className="notif-group">{label} ({list.length})</div>
+            {TIERS.map(([tier, label]) => [tier, label, items.filter(i => i.tier === tier)]).map(([tier, label, list]) => list.length > 0 && (
+              <div key={tier}>
+                <div className={`notif-group t-${tier}`}>{label} ({list.length})</div>
                 {list.map(i => (
-                  <button key={i.id} className="notif-item" onClick={() => { setOpen(false); if (i.seenable) markSeen(user.id, [i.id]); navigate(i.go); }}>
-                    <span className={`risk-dot ${i.level}`} />
+                  <button key={i.id} className="notif-item" title={i.count > 1 ? i.parts.join("\n") : ""} onClick={() => { setOpen(false); const ids = [i.id, ...(i.digest || []).map(x => x.id)]; const sn = items.filter(x => x.seenable).map(x => x.id); if (i.seenable || i.digest) markSeen(user.id, ids.filter(x => sn.includes(x) || x === i.id)); navigate(i.go); }}>
+                    <span className={`risk-dot t-${tier}`} />
                     <span>
                       <span className="notif-title">{i.title}</span>
                       <span className="notif-meta">{i.meta}</span>

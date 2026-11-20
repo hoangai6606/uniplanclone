@@ -1,4 +1,6 @@
+import { replyState, handoverPackage } from "../lib/nudges.js";
 import { useEffect, useRef, useState } from "react";
+import { inputBlock, dueStatus, BLOCK_CONFIRM, LEADER_DECISIONS } from "../lib/blocking.js";
 import RescuePanel from "./RescuePanel.jsx";
 import { EvidenceBlock } from "./Evidence.jsx";
 import { HandoverSheet } from "./RescueCenter.jsx";
@@ -15,6 +17,7 @@ import { ScoreRing, NudgeButton, NudgeHistory, CheckInPanel, Checklist } from ".
 import { useDraft } from "../lib/draft.js";
 import { canUse } from "../lib/plans.js";
 import { navigate } from "../lib/router.js";
+import { copyText } from "../lib/utils.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { ReviewNotes } from "./Delivery.jsx";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
@@ -62,7 +65,7 @@ export function HandoffTimeline({ project, task }) {
 }
 
 export default function TaskDetail({ project, task, onClose, checkin = false, stuck = false }) {
-  const { user, actions, tasksByProject, openModal, closeModal, forecasts, backend } = useApp();
+  const { user, actions, tasksByProject, openModal, closeModal, forecasts, backend, notify } = useApp();
   const plan = useGroupPlan("project", project.id);
   const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}&desk=1`); };
   // Tài liệu chung: việc này là một phần trong tài liệu của nhóm
@@ -100,6 +103,12 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
   const allTasks = tasksByProject[project.id] || [];
   const deps = (task.dependsOn || []).map(id => allTasks.find(t => t.id === id)).filter(Boolean);
   const blockedBy = allTasks.filter(t => (t.dependsOn || []).includes(task.id));
+  const block = inputBlock(task, allTasks);
+  const rs = replyState(task);
+  const [showPkg, setShowPkg] = useState(false);
+  const pkg = handoverPackage(task, { materials: (project.materials || []).filter(m => m.taskId === task.id) });
+  const due = dueStatus(task, block.note?.state === "can_work" ? null : block, undefined, id => memberName(project, id));
+  const saveBlock = (patch, log, toast) => actions.updateTask(project, task, { blockNote: { ...(task.blockNote || {}), ...patch } }, log, toast);
 
   const act = async fn => {
     setBusy(true);
@@ -168,7 +177,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
     <div className="task-detail">
       <div className="td-head">
         <span><StatusBadge task={task} /><PriorityBadge priority={task.priority} /></span>
-        <small>Phụ trách: <b>{ownerName}</b> · Hạn {formatDate(task.dueDate)}{!isDone(task) ? ` (${dueLabel(task.dueDate)})` : ""}</small>
+        <small>Phụ trách: <b>{ownerName}</b> · Hạn gốc {formatDate(task.dueDate)}{!isDone(task) ? ` (${due.text})` : ""}{due.chip && <span className={`chip chip-block ${due.tone}`}>{due.chip}</span>}</small>
       </div>
 
       <ol className="td-flow" aria-label="Quy trình làm bài">
@@ -279,9 +288,47 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
               {deps.map(d => <span key={d.id} className={`chip ${isDone(d) ? "chip-ok" : "chip-wait"}`}>{isDone(d) ? "✓" : "…"} {d.title} · {memberName(project, d.assigneeId)}</span>)}
             </div>
           )}
+          {due.chip && block.note?.state !== "can_work" && (
+            <div className="block-box">
+              <p><b>{due.chip}</b> · Hạn gốc {formatDate(task.dueDate)}{block.overdueDays ? ` · Chậm so với kế hoạch: ${block.overdueDays} ngày` : ""}{block.level === "risk" ? " · đầu vào đã quá hạn, việc này chưa tới hạn" : ""}</p>
+              {due.detail && <p>{due.detail}</p>}
+              <p className="td-muted">ONTA không tính đây là trễ hạn do {ownerName}. Hạn gốc giữ nguyên; nguyên nhân cần thành viên phản hồi và nhóm trưởng xác nhận.</p>
+              {block.note?.state && <p>Phản hồi của {ownerName}: <b>{BLOCK_CONFIRM.find(c => c.id === block.note.state)?.label}</b>{block.note.text ? ` – “${block.note.text}”` : ""}</p>}
+              {block.note?.leader && <p>Nhóm trưởng xác nhận: <b>{LEADER_DECISIONS.find(c => c.id === block.note.leader.decision)?.label}</b></p>}
+              {canWork && !isDone(task) && !block.note?.state && (
+                <div className="block-acts"><small>Bạn xác nhận tình trạng:</small>{BLOCK_CONFIRM.map(c => <button key={c.id} className="btn btn-soft btn-small" onClick={() => { const text = c.id === "partial" ? window.prompt("Ghi ngắn phần bạn đã làm được (không bắt buộc):") || "" : ""; saveBlock({ state: c.id, text: text.slice(0, 300), by: user.id, at: new Date().toISOString() }, `xác nhận tình trạng chờ đầu vào của "${task.title}"`, "Đã gửi xác nhận cho nhóm trưởng"); }}>{c.label}</button>)}</div>
+              )}
+              {isLeader && block.note?.state && !block.note?.leader && (
+                <div className="block-acts"><small>Chọn phương án xử lý:</small>{LEADER_DECISIONS.map(c => <button key={c.id} className="btn btn-soft btn-small" onClick={() => saveBlock({ leader: { decision: c.id, by: user.id, at: new Date().toISOString() } }, `xác nhận phương án cho "${task.title}": ${c.label}`, "Đã lưu phương án")}>{c.label}</button>)}</div>
+              )}
+              {isLeader && !block.note?.state && <p className="td-muted">Đang chờ {ownerName} xác nhận tình trạng.</p>}
+            </div>
+          )}
           {blockedBy.length > 0 && (
             <div><span className="dep-label">Việc đang chờ việc này:</span>
               {blockedBy.map(d => <span key={d.id} className="chip">{d.title} · {memberName(project, d.assigneeId)}</span>)}
+            </div>
+          )}
+        </div>
+      )}
+      {isLeader && rs.state === "no_reply" && (
+        <div className="noreply-box">
+          <p><b>{ownerName} chưa phản hồi yêu cầu cập nhật</b> · gửi {formatDateTime(rs.nudge.at)} · hạn phản hồi {formatDateTime(rs.replyBy)}</p>
+          <p className="td-muted">ONTA chưa kết luận {ownerName} bỏ việc: không online hay không cập nhật trên ONTA chưa chắc là không làm. Bạn chọn bước tiếp theo:</p>
+          <div className="block-acts">
+            <button className="btn btn-soft btn-small" onClick={async () => { const ok = await copyText(`Chào ${ownerName}, mình cần biết tình trạng việc "${task.title}" (hạn ${formatDate(task.dueDate)}). Bạn đang làm, bị chặn, cần hỗ trợ hay không thể tiếp tục? Trả lời trên ONTA hoặc nhắn lại mình nhé.`); notify(ok ? "Đã sao chép tin nhắn – gửi qua Zalo / điện thoại" : "Không sao chép được", ok ? "success" : "error"); }}>Liên hệ trực tiếp</button>
+            <button className="btn btn-soft btn-small" onClick={() => actions.extendReply(project, task, 24)}>Gia hạn phản hồi 24 giờ</button>
+            <button className="btn btn-soft btn-small" onClick={() => { closeModal(); navigate(`/projects/${project.id}?tab=rescue&task=${task.id}`); }}>Chia nhỏ phần việc</button>
+            <button className="btn btn-primary btn-small" onClick={() => setShowPkg(v => !v)}>Đề xuất bàn giao</button>
+          </div>
+          {showPkg && (
+            <div className="pkg">
+              <b>Gói bàn giao – người nhận sẽ thấy</b>
+              <ul>{pkg.saved.map(x => <li key={x}>✓ {x}</li>)}{!pkg.saved.length && <li>Chưa có dữ liệu nào lưu trên ONTA.</li>}</ul>
+              <b>Chưa thể xác minh</b>
+              <ul>{pkg.unknown.map(x => <li key={x}>? {x}</li>)}</ul>
+              <p className="td-muted">Người được đề xuất phải đồng ý mới tính là đã bàn giao. Mở Cứu tiến độ để chọn người nhận.</p>
+              <button className="btn btn-primary btn-small" onClick={() => { closeModal(); navigate(`/projects/${project.id}?tab=rescue&task=${task.id}`); }}>Chọn người nhận →</button>
             </div>
           )}
         </div>

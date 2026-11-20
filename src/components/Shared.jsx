@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { DueText } from "./DueText.jsx";
 import { useApp } from "../context/AppContext.jsx";
 import { StatusBadge, AvatarStack, Progress, Avatar, Empty } from "./ui.jsx";
 import { formatDate, dueLabel, daysUntil, toDateStr, todayStr, addDays } from "../lib/date.js";
@@ -35,7 +36,7 @@ export function TaskRow({ task, showProject = true }) {
           <span>Hạn: {formatDate(task.dueDate)}</span>
           {task.assigneeName && task.assigneeId === "all" && <span>Cả nhóm</span>}
           {task.kind === "personal" && task.hours ? <span>≈{task.hours} giờ</span> : null}
-          {!done && <span style={{ color: d < 0 ? "var(--red)" : d <= 2 ? "var(--yellow)" : undefined, fontWeight: 700 }}>{dueLabel(task.dueDate)}</span>}
+          {!done && <b><DueText task={task} /></b>}
         </div>
       </div>
       {task.kind === "personal" ? (

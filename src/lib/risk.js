@@ -1,5 +1,6 @@
 // RISK ENGINE – phát hiện nguy cơ trễ bằng quy tắc đơn giản (chưa cần AI).
 // Hàm thuần: nhận dữ liệu, trả về danh sách rủi ro + gợi ý cứu tiến độ.
+import { inputBlock } from "./blocking.js";
 import { daysBetween, addDays, todayStr, toDateStr } from "./date.js";
 import { isDone, hasHandoff, lastHandoff, memberName, workers, ALL } from "./task.js";
 
@@ -74,6 +75,13 @@ export function analyzeProject(project, tasks, today = todayStr()) {
       mark(t.id, "high");
     }
 
+    const blk = inputBlock(t, tasks, today);
+    if (dueIn < 0 && t.status !== "submitted" && blk.blocked && blk.note?.state !== "can_work") {
+      risks.push(risk(t, "high", "BLOCKED", `"${t.title}" bị chặn bởi đầu vào – chậm ${-dueIn} ngày so với kế hoạch`,
+        `${owner} đang chờ "${blk.waiting[0].title}" (${memberName(project, blk.waiting[0].assigneeId)}). Không phải trễ do ${owner}${blk.note?.state ? " – thành viên đã xác nhận" : " – chờ thành viên xác nhận"}.`, ["nudgeDep", "extend"]));
+      mark(t.id, "high");
+      continue;
+    }
     if (dueIn < 0 && t.status !== "submitted") {
       risks.push(risk(t, "high", "OVERDUE", `"${t.title}" đã quá hạn ${-dueIn} ngày`,
         `${owner} chưa bàn giao dù đã qua hạn.`, ["nudge", "reassign", "split", "extend"]));

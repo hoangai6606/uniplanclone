@@ -60,3 +60,15 @@ test("kiểm tra sẵn sàng nộp: chỉ sẵn sàng khi mọi mục đều ổ
   assert.equal(by.fixes.level, "bad");
   assert.deepEqual(by.contribution.items, ["Bình"]);
 });
+
+test("Phản hồi #5: không có nhãn 'Sẵn sàng nộp' tuyệt đối – 3 nhóm kết quả, mục con người phải tự xác nhận", async () => {
+  const { readinessOutcome, HUMAN_CHECKS } = await import("../src/lib/paid.js");
+  const r = { checks: [{ id: "a", level: "ok" }, { id: "b", level: "ok" }, { id: "c", level: "bad" }] };
+  const o = readinessOutcome(r, {});
+  assert.equal(o.checked, "2/3");
+  assert.equal(o.status, "Chưa hoàn tất kiểm tra trước khi nộp");
+  const allOk = { checks: [{ id: "a", level: "ok" }] };
+  assert.match(readinessOutcome(allOk, {}).status, /còn 5 mục nhóm cần tự xác nhận/);
+  const conf = Object.fromEntries(HUMAN_CHECKS.map(h => [h.id, { at: "x" }]));
+  assert.match(readinessOutcome(allOk, conf).status, /không bảo đảm điểm/);
+});

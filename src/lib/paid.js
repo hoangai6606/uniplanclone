@@ -96,3 +96,25 @@ export function readinessChecks({ tasks = [], reqs = [], forecast = null, shares
   // Không tính điểm phần trăm: ONTA biết mục nào đã có bằng chứng, không biết bài đạt bao nhiêu
   return { checks, ready: checks.every(c => c.level === "ok") };
 }
+
+/**
+ * Phản hồi #5: không kết luận "Sẵn sàng nộp" tuyệt đối. Chia thành 3 nhóm:
+ * Đạt các kiểm tra tự động · Còn vấn đề cần xử lý · Cần người xác nhận (điều ONTA không kiểm tra tự động được).
+ */
+export const HUMAN_CHECKS = [
+  { id: "argument", label: "Lập luận và nội dung đúng kiến thức" },
+  { id: "analysis", label: "Chất lượng phân tích, số liệu dùng đúng" },
+  { id: "sources", label: "Tài liệu tham khảo phù hợp, trích dẫn đúng quy định" },
+  { id: "originality", label: "Không sao chép nguyên văn (đạo văn)" },
+  { id: "format", label: "Đã đọc lại bản ghép cuối: định dạng, chính tả, thứ tự phần" }
+];
+export function readinessOutcome(r, confirmed = {}) {
+  const auto = r.checks.filter(c => c.level === "ok");
+  const issues = r.checks.filter(c => c.level !== "ok");
+  const human = HUMAN_CHECKS.map(h => ({ ...h, done: Boolean(confirmed?.[h.id]) }));
+  const humanLeft = human.filter(h => !h.done).length;
+  const status = issues.length ? "Chưa hoàn tất kiểm tra trước khi nộp"
+    : humanLeft ? `Đã đạt các kiểm tra tự động – còn ${humanLeft} mục nhóm cần tự xác nhận`
+      : "Nhóm đã xác nhận đủ – có thể nộp (ONTA không bảo đảm điểm số)";
+  return { auto, issues, human, humanLeft, status, tone: issues.some(c => c.level === "bad") ? "bad" : issues.length || humanLeft ? "warn" : "ok", checked: `${auto.length}/${r.checks.length}` };
+}

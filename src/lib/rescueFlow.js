@@ -3,6 +3,8 @@
 // Trạng thái Rescue nằm riêng trong task.rescue, KHÔNG thay trạng thái công việc chính (task.status).
 
 /** Trạng thái Rescue: ý nghĩa và hành động tiếp theo. "risk" không lưu, được tính từ dữ liệu việc. */
+import { blockOf } from "./blocking.js";
+
 export const RESCUE_STATES = {
   risk: { label: "Phát hiện nguy cơ", meaning: "Có dấu hiệu cần kiểm tra", next: "Đề nghị thành viên cập nhật", tone: "warn" },
   cause_wait: { label: "Chờ xác nhận nguyên nhân", meaning: "Chưa biết lý do thực tế", next: "Hỏi nguyên nhân", tone: "warn" },
@@ -53,6 +55,8 @@ export function detectRisk(task, today, warnDays = 2) {
   if (!task.dueDate) return null;
   const d = daysBetween(today, task.dueDate);
   const noHandoff = !(task.handoffs || []).some(h => !h.draft);
+  const b = blockOf(task.id);
+  if (b?.blocked && b.level === "blocked" && b.note?.state !== "can_work") return `Bị chặn bởi đầu vào: đang chờ “${b.waiting[0].title}”`;
   if (d < 0) return `Quá hạn ${-d} ngày`;
   if (d <= warnDays && noHandoff) return d === 0 ? "Đến hạn hôm nay, chưa có bản bàn giao" : "Sắp đến hạn, chưa có bản bàn giao";
   return null;

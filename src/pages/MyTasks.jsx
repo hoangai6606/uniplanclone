@@ -1,4 +1,6 @@
 // Công việc của tôi theo thiết kế: đầu trang có minh hoạ, 4 thẻ số, bảng việc, cột phải hạn nộp, thống kê, ưu tiên, gợi ý.
+import { blockOf } from "../lib/blocking.js";
+import { DueText } from "../components/DueText.jsx";
 import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Card, Avatar, AvatarStack, StatusBadge } from "../components/ui.jsx";
@@ -38,7 +40,7 @@ function Attention({ myTasks, today }) {
         return (
           <div key={t.id} className="at-card">
             <div className="at-top"><b>{t.title}</b><em className={`rs-badge ${s.tone}`}>{st === "risk" ? "Có nguy cơ" : s.label}</em></div>
-            <small>{has ? "Đã có bản nộp" : "Chưa có bản bàn giao"} · {dueLabel(t.dueDate)} · {t.projectName}</small>
+            <small>{has ? "Đã có bản nộp" : "Chưa có bản bàn giao"} · <DueText task={t} /> · {t.projectName}</small>
             <div className="at-chips">
               <button onClick={() => open(t)}><Glyph name="doc" size={14} />Xem yêu cầu</button>
               <button onClick={() => navigate(`/projects/${t.projectId}?tab=docs`)}><Glyph name="folder" size={14} />Tài liệu</button>
@@ -62,14 +64,14 @@ function NextUp({ myTasks, today }) {
   if (!next) return null;
   const { task: t, why, rest } = next;
   const pct = Math.round((forecasts?.[t.projectId]?.tasks?.[t.id]?.progress || 0) * 100);
-  const late = t.dueDate && t.dueDate < today;
+  const late = t.dueDate && t.dueDate < today && !blockOf(t.id)?.blocked;
   const open = extra => openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra });
   return (
     <section className={`nx ${t.status === "changes" || late ? "hot" : ""}`} aria-label="Việc nên làm tiếp">
       <div className="nx-body">
         <small className="nx-why">{why}</small>
         <b className="nx-title">{t.title}</b>
-        <span className="nx-meta">{t.projectName} · <em className={late ? "txt-bad" : ""}>{dueLabel(t.dueDate)}</em> · {pct}%{rest > 0 && <> · còn {rest} việc khác</>}</span>
+        <span className="nx-meta">{t.projectName} · <DueText task={t} /> · {pct}%{rest > 0 && <> · còn {rest} việc khác</>}</span>
       </div>
       <div className="nx-act">
         <button className="btn btn-primary" onClick={() => open()}>▶ Tiếp tục thực hiện</button>

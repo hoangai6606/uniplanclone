@@ -150,3 +150,22 @@ test("việc ưu tiên cao không bị tự chọn để gác", () => {
   assert.deepEqual(s.cut, []);
   assert.equal(s.enough, false);
 });
+
+test("Phản hồi #5: dự báo đưa khoảng ngày + căn cứ; thiếu dữ liệu thì không đưa ngày cụ thể", async () => {
+  const { forecastProject, forecastRange } = await import("../src/lib/forecast.js");
+  const project = { id: "p", deadline: "2026-12-20", leaderId: "l", members: { l: { role: "leader", name: "L" }, a: { role: "member", name: "A" }, b: { role: "member", name: "B" } }, memberIds: ["l", "a", "b"] };
+  const tasks = [
+    { id: "t1", title: "Số liệu", assigneeId: "a", dueDate: "2026-12-10", status: "todo", priority: "medium", hours: 6 },
+    { id: "t2", title: "Phân tích", assigneeId: "b", dueDate: "2026-12-13", status: "todo", priority: "medium", hours: 6, dependsOn: ["t1"] }
+  ];
+  const f = forecastProject(project, tasks, "2026-12-05");
+  const blocked = id => (id === "t2" ? { blocked: true } : null);
+  const r = forecastRange(project, tasks, f, "2026-12-05", blocked);
+  assert.equal(r.mode, "rough");                 // chưa có lịch sử, chưa ai cập nhật → chỉ ước lượng thô
+  assert.ok(r.high > r.low);                      // khoảng ngày, không phải một ngày tuyệt đối
+  assert.ok(r.basis.some(b => /bị chặn/.test(b)));
+  assert.ok(r.basis.some(b => /Thiếu lịch sử/.test(b)));
+  const none = forecastRange(project, tasks.map(t => ({ ...t, dueDate: "" })), forecastProject(project, tasks.map(t => ({ ...t, dueDate: "" })), "2026-12-05"), "2026-12-05");
+  assert.equal(none.mode, "none");                // không có hạn → từ chối đưa ngày
+  assert.ok(!JSON.stringify(r).includes("% chính xác"));
+});

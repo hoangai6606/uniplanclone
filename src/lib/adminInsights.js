@@ -21,7 +21,7 @@ const ddmm = t => { const d = new Date(t); return `${String(d.getDate()).padStar
  */
 export const INTERACT_EVENTS = new Set(["click", "space_pick", "group_create_open", "assign_open", "handover_start", "invite_sent", "group_join_request", "pricing_view", "plan_pick", "checkout_start", "checkout_qr", "rescue_detail", "rescue_option", "feedback"]);
 export const BUSINESS_JOURNEY = new Set(["group_create", "group_join", "task_create", "pay_ok", "rescue_done"]);
-export const ACTOR_BIZ = new Set(["group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested"]);
+export const ACTOR_BIZ = new Set(["group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested", "task_block_reported", "task_block_decided", "update_requested"]);
 // Bản ghi schema v1 (chưa có actorId): task_assigned đứng tên người NHẬN, rescue đứng tên người liên quan → không tính
 const ACTOR_BIZ_V1 = new Set(["group_created", "workspace_joined", "task_handed_over", "task_approved", "task_changes_requested"]);
 /** Người thực hiện của một sự kiện nghiệp vụ, hoặc "" nếu là sự kiện hệ thống / thụ động / không rõ. */
@@ -386,6 +386,7 @@ export function actionItems({ users = [], biz = [], journey = [], sync = null, f
 
 /** Danh mục sự kiện (Event Registry): nguồn, độ tin cậy, mô tả. */
 export const REGISTRY_BIZ = {
+  task_block_reported: "Thành viên báo việc bị chặn bởi đầu vào", task_block_decided: "Nhóm trưởng chọn phương án cho việc bị chặn", update_requested: "Nhóm trưởng gửi yêu cầu cập nhật", update_no_reply: "Hết hạn phản hồi mà chưa có cập nhật (hệ thống)",
   signup_completed: "Tài khoản tạo trên Firebase Authentication", group_created: "Nhóm / workspace được tạo", workspace_joined: "Thành viên vào nhóm (có thời điểm tham gia)",
   task_assigned: "Việc được giao cho người phụ trách", task_handed_over: "Một lần bàn giao (nộp) việc", task_approved: "Bàn giao được duyệt",
   task_changes_requested: "Bàn giao bị yêu cầu sửa", rescue_opened: "Hồ sơ Rescue mở", rescue_resolved: "Hồ sơ Rescue xử lý xong"

@@ -8,7 +8,7 @@
 // v2: thêm actorId (người THỰC HIỆN), initiatorType (user | system | admin | unknown), targetUserId (người nhận, vd người được giao việc).
 // userId giữ để lọc nội bộ / thử nghiệm: = actorId nếu có, nếu không là người liên quan. KPI hoạt động chỉ dùng actorId + initiatorType "user".
 export const SCHEMA_VERSION = 2;
-export const BIZ_EVENTS = ["signup_completed", "group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested", "rescue_opened", "rescue_resolved"];
+export const BIZ_EVENTS = ["signup_completed", "group_created", "workspace_joined", "task_assigned", "task_handed_over", "task_approved", "task_changes_requested", "rescue_opened", "rescue_resolved", "task_block_reported", "task_block_decided", "update_requested", "update_no_reply"];
 const DAY = 86400000;
 const ok = s => typeof s === "string" && !Number.isNaN(Date.parse(s));
 // Hạn là ngày (YYYY-MM-DD) theo giờ Việt Nam – người dùng ONTA ở Việt Nam
@@ -59,6 +59,18 @@ export function deriveEvents(snap) {
       }
       // Rescue: hồ sơ do hệ thống theo dõi – không ghi là hoạt động của người dùng
       if (t.rescue?.openedAt) add(`${tk}:rescue:${t.rescue.openedAt}:open`, "rescue_opened", "", g, "education", t.rescue.openedAt, { task: tk }, { initiator: "system", related: t.assigneeId || p.leaderId });
+      // Phản hồi người dùng #1 / #4: báo bị chặn bởi đầu vào, nhóm trưởng chọn phương án, yêu cầu cập nhật và chưa phản hồi (không ghi nội dung)
+      if (t.blockNote?.at && t.blockNote?.by) add(`${tk}:block:${t.blockNote.at}`, "task_block_reported", t.blockNote.by, g, "education", t.blockNote.at, { task: tk, state: t.blockNote.state || "" });
+      if (t.blockNote?.leader?.at) add(`${tk}:block:${t.blockNote.leader.at}:decided`, "task_block_decided", t.blockNote.leader.by, g, "education", t.blockNote.leader.at, { task: tk, decision: t.blockNote.leader.decision || "" });
+      for (const n of t.nudges || []) {
+        if (!n?.at) continue;
+        add(`${tk}:nudge:${n.id || n.at}`, "update_requested", n.by || "", g, "education", n.at, { task: tk }, { target: t.assigneeId });
+      }
+      const lastN = (t.nudges || []).slice(-1)[0];
+      if (lastN?.replyBy && Date.parse(lastN.replyBy) < Date.now() && t.status !== "approved" && t.status !== "submitted") {
+        const acts = [t.lastUpdateAt, t.blockNote?.at, ...(t.checkins || []).map(c => c.at), ...(t.handoffs || []).map(h => h.at), ...((t.rescue?.log) || []).filter(l => l.by === t.assigneeId).map(l => l.at)].filter(Boolean);
+        if (!acts.some(a => a > lastN.at)) add(`${tk}:nudge:${lastN.id || lastN.at}:noreply`, "update_no_reply", "", g, "education", lastN.replyBy, { task: tk }, { initiator: "system", related: t.assigneeId });
+      }
       if (t.rescue?.openedAt && t.rescue?.resolvedAt) add(`${tk}:rescue:${t.rescue.openedAt}:resolved`, "rescue_resolved", "", g, "education", t.rescue.resolvedAt, { task: tk }, { initiator: "system", related: p.leaderId });
     }
   }

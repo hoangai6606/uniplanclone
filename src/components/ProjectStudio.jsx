@@ -7,7 +7,7 @@ import { StatusBadge } from "./ui.jsx";
 import { memberName } from "../lib/task.js";
 import { daysUntil, formatShort } from "../lib/date.js";
 import { copyText, downloadFile } from "../lib/utils.js";
-import { readinessChecks } from "../lib/paid.js";
+import { readinessChecks, readinessOutcome } from "../lib/paid.js";
 import { memberStats } from "../lib/contribution.js";
 import { REQ_STATUS } from "./PaidTools.jsx";
 import { isFixTask, mergeParts, finalIssues } from "../lib/delivery.js";
@@ -43,7 +43,7 @@ ${refs.length ? `<h2>TÀI LIỆU THAM KHẢO</h2><ol>${refs.map(([n, u]) => `<li
 }
 
 export function ProjectStudio({ project, tasks, role }) {
-  const { backend, forecasts, notify } = useApp();
+  const { backend, forecasts, notify, actions, user } = useApp();
   const [reqs, setReqs] = useState([]);
   const [open, setOpen] = useState(null);
   const [drafts, setDrafts] = useState({});
@@ -91,6 +91,8 @@ export function ProjectStudio({ project, tasks, role }) {
   };
   const goTab = tab => navigate(`/projects/${project.id}?tab=${tab}`, { replace: true });
   const pending = r.checks.filter(c => c.level !== "ok").length;
+  const oc = readinessOutcome(r, project.humanChecks);
+  const toggleHuman = h => actions.updateProject(project, { humanChecks: { ...(project.humanChecks || {}), [h.id]: h.done ? null : { by: user.id, at: new Date().toISOString() } } }, `${h.done ? "bỏ xác nhận" : "xác nhận"} "${h.label}"`, "Đã lưu");
 
   return (
     <div className="pt-card">
@@ -99,9 +101,14 @@ export function ProjectStudio({ project, tasks, role }) {
         <div className="ps-actions"><button className="btn btn-outline btn-small" onClick={copyOutline}>📋 Sao chép dàn ý</button><button className="btn btn-primary btn-small" onClick={exportDoc}>Ghép bài ra Word</button></div>
       </div>
 
-      <div className={`ps-ready ${r.ready ? "ok" : r.checks.some(c => c.level === "bad") ? "bad" : "warn"}`}>
-        <div className="ps-score"><b>{r.checks.length - pending}/{r.checks.length}</b><small>mục đã ổn</small></div>
-        <div><b>{r.ready ? "Sẵn sàng nộp ✓" : `Chưa sẵn sàng – còn ${pending} mục cần xử lý`}</b><span>{r.ready ? "Mọi phần đã duyệt, đủ minh chứng và đáp ứng yêu cầu đề bài." : "Bấm từng mục để xem chi tiết. Xử lý xong, số mục đã ổn tự cập nhật."}</span></div>
+      <div className={`ps-ready ${oc.tone}`}>
+        <div className="ps-score"><b>{oc.checked}</b><small>tiêu chí kiểm tra được</small></div>
+        <div><b>Trạng thái đề xuất: {oc.status}</b><span>{pending ? `Còn ${pending} vấn đề cần xử lý – bấm từng mục để xem chi tiết.` : "Các mục ONTA kiểm tra tự động đều đạt."} {oc.checked} là số tiêu chí đạt, không phải điểm chất lượng bài.</span></div>
+      </div>
+      <div className="ps-groups">
+        <span className="ok">✓ Đạt các kiểm tra tự động: {oc.auto.length}</span>
+        <span className={pending ? "bad" : "ok"}>! Còn vấn đề cần xử lý: {pending}</span>
+        <span className="warn">? Cần người xác nhận: {oc.humanLeft}/{oc.human.length}</span>
       </div>
       <div className="ps-checks">
         {r.checks.map(c => (
@@ -116,6 +123,12 @@ export function ProjectStudio({ project, tasks, role }) {
           </div>
         ))}
       </div>
+
+      <section className="ps-human">
+        <b>Cần người xác nhận – ONTA không tự kiểm tra được những mục này</b>
+        {oc.human.map(h => <label key={h.id} className={`cc-check ${h.done ? "done" : ""}`}><input type="checkbox" checked={h.done} disabled={!isLeader} onChange={() => toggleHuman(h)} /> {h.label}{h.done && project.humanChecks?.[h.id]?.at ? <small> · đã xác nhận {new Date(project.humanChecks[h.id].at).toLocaleDateString("vi-VN")}</small> : null}</label>)}
+        {!isLeader && <small>Nhóm trưởng đánh dấu sau khi cả nhóm đã đọc lại.</small>}
+      </section>
 
       <section className="ps-issues">
         <div><b>Bảng lỗi cuối</b><span>{issues.evidence} · {issues.approved}</span>{issues.rows.length > 0 && <button className="ac-link" onClick={copyIssues}>Sao chép</button>}</div>

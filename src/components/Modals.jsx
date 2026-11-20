@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { SETUP_KINDS } from "../lib/setupCheck.js";
+import { track as jt } from "../lib/tracker.js";
 import { useApp } from "../context/AppContext.jsx";
 import { Modal, Field } from "./ui.jsx";
 import { addDays, todayStr, midpoint, formatDate, daysBetween } from "../lib/date.js";
@@ -93,7 +95,73 @@ function JoinModal({ onClose }) {
 }
 
 // ---------- Tạo / sửa nhóm ----------
+// Phản hồi #2: tạo nhóm nhanh 3 bước – chọn loại công việc → hạn → xem trước việc mẫu. Sửa nhóm vẫn dùng biểu mẫu đầy đủ.
 function ProjectModal({ onClose, project }) {
+  if (project) return <ProjectEditModal onClose={onClose} project={project} />;
+  return <ProjectSetupWizard onClose={onClose} />;
+}
+function ProjectSetupWizard({ onClose }) {
+  const { actions, user } = useApp();
+  const [step, setStep] = useState(1);
+  const [form, setForm] = useState({ name: "", kind: SETUP_KINDS[0][1], course: "", description: "", deadline: addDays(todayStr(), 21), bufferDays: DEFAULT_BUFFER_DAYS });
+  const [busy, wrap] = useBusy();
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+  const safe = addDays(form.deadline, -(Number(form.bufferDays) || 0));
+  const drafts = useMemo(() => (form.kind ? draftTasksFromTemplate(form.kind, [user.id], safe) : []), [form.kind, safe, user.id]);
+  useEffect(() => { jt("setup_step", { meta: String(step) }); }, [step]);
+  const next = e => { e.preventDefault(); if (step === 1 && !form.name.trim()) return; setStep(step + 1); };
+  const create = wrap(async () => {
+    const input = { name: form.name.trim(), course: form.course.trim(), description: form.description.trim(), deadline: form.deadline, bufferDays: Math.max(0, Number(form.bufferDays) || 0) };
+    const id = await actions.createProject(input, drafts);
+    jt("setup_step", { meta: "done" });
+    onClose();
+    navigate(`/projects/${id}?tab=settings`);
+  });
+  return (
+    <Modal title="Tạo nhóm mới" onClose={onClose}>
+      <div className="wz-head"><span>Bước {step}/3</span><i><em style={{ width: `${(step / 3) * 100}%` }} /></i></div>
+      <form onSubmit={step < 3 ? next : create}>
+        {step === 1 && (
+          <>
+            <h4 className="wz-t">Đặt tên và chọn loại công việc</h4>
+            <input className="wz-name" required autoFocus value={form.name} onChange={set("name")} placeholder="Ví dụ: Tiểu luận Marketing số" aria-label="Tên nhóm" />
+            <div className="wz-kinds">{SETUP_KINDS.map(([label, kind, hint]) => (
+              <label key={label} className={form.kind === kind ? "on" : ""}><input type="radio" name="kind" checked={form.kind === kind} onChange={() => setForm(f => ({ ...f, kind }))} /><span><b>{label}</b><small>{hint}</small></span></label>
+            ))}</div>
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <h4 className="wz-t">Khi nào nhóm phải nộp?</h4>
+            <div className="form-grid">
+              <Field label="Deadline chung (ngày nộp bài)" htmlFor="wz-deadline"><input id="wz-deadline" type="date" required min={todayStr()} value={form.deadline} onChange={set("deadline")} /></Field>
+              <Field label="Dành thời gian kiểm tra trước khi nộp" htmlFor="wz-buffer"><select id="wz-buffer" value={form.bufferDays} onChange={set("bufferDays")}>{[0, 1, 2, 3, 5, 7].map(n => <option key={n} value={n}>{n === 0 ? "Không dành" : `${n} ngày`}</option>)}</select></Field>
+              <Field label="Môn học (không bắt buộc)" htmlFor="wz-course" full><input id="wz-course" value={form.course} onChange={set("course")} placeholder="Ví dụ: Marketing số" /></Field>
+            </div>
+            <p className="wz-ex">Ví dụ: deadline <b>{formatDate(form.deadline)}</b>, dành {Number(form.bufferDays) || 0} ngày → mọi việc nên xong trước <b>{formatDate(safe)}</b>. Những ngày còn lại để ghép bài, đọc lại, sửa lỗi. Chưa chắc thì cứ để 2 ngày – sửa được sau.</p>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <h4 className="wz-t">{drafts.length ? `Xem trước ${drafts.length} việc mẫu` : "Nhóm trống"}</h4>
+            {drafts.length ? (
+              <>
+                <ul className="draft-list">{drafts.map((d, i) => <li key={d.key}><span>{i + 1}. {d.title}{i > 0 && <small> · chờ việc {i}</small>}</span><span>{formatDate(d.dueDate)}</span></li>)}</ul>
+                <p className="wz-ex">Các việc nối tiếp nhau (việc sau chờ kết quả việc trước) và chia đều tới {formatDate(safe)}. Ban đầu đều giao cho bạn – mời thành viên rồi giao lại. Sau khi tạo, ONTA sẽ kiểm tra kế hoạch và nhắc nếu có chỗ chưa hợp lý; bạn tự quyết định sửa hay giữ.</p>
+              </>
+            ) : <p className="wz-ex">Không tạo việc mẫu. Sau khi tạo nhóm, mời thành viên rồi thêm việc ở tab Công việc.</p>}
+          </>
+        )}
+        <div className="wz-actions">
+          {step > 1 ? <button type="button" className="btn btn-outline" onClick={() => setStep(step - 1)}>Quay lại</button> : <button type="button" className="btn btn-outline" onClick={onClose}>Huỷ</button>}
+          <button className="btn btn-primary" disabled={busy || (step === 1 && !form.name.trim())}>{step < 3 ? "Tiếp tục" : busy ? "Đang tạo…" : "Tạo nhóm"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ProjectEditModal({ onClose, project }) {
   const { actions, user } = useApp();
   const editing = Boolean(project);
   const [form, setForm] = useState({

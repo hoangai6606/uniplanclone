@@ -1,4 +1,5 @@
 import { PRIORITY } from "./constants.js";
+import { inputBlock } from "./blocking.js";
 import { isDone, lastHandoff, workers, isOverdue, ALL } from "./task.js";
 import { todayStr, toDateStr } from "./date.js";
 
@@ -19,12 +20,14 @@ export function memberStats(project, tasks, today = todayStr()) {
     const sharedTasks = tasks.filter(t => t.assigneeId === ALL);
     const done = mine.filter(isDone);
     const pending = mine.filter(t => !isDone(t));
-    const overdue = mine.filter(t => isOverdue(t, today) && t.status !== "submitted");
+    const lateInput = t => inputBlock(t, tasks, today).lateByInput;
+    const overdue = mine.filter(t => isOverdue(t, today) && t.status !== "submitted" && !lateInput(t));
+    const blockedLate = mine.filter(t => lateInput(t)).length;
     const onTime = done.filter(t => {
       const h = lastHandoff(t);
       return h && toDateStr(new Date(h.at)) <= t.dueDate;
     });
-    const late = done.length - onTime.length;
+    const late = done.filter(t => !onTime.includes(t) && !lateInput(t)).length;
     const sharedDone = sharedTasks.filter(isDone).reduce((s, t) => s + weight(t) / n, 0);
     const sharedAll = sharedTasks.reduce((s, t) => s + weight(t) / n, 0);
     const wTotal = mine.reduce((s, t) => s + weight(t), 0) + sharedAll;
@@ -42,6 +45,7 @@ export function memberStats(project, tasks, today = todayStr()) {
       overdue: overdue.length,
       onTime: onTime.length,
       late,
+      blockedLate,
       changes,
       nudged,
       percent: wTotal ? Math.round((wDone / wTotal) * 100) : 0,

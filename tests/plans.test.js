@@ -61,3 +61,19 @@ test("thống kê nhóm cho trang quản trị", () => {
   const plans = { a: { tier: "plus", until: "2026-11-05" }, b: { tier: "pro", until: "2027-01-01" }, c: { tier: "pro", until: "2026-01-01" } };
   assert.deepEqual(groupStats(groups, plans, today), { total: 4, plus: 1, pro: 1, expiring: 1 });
 });
+
+test("Phản hồi #2: kiểm tra kế hoạch sau khi tạo nhóm – nêu vấn đề, không tự sửa", async () => {
+  const { setupIssues } = await import("../src/lib/setupCheck.js");
+  const project = { id: "p", deadline: "2026-12-20", leaderId: "l", members: { l: { role: "leader", name: "L" }, a: { role: "member", name: "An" }, b: { role: "member", name: "Bình" } }, memberIds: ["l", "a", "b"] };
+  const tasks = [
+    { id: "t1", title: "Số liệu", assigneeId: "a", dueDate: "2026-12-12", expectedOutput: "Bảng" },
+    { id: "t2", title: "Phân tích", assigneeId: "", dueDate: "2026-12-11", dependsOn: ["t1"], expectedOutput: "" },
+    { id: "t3", title: "Tổng hợp", assigneeId: "a", dueDate: "2026-12-20", expectedOutput: "Bài" }
+  ];
+  const kinds = setupIssues(project, tasks).map(i => i.kind);
+  for (const k of ["unassigned", "no_output", "dep_order", "no_review_time"]) assert.ok(kinds.includes(k), k);
+  // Nhóm chọn "Giữ kế hoạch" cho một vấn đề → không nhắc lại vấn đề đó
+  const kept = setupIssues({ ...project, setupKeep: { "no_review_time:p": true } }, tasks).map(i => i.kind);
+  assert.ok(!kept.includes("no_review_time"));
+  assert.equal(tasks[1].dueDate, "2026-12-11"); // không tự sửa dữ liệu
+});

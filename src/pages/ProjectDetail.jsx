@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { SetupCheck } from "../components/SetupCheck.jsx";
+import { DueText } from "../components/DueText.jsx";
 import { useApp } from "../context/AppContext.jsx";
 import { Card, Empty, Progress, StatusBadge, Avatar, ExternalLink, Field } from "../components/ui.jsx";
 import { RiskCard, Contribution, printContribution } from "../components/Shared.jsx";
@@ -103,7 +105,7 @@ function Overview({ project, tasks, role }) {
                 <span className={`task-dot ${t.status}`} />
                 <div className="task-body">
                   <div className="task-name">{t.title}</div>
-                  <div className="task-meta"><span>{memberName(project, t.assigneeId)}</span><span>{dueLabel(t.dueDate)}</span></div>
+                  <div className="task-meta"><span>{memberName(project, t.assigneeId)}</span><DueText task={t} names={id => memberName(project, id)} /></div>
                 </div>
                 <StatusBadge task={t} />
               </div>
@@ -518,6 +520,7 @@ export default function ProjectDetail({ id }) {
       <div className="tab-panel">
         {tab === "overview" && (
           <>
+            {role === "leader" && <SetupCheck project={project} tasks={tasks} />}
             <GroupOverview project={project} tasks={tasks} role={role} onTab={goTab} />
             <details className="room-more gp-extra"><summary><b>Dự báo về đích và bài nộp cuối</b><span>Tiến trình nhóm, việc sắp đến hạn, link bài nộp</span></summary><Overview project={project} tasks={tasks} role={role} /></details>
           </>

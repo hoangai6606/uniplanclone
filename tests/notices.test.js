@@ -44,3 +44,30 @@ test("Rescue 3.0: được nhờ hỗ trợ; nhóm trưởng quá hạn phản h
   assert.ok(run("M", [t2]).some(n => n.id.startsWith("ro:")));
   assert.ok(!run("M", [{ ...t2, rescue: { ...t2.rescue, respondedAt: ago(1.5) } }]).some(n => n.id.startsWith("ro:")));
 });
+
+test("Phản hồi #3: một việc = một hồ sơ thông báo; đã phản hồi thì không nhắc lại; ít ưu tiên gom một dòng", async () => {
+  const { organizeNotices } = await import("../src/lib/notices.js");
+  const go = id => `/projects/p?tab=tasks&task=${id}`;
+  const raw = [
+    { id: "due:t1", overdue: true, level: "high", title: "Phân tích – Quá 1 ngày", go: go("t1") },
+    { id: "nd:n1", level: "high", title: "Nhóm trưởng nhắc bạn: Phân tích", go: go("t1") },
+    { id: "p:OVERDUE:t1:x", level: "high", title: "Phân tích quá hạn", go: go("t1") },
+    { id: "due:t2", overdue: false, level: "medium", title: "Slide – Ngày mai", go: go("t2") },
+    { id: "ap:t3:1", level: "low", seenable: true, title: "Đã được duyệt: A", go: go("t3") },
+    { id: "an:p:1", level: "low", title: "Giảng viên đăng tài liệu", go: "/docs" },
+    { id: "due:t4", overdue: true, level: "high", title: "Kết luận – Quá 2 ngày", go: go("t4") }
+  ];
+  const tasks = { t1: { id: "t1", title: "Phân tích" }, t4: { id: "t4", title: "Kết luận", blockNote: { state: "need_input" } } };
+  const blocks = { t1: { blocked: true, level: "blocked", waiting: [{ title: "Tìm số liệu" }] } };
+  const out = organizeNotices(raw, { tasks, blocks });
+  const t1 = out.filter(i => i.taskId === "t1");
+  assert.equal(t1.length, 1); // 3 thông báo về cùng việc → 1
+  assert.equal(t1[0].title, "Thiếu đầu vào để tiếp tục công việc");
+  assert.equal(t1[0].tier, "action");
+  assert.match(t1[0].meta, /Đã gom 3 thông báo/);
+  assert.ok(!out.some(i => i.taskId === "t4")); // đã báo bị chặn → không nhắc hạn nữa
+  assert.equal(out.find(i => i.taskId === "t2").tier, "watch"); // sắp đến hạn không phải khẩn cấp
+  const digest = out.find(i => i.digest);
+  assert.equal(digest.count, 2); // 2 tin ít ưu tiên → 1 dòng tổng hợp
+  assert.equal(out[0].tier, "action");
+});

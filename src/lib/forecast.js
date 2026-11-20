@@ -401,3 +401,38 @@ export function nudgeMessage(level, project, task, { impact = [], fmtDate = d =>
   if (level === 3) return `[Cập nhật cho cả nhóm "${project.name}"] Việc "${task.title}" (${owner} phụ trách, hạn ${due}) đã được nhắc ${(task.nudges || []).length} lần nhưng chưa có cập nhật.${hit}\nHôm nay nhóm cần chốt: ${owner} báo tiến độ, hoặc nhóm chia lại việc để kịp deadline chung.${open}`;
   return `Kính gửi thầy/cô,\nNhóm "${project.name}" xin báo cáo: việc "${task.title}" giao cho ${owner} (hạn ${due}) đã được nhóm nhắc ${(task.nudges || []).length} lần nhưng chưa có phản hồi. Nhóm đang phân công lại để kịp deadline và xin ghi nhận để đánh giá đóng góp công bằng.\nEm cảm ơn thầy/cô.`;
 }
+
+// ---------- Phản hồi người dùng #5: dự báo phải nói rõ căn cứ và độ chắc chắn ----------
+/**
+ * Bọc kết quả forecastProject thành dự báo CÓ ĐIỀU KIỆN:
+ *  - Khoảng ngày [sớm nhất, muộn nhất] thay vì một ngày tuyệt đối; khoảng rộng hơn khi có việc bị chặn, chờ duyệt, ít lịch sử.
+ *  - Căn cứ dự báo (việc còn lại, bị chặn, chờ duyệt, lịch sử hoàn thành, dự phòng).
+ *  - Thiếu dữ liệu → mode "rough" (chỉ ước lượng thô) hoặc "none" (từ chối đưa ngày).
+ *  - KHÔNG gắn % độ chính xác: ONTA chưa kiểm định dự báo trên đủ nhóm thật.
+ * → { mode: "ok" | "rough" | "none", low, high, basis: [string], why, verdict: "ok" | "risk" | "late" }
+ */
+export function forecastRange(project, allTasks, f, today = todayStr(), blockOf = () => null) {
+  const tasks = allTasks.filter(t => !t.deferred);
+  const open = tasks.filter(t => !isDone(t));
+  const done = tasks.filter(isDone);
+  const withHistory = done.filter(t => (t.handoffs || []).some(h => !h.draft)).length;
+  const blocked = open.filter(t => blockOf(t.id)?.blocked).length;
+  const waitingReview = open.filter(t => t.status === "submitted").length;
+  const noDue = open.filter(t => !t.dueDate).length;
+  const noSignal = open.filter(t => !(t.checkins || []).length && !(t.handoffs || []).length && t.status === "todo").length;
+  const basis = [`${open.length} nhiệm vụ còn lại`];
+  if (blocked) basis.push(`${blocked} nhiệm vụ đang bị chặn bởi đầu vào`);
+  if (waitingReview) basis.push(`${waitingReview} bàn giao đang chờ duyệt`);
+  if (noDue) basis.push(`${noDue} nhiệm vụ chưa có hạn`);
+  basis.push(withHistory >= 3 ? `Dùng tốc độ thực tế từ ${withHistory} việc đã hoàn thành` : `Thiếu lịch sử đủ dài để ước lượng chắc chắn (${withHistory} việc đã hoàn thành)`);
+  if (!open.length) return { mode: "none", basis, why: "Không còn việc mở – không cần dự báo.", verdict: "ok" };
+  if (!f.finish || noDue === open.length) return { mode: "none", basis, why: "Chưa đủ dữ liệu để dự báo ngày hoàn thành: các việc còn lại chưa có hạn hoặc chưa có thông tin tiến độ.", verdict: "risk" };
+  // Độ rộng khoảng: chờ duyệt (+1 ngày cho duyệt / sửa), bị chặn (+2 ngày), ít lịch sử (+30% thời gian còn lại, tối thiểu 1 ngày)
+  const remainDays = Math.max(0, daysBetween(today, f.finish));
+  const spread = (waitingReview ? 1 : 0) + (blocked ? 2 : 0) + (withHistory >= 3 ? Math.ceil(remainDays * 0.15) : Math.max(1, Math.ceil(remainDays * 0.3)));
+  const low = f.finish, high = addDays(f.finish, spread);
+  const rough = withHistory < 3 && noSignal > open.length / 2;
+  if (project.deadline) basis.push(`Đã tính dự phòng: hạn an toàn ${fmt(f.safeDeadline || project.deadline)} trước deadline ${fmt(project.deadline)}`);
+  const verdict = !project.deadline ? "risk" : low > project.deadline ? "late" : high > project.deadline ? "risk" : "ok";
+  return { mode: rough ? "rough" : "ok", low, high, basis, why: rough ? "Ước lượng thô: phần lớn việc còn lại chưa có cập nhật tiến độ và nhóm chưa có lịch sử hoàn thành – chưa thể đưa một ngày cụ thể." : "", verdict };
+}

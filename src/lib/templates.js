@@ -1,6 +1,13 @@
 import { addDays, daysBetween, todayStr, midpoint } from "./date.js";
 
 export const TEMPLATES = {
+  "Tiểu luận nhóm": [
+    ["Tìm tài liệu và số liệu", "Bảng số liệu + danh sách nguồn có link"],
+    ["Phân tích từ số liệu", "Phần phân tích có bảng / biểu đồ"],
+    ["Viết kết luận và đề xuất", "Phần kết luận dựa trên phân tích"],
+    ["Tổng hợp, định dạng bài", "Bản tiểu luận hoàn chỉnh theo mẫu của khoa"],
+    ["Kiểm tra trích dẫn, đọc lại trước khi nộp", "File cuối cùng đã đọc lại"]
+  ],
   "Báo cáo": [
     ["Xác định đề cương", "File đề cương chi tiết"],
     ["Tìm tài liệu tham khảo", "Danh sách ≥ 8 nguồn có link"],

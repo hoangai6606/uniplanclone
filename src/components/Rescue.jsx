@@ -7,10 +7,11 @@ import { Avatar, Empty, Modal } from "./ui.jsx";
 import { suggestHelper } from "../lib/risk.js";
 import { addDays, daysBetween, daysUntil, formatDate, formatShort, todayStr, parseDate } from "../lib/date.js";
 import { isDone, memberName, roleOf, isAssignedTo, workers } from "../lib/task.js";
-import { buildRescuePlan, suggestScopeCut, forecastProject, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
+import { blockOf } from "../lib/blocking.js";
+import { buildRescuePlan, forecastRange, suggestScopeCut, forecastProject, estimateHours, nextNudgeLevel, nudgeMessage, NUDGE_LEVELS, DAILY_HOURS, SILENT_DAYS } from "../lib/forecast.js";
 import { copyText } from "../lib/utils.js";
 import { navigate, useRoute } from "../lib/router.js";
-import { pendingNudge, nudgesFor } from "../lib/nudges.js";
+import { pendingNudge, nudgesFor, replyState, REPLY_OPTIONS } from "../lib/nudges.js";
 
 const LEVEL = {
   critical: { label: "Nguy cấp", cls: "lv-critical" },
@@ -48,6 +49,8 @@ export function ScoreRing({ score, level, size = 46 }) {
 // ---------- Dải dự báo về đích ----------
 export function ForecastStrip({ project, forecast: f, compact = false }) {
   const today = todayStr();
+  const { tasksByProject } = useApp();
+  const rg = forecastRange(project, tasksByProject?.[project.id] || [], f, today, blockOf);
   const v = verdict(f);
   // Thanh thời gian bắt đầu từ ngày sớm nhất (deadline đã qua thì bắt đầu từ deadline) để các mốc không chồng lên nhau
   const start = [today, project.deadline].filter(Boolean).sort()[0];
@@ -73,8 +76,9 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
         <div className="eta-main">
           <span className="eta-pill"><i />{status}</span>
           <div className="eta-label">Về đích dự kiến</div>
-          <div className="eta-date">{f.finish ? niceDate(f.finish) : "—"}</div>
-          <div className="eta-sub">{sub}</div>
+          <div className="eta-date">{rg.mode === "none" ? "Chưa đủ dữ liệu" : rg.low === rg.high ? niceDate(rg.low) : `${formatShort(rg.low)} – ${formatShort(rg.high)}`}</div>
+          <div className="eta-sub">{rg.mode === "none" ? rg.why : sub}{rg.mode !== "none" && rg.verdict === "risk" && f.slack >= 0 ? " · khoảng dự kiến có thể vượt deadline" : ""}</div>
+          {rg.mode === "rough" && <div className="eta-rough">{rg.why}</div>}
         </div>
         <div className="eta-side">
           <b>{f.daysLeft == null ? "—" : Math.abs(f.daysLeft)}</b>
@@ -82,6 +86,13 @@ export function ForecastStrip({ project, forecast: f, compact = false }) {
           {!compact && f.lateCount > 0 && <small>{f.lateCount}/{f.openCount} việc dự kiến trễ</small>}
         </div>
       </div>
+      {!compact && (
+        <details className="eta-basis">
+          <summary>Căn cứ dự báo</summary>
+          <ul>{rg.basis.map(b => <li key={b}>{b}</li>)}</ul>
+          <p>Đây là dự báo dựa trên kế hoạch và tiến độ đã nhập, không phải cam kết. ONTA chưa kiểm định độ chính xác trên đủ nhóm thật nên không ghi “% chính xác”. Nhóm trưởng là người quyết định.</p>
+        </details>
+      )}
       {f.finish && project.deadline && (
         <div className="fc-track" aria-label="Dòng thời gian dự báo">
           <div className="fc-fill" style={{ width: pos(f.finish) }} />
@@ -602,12 +613,11 @@ export function NudgeInbox() {
           <div key={x.nudge.id} className="ni-item">
             <div className="ni-text">
               <b>{x.task.title}</b>
-              <small>{x.nudge.byName || "Nhóm trưởng"} nhắc{x.count > 1 ? ` (lần ${x.count})` : ""} · {x.project.name} · {d < 0 ? `quá hạn ${-d} ngày` : d === 0 ? "hạn hôm nay" : `còn ${d} ngày`}</small>
+              <small>{x.nudge.byName || "Nhóm trưởng"} nhắc{x.count > 1 ? ` (lần ${x.count})` : ""} · {x.project.name} · {d < 0 ? `quá hạn ${-d} ngày` : d === 0 ? "hạn hôm nay" : `còn ${d} ngày`} · trả lời trước {new Date(replyState(x.task).replyBy || x.nudge.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</small>
               {x.nudge.msg && (expanded === x.nudge.id ? <p className="ni-msg">{x.nudge.msg}</p> : <button className="link-btn ni-more" onClick={() => setExpanded(x.nudge.id)}>Xem lời nhắn</button>)}
             </div>
             <div className="ni-actions">
-              <button className="btn btn-primary btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id, checkin: true })}>Cập nhật nhanh</button>
-              <button className="btn btn-outline btn-small" onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id })}>Nộp kết quả / Cần hỗ trợ</button>
+              {REPLY_OPTIONS.map(o => <button key={o.id} title={o.hint} className={`btn btn-small ${o.id === "working" ? "btn-primary" : "btn-outline"}`} onClick={() => openModal("taskDetail", { projectId: x.project.id, taskId: x.task.id, ...(o.id === "working" ? { checkin: true } : o.id === "blocked" && (x.task.dependsOn || []).length ? {} : { stuck: true }) })}>{o.label}</button>)}
             </div>
           </div>
         );

@@ -1,5 +1,6 @@
 // BẢNG VIỆC kiểu template Google Sheet: hàng thẻ tổng kết + biểu đồ tròn ở trên,
 // bảng nhóm theo trạng thái (mỗi trạng thái một màu), thanh % tiến độ và cột "Dự báo xong".
+import { DueText } from "./DueText.jsx";
 import { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Avatar, Empty } from "./ui.jsx";
@@ -254,7 +255,7 @@ export default function TaskSheet({ project, tasks, role, initialView = "sheet" 
                         <td><span className="cell-person"><Avatar name={memberName(project, t.assigneeId)} id={t.assigneeId} size={22} />{memberName(project, t.assigneeId)}</span></td>
                         <td><span className="s-pill" style={{ color: g.color, background: `${g.color}1f` }}>{t.deferred && t.status !== "approved" ? "Tạm gác" : STATUS[t.status]?.label}</span></td>
                         <td><span className={`p-flag p-${t.priority}`}>⚑ {PRIORITY[t.priority]?.label}</span></td>
-                        <td><b className={late ? "txt-bad" : ""}>{formatShort(t.dueDate)}</b>{!isDone(t) && <small className={late ? "txt-bad" : d <= 2 ? "txt-warn" : ""}>{dueLabel(t.dueDate)}</small>}</td>
+                        <td><b className={late ? "txt-bad" : ""}>{formatShort(t.dueDate)}</b>{!isDone(t) && <small><DueText task={t} names={id => memberName(project, id)} /></small>}</td>
                         <td className="c-prog"><div className="sheet-bar"><i style={{ width: `${prog}%`, background: g.color }} /></div><small>{prog}%</small></td>
                         <td>{isDone(t) ? <span className="txt-ok">✓ Xong</span>
                           : x ? <><b className={x.slack < 0 ? "txt-bad" : "txt-ok"}>{formatShort(x.finish)}</b><small className={x.slack < 0 ? "txt-bad" : ""}>{x.slack < 0 ? `trễ ${-x.slack} ngày` : "kịp hạn"}</small></> : "—"}</td>

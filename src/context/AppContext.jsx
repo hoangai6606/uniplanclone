@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { loadBackend } from "../services/index.js";
 import { isAssignedTo, roleOf, isDone, isOverdue, memberName } from "../lib/task.js";
+import { setBlockIndex } from "../lib/blocking.js";
 import { activeKey, lateHours } from "../lib/metrics.js";
 import * as RF from "../lib/rescueFlow.js";
 import { evidenceOf } from "../lib/evidence.js";
@@ -145,6 +146,9 @@ export function AppProvider({ children }) {
     for (const p of projects) out[p.id] = forecastProject(p, tasksByProject[p.id] || [], today);
     return out;
   }, [projects, tasksByProject]);
+
+  // Chỉ số "bị chặn bởi đầu vào" dùng chung mọi màn hình (tính lại mỗi khi danh sách việc thay đổi)
+  useMemo(() => setBlockIndex(tasksByProject), [tasksByProject]);
 
   /** Tất cả việc của tôi: việc được giao trong các nhóm + việc cá nhân. */
   const myTasks = useMemo(() => {
@@ -375,11 +379,19 @@ export function AppProvider({ children }) {
         await run(() => backend.updateTask(project.id, task.id, patch), "Đã cập nhật tiến độ – cảm ơn bạn!");
         log(project.id, `cập nhật "${task.title}": ${pct}%${eta ? `, dự kiến xong ${eta.split("-").reverse().slice(0, 2).join("/")}` : ""}`);
       },
+      extendReply: (project, task, hours = 24) => {
+        const list = [...(task.nudges || [])];
+        if (!list.length) return null;
+        list[list.length - 1] = { ...list[list.length - 1], replyBy: new Date(Date.now() + hours * 3600000).toISOString() };
+        log(project.id, `gia hạn phản hồi cho ${memberName(project, task.assigneeId)} về "${task.title}" thêm ${hours} giờ`);
+        return run(() => backend.updateTask(project.id, task.id, { nudges: list }), `Đã gia hạn phản hồi thêm ${hours} giờ`);
+      },
       setChecklist: (project, task, checklist) => run(() => backend.updateTask(project.id, task.id, {
         checklist, ...(isAssignedTo(task, user.id) ? { lastUpdateAt: nowIso() } : {})
       })),
-      recordNudge: async (project, task, level, { msg = "", channel = "app" } = {}, success) => {
-        const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, byName: user.name, at: nowIso(), level, msg, channel }];
+      recordNudge: async (project, task, level, { msg = "", channel = "app", replyHours = 24 } = {}, success) => {
+        // Phản hồi #4: mỗi yêu cầu cập nhật có hạn phản hồi; hết hạn → "Chưa phản hồi yêu cầu cập nhật" (không kết luận bỏ việc)
+        const nudges = [...(task.nudges || []), { id: uid("n"), by: user.id, byName: user.name, at: nowIso(), level, msg, channel, replyBy: new Date(Date.now() + replyHours * 3600000).toISOString() }];
         await run(() => backend.updateTask(project.id, task.id, { nudges }), success);
         log(project.id, `đã nhắc ${memberName(project, task.assigneeId)} (mức ${level}) về "${task.title}"`);
         trackLate(project, task);

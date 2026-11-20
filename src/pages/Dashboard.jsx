@@ -1,6 +1,9 @@
 // ONTA Education – Hôm nay (theo thiết kế): lời chào, việc cần chú ý, "Hôm nay bạn cần làm gì?" với nút Nộp kết quả ngay trên thẻ.
 // Góc nhìn Thành viên: chỉ việc của mình, danh sách rộng. Góc nhìn Nhóm trưởng (chỉ người là nhóm trưởng thật):
 // thêm điều phối và cột phải – tiến độ nhóm, Cứu tiến độ, deadline, thao tác điều phối.
+import { blockOf } from "../lib/blocking.js";
+import { useNotifications } from "../components/Layout.jsx";
+import { DueText } from "../components/DueText.jsx";
 import { useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { Card } from "../components/ui.jsx";
@@ -22,12 +25,43 @@ function badgeOf(t, today) {
   if (t.status === "submitted") return ["info", "Chờ duyệt"];
   if (t.status === "changes") return ["bad", "Cần sửa"];
   const n = daysUntil(t.dueDate);
+  const b = blockOf(t.id);
+  if (b?.blocked && b.level === "blocked" && b.note?.state !== "can_work") return ["warn", b.waiting.every(x => x.state === "submitted") ? "Đầu vào chờ duyệt" : "Bị chặn bởi đầu vào"];
   if (t.dueDate && n < 0) return ["bad", "Quá hạn"];
   if (t.dueDate && n <= 1) return ["warn", "Sắp đến hạn"];
   if (t.status === "todo") return ["idle", "Chưa bắt đầu"];
   const st = rescueState(t, today);
   if (st && st !== "risk") return [RESCUE_STATES[st].tone, RESCUE_STATES[st].label];
   return ["info", "Đang làm"];
+}
+
+/**
+ * "Hôm nay cần chú ý" (phản hồi #3): gom mọi thông báo thành vài vấn đề có hành động, thay cho nhiều khung cảnh báo rời.
+ * Chỉ mục Khẩn cấp / Cần hành động được nêu riêng; mục khác chỉ đếm, đã gom nhóm.
+ */
+function TodayAttention() {
+  const items = useNotifications();
+  const top = items.filter(i => i.tier === "urgent" || i.tier === "action");
+  if (!items.length) return null;
+  const head = top[0];
+  const reviews = items.filter(i => /WAITING_REVIEW/.test(i.id) || String(i.id).startsWith("hp:")).length;
+  const normal = items.filter(i => !top.includes(i)).reduce((n, i) => n + (i.count || 1), 0);
+  const lbl = { urgent: "Khẩn cấp", action: "Cần xử lý" };
+  return (
+    <section className="hd-attn" aria-label="Hôm nay cần chú ý">
+      <div className="hd-attn-h"><b>Hôm nay cần chú ý</b><em>{top.length} vấn đề</em></div>
+      {head ? (
+        <div className={`hd-attn-main t-${head.tier}`}>
+          <div><b>{head.title}</b><span className={`hd-attn-tag t-${head.tier}`}>{lbl[head.tier]}</span></div>
+          {head.meta && <p>{head.meta}</p>}
+          <button onClick={() => navigate(head.go)}>Xem phương án xử lý</button>
+        </div>
+      ) : <p className="hd-attn-ok">Không có việc gấp – chỉ có cập nhật thông thường.</p>}
+      {top.slice(1, 3).map(i => <button key={i.id} className="hd-attn-row" onClick={() => navigate(i.go)}><span>{i.title}</span><em className={`t-${i.tier}`}>{lbl[i.tier]}</em></button>)}
+      {reviews > 0 && <button className="hd-attn-row" onClick={() => navigate("/projects")}><span>{reviews} bàn giao đang chờ bạn xác nhận</span><em>Chưa xử lý</em></button>}
+      {normal > 0 && <div className="hd-attn-row muted"><span>{normal} cập nhật thông thường</span><em>Đã gom nhóm</em></div>}
+    </section>
+  );
 }
 
 // Một thẻ việc gọn: một nút chính. Việc trong tài liệu chung → mở đúng phần bài; việc khác → mở nhiệm vụ.
@@ -51,7 +85,7 @@ function TaskCard({ t, today }) {
       <i className="hd-task-ic"><Glyph name="doc" size={22} /></i>
       <div className="hd-task-b">
         <div className="hd-task-h"><b>{t.title}</b><em className={`hd-badge ${tone}`}>{label}</em></div>
-        <span className="hd-due"><Glyph name="calendar" size={15} />Hạn bàn giao: <b className={late ? "txt-bad" : ""}>{t.dueDate ? dueLabel(t.dueDate) : "chưa đặt"}</b>{t.dueDate && daysUntil(t.dueDate) > 1 ? ` · ${formatDate(t.dueDate)}` : ""}<span className="hd-proj"> · {t.projectName}</span></span>
+        <span className="hd-due"><Glyph name="calendar" size={15} />Hạn bàn giao: <b>{t.dueDate ? <DueText task={t} /> : "chưa đặt"}</b>{t.dueDate && daysUntil(t.dueDate) > 1 ? ` · ${formatDate(t.dueDate)}` : ""}<span className="hd-proj"> · {t.projectName}</span></span>
         <span className="hd-prog"><span className="hd-bar"><i style={{ width: `${pct}%` }} /></span><small>{t.status === "submitted" ? "Đã gửi, chờ duyệt" : sent ? `Đã gửi ${sent} lần` : pct ? `Đã hoàn thành ${pct}%` : "Chưa bắt đầu viết"}</small></span>
       </div>
       <div className="hd-task-a">
@@ -211,21 +245,7 @@ export default function Dashboard() {
 
         {leader && <LeaderAlerts leaderProjects={leaderProjects} />}
 
-        {offers.map(t => (
-          <section key={t.id} className="hd-alert offer">
-            <i><Glyph name="users" size={22} /></i>
-            <span><b>Bạn được đề xuất tiếp nhận “{t.title}”</b><small>{t.projectName} · hạn {formatDate(t.dueDate)} · xem phần đã làm rồi chấp nhận hoặc từ chối</small></span>
-            <button onClick={() => openModal("taskDetail", { projectId: t.projectId, taskId: t.id })}>Xem và xác nhận →</button>
-          </section>
-        ))}
-
-        {attention.length > 0 && (
-          <section className="hd-alert">
-            <i>!</i>
-            <span><b>Bạn có {attention.length} việc cần chú ý</b><small>{detectRisk(first, today) || RESCUE_STATES[rescueState(first, today)].label} · Cần cập nhật tình trạng hoặc bàn giao kết quả.</small></span>
-            <button onClick={() => openModal("taskDetail", { projectId: first.projectId, taskId: first.id })}>Xem và xử lý ngay →</button>
-          </section>
-        )}
+        <TodayAttention />
 
         <section className="hd-today">
           <h2>Hôm nay bạn cần làm gì?</h2>

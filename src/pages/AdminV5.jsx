@@ -669,3 +669,32 @@ export function AdminProfile({ back, go }) {
   );
 }
 export { AREAS };
+
+// ===================== Chất lượng trải nghiệm Education (đo 5 phản hồi người dùng) =====================
+export function EduQualityPanel({ journey = [], biz = [], days = 30 }) {
+  const from = new Date(Date.now() - days * DAY).toISOString();
+  const B = biz.filter(e => e.occurredAt >= from);
+  const of = n => B.filter(e => e.eventName === n);
+  const reported = of("task_block_reported"), decided = of("task_block_decided");
+  const req = of("update_requested"), noReply = of("update_no_reply");
+  const rOpen = of("rescue_opened"), rDone = of("rescue_resolved");
+  const steps = ["1", "2", "3", "done"].map(s => new Set(journey.filter(e => e.at >= from && e.e === "setup_step" && e.meta === s).map(e => e.sid)).size);
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "Chưa có dữ liệu");
+  const rows = [
+    ["#1 Trễ do phụ thuộc", "Việc được thành viên báo bị chặn bởi đầu vào", reported.length, "Đếm sự kiện task_block_reported"],
+    ["#1 Trễ do phụ thuộc", "Nhóm trưởng đã chọn phương án / số báo bị chặn", decided.length ? `${decided.length} / ${reported.length} (${pct(decided.length, reported.length)})` : reported.length ? `0 / ${reported.length}` : "Chưa có dữ liệu", "Bị chặn chưa được xử lý → nhắc nhóm trưởng"],
+    ["#2 Thiết lập dự án", "Phễu tạo nhóm: bước 1 → 2 → 3 → tạo xong (phiên)", steps[0] ? `${steps[0]} → ${steps[1]} → ${steps[2]} → ${steps[3]}` : "Chưa có dữ liệu", "Bỏ dở nhiều ở bước nào thì sửa bước đó"],
+    ["#3 Thông báo", "Số thông báo trung bình mỗi người / ngày", "Chưa đo", "Thông báo được tính trên trình duyệt, chưa ghi về máy chủ"],
+    ["#4 Không phản hồi", "Yêu cầu cập nhật hết hạn mà chưa phản hồi", req.length ? `${noReply.length} / ${req.length} (${pct(noReply.length, req.length)})` : "Chưa có dữ liệu", "Không kết luận bỏ việc – chỉ là chưa phản hồi trong hạn"],
+    ["#4 Không phản hồi", "Rescue được xử lý xong / mở", rOpen.length ? `${rDone.length} / ${rOpen.length}` : "Chưa có dữ liệu", ""],
+    ["#5 Dự báo", "Sai số dự báo ngày hoàn thành", "Chưa đo", "Chưa lưu lịch sử dự báo để đối chiếu với ngày xong thật – không ghi % chính xác"],
+    ["#5 Kiểm tra bài", "Độ chính xác Requirement Checker", "Chưa đo", "Cần bộ bài kiểm thử có người chấm trước"]
+  ];
+  return (
+    <section className="cc-card"><h3>Chất lượng trải nghiệm Education – theo 5 phản hồi người dùng ({days} ngày)</h3>
+      <div className="ad-table-w"><table className="ad-table"><thead><tr><th>Phản hồi</th><th>Chỉ số</th><th>Giá trị</th><th>Ghi chú</th></tr></thead>
+        <tbody>{rows.map(([g, k, v, n]) => <tr key={k}><td>{g}</td><td>{k}</td><td><b className={/Chưa/.test(String(v)) ? "v4-na" : ""}>{v}</b></td><td>{n}</td></tr>)}</tbody></table></div>
+      <p className="v4-foot">Chỉ số tính từ sự kiện nghiệp vụ máy chủ dựng lại (không đọc nội dung bài). Bấm “↻ Đồng bộ” để cập nhật sự kiện mới.</p>
+    </section>
+  );
+}
