@@ -23,7 +23,7 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
   const { user } = useApp();
   const [f, setF] = useState({ status: "open", kind: "", pr: "" });
   const [sel, setSel] = useState(null);
-  const rows = groups.map(g => ({ g, s: errorState(g, states) })).filter(({ g, s }) => (f.status === "all" || (f.status === "open" ? isOpenIncident(s.status) : f.status === "suspect" ? s.status === "detected" : f.status === "confirmed" ? isConfirmed(s.status) && isOpenIncident(s.status) : s.status === f.status)) && (!f.kind || g.kind === f.kind) && (!f.pr || s.priority === f.pr));
+  const rows = groups.map(g => ({ g, s: errorState(g, states) })).filter(({ g, s }) => (f.status === "onta" ? !g.external && isOpenIncident(s.status) : f.status === "external" ? g.external : f.status === "all" || (f.status === "open" ? isOpenIncident(s.status) : f.status === "suspect" ? s.status === "detected" : f.status === "confirmed" ? isConfirmed(s.status) && isOpenIncident(s.status) : s.status === f.status)) && (!f.kind || g.kind === f.kind) && (!f.pr || s.priority === f.pr));
   const cur = sel && groups.find(g => g.id === sel);
   const cs = cur && errorState(cur, states);
   const save = patch => onSave(cur.id, { ...(states?.[cur.id] || {}), ...patch, by: user.email, at: new Date().toISOString() });
@@ -43,7 +43,7 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
         <div className="v4-stat"><small>Phiên bị ảnh hưởng (24 giờ)</small><b>{new Set(journey.filter(e => /error/.test(e.e) && Date.parse(e.at) > Date.now() - DAY).map(e => e.sid)).size}</b><span>Lỗi giao diện + lưu dữ liệu</span></div>
       </div>
       <div className="v4-filters" style={{ marginTop: 12 }}>
-        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="open">Đang mở</option><option value="confirmed">Lỗi đã xác nhận (đang mở)</option><option value="suspect">Cảnh báo nghi ngờ</option><option value="all">Mọi trạng thái</option>{Object.entries(INCIDENT_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="open">Đang mở</option><option value="confirmed">Lỗi đã xác nhận (đang mở)</option><option value="suspect">Cảnh báo nghi ngờ</option><option value="onta">Chỉ lỗi của ONTA</option><option value="external">Ngoài ONTA (Zalo, Facebook…)</option><option value="all">Mọi trạng thái</option>{Object.entries(INCIDENT_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="">Mọi loại lỗi</option>{Object.entries(KIND_LABEL).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select value={f.pr} onChange={e => setF({ ...f, pr: e.target.value })}><option value="">Mọi mức ưu tiên</option>{Object.entries(PRIORITY).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
       </div>
@@ -52,7 +52,7 @@ export function ErrorCenter({ groups, states, onSave, canEdit, journey }) {
           {rows.map(({ g, s }) => (
             <tr key={g.id} className="cc-click" onClick={() => setSel(g.id)}>
               <td><code>{g.id}</code></td>
-              <td><b>{g.message.slice(0, 90)}</b><small className="cc-sub">{KIND_LABEL[g.kind]}{g.where ? ` · ${g.where}` : ""}{g.userErr ? " · do người dùng nhập sai" : ""}</small></td>
+              <td><b>{g.message.slice(0, 90)}</b><small className="cc-sub">{KIND_LABEL[g.kind]}{g.where ? ` · ${g.where.replace(/^ext:/, "")}` : ""}{g.userErr ? " · do người dùng nhập sai" : ""}</small>{g.external && <small className="cc-sev info" title="Mã do trình duyệt trong ứng dụng (Zalo, Facebook…) tự chèn vào trang rồi bị lỗi. Mã ONTA không gọi hàm này; trang ONTA vẫn chạy.">Ngoài ONTA – trình duyệt trong app</small>}</td>
               <td><span className={`cc-sev ${PCLS[s.priority]}`}>{s.priority}</span></td>
               <td><span className={`cc-sev ${SCLS[s.status]}`}>{INCIDENT_LABEL[s.status]}{s.reopened ? " (tái phát)" : ""}</span><small className="cc-sub">{s.status === "detected" ? "Cảnh báo nghi ngờ" : s.status === "ignored" ? "" : "Lỗi đã xác nhận"}</small></td>
               <td>{g.sessions24} / {g.sessions}</td><td>{g.count}</td>

@@ -100,7 +100,7 @@ function touch(ev) {
   const moved = !pres || pres.page !== path || pres.area !== area || pres.view !== view || pres.sid !== ev.sid;
   if (!pres || pres.sid !== ev.sid) pres = { sid: ev.sid, startedAt: ev.at, state: "active" };
   Object.assign(pres, { env: ENV, uid, area, page: path, view, feature: cut(featureOf(path, view), 40), lastEvent: cut(ev.e === "click" && ev.meta ? `click:${ev.meta}` : ev.e, 60), dev: ev.dev, br: browserOf(navigator.userAgent), os: osOf(navigator.userAgent), state: "active" });
-  if (/error|fail/.test(ev.e)) { pres.err = cut(ev.err || ev.meta || ev.e, 60); pres.errAt = ev.at; }
+  if (/error|fail/.test(ev.e) && !String(ev.err || "").startsWith("ext:")) { pres.err = cut(ev.err || ev.meta || ev.e, 60); pres.errAt = ev.at; }
   writePresence(moved || /error|fail|login_ok|logout/.test(ev.e));
 }
 export function setPresenceSink(fn) { presenceSink = fn; }
@@ -133,7 +133,8 @@ export function installTracker() {
   installed = true;
   installPresence();
   track("visit", { onceKey: sid() });
-  window.addEventListener("error", e => track("js_error", { meta: e.message || "error", err: cut(`${(e.filename || "").split("/").pop()}:${e.lineno || 0}`, 60) }));
+  // Lỗi từ tệp không thuộc ONTA (mã do trình duyệt trong Zalo / Facebook… chèn vào) → đánh dấu "ext:" để Admin tách khỏi lỗi của ONTA
+  window.addEventListener("error", e => { const f = e.filename || ""; const ext = !f || !f.startsWith(location.origin); track("js_error", { meta: e.message || "error", err: cut(`${ext ? "ext:" : ""}${f.split("/").pop() || "inline"}:${e.lineno || 0}`, 60) }); });
   window.addEventListener("unhandledrejection", e => track("js_error", { meta: (e.reason && (e.reason.code || e.reason.message)) || "promise" }));
   document.addEventListener("click", e => { const el = e.target.closest?.("[data-track]"); if (el) track("click", { meta: el.getAttribute("data-track") }); }, true);
 }

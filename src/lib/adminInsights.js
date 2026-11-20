@@ -3,6 +3,7 @@
 // users / groups / billing / orders / payments / feedback / adminLogs. Không có mẫu → null ("Chưa đo được"), không trả 0 giả.
 import { PASSIVE, funnel } from "./journey.js";
 import { bizKpis, BIZ_EVENTS } from "./bizMetrics.js";
+import { isExternalError } from "./errorCenter.js";
 
 const DAY = 86400000;
 const iso = t => new Date(t).toISOString();
@@ -345,7 +346,7 @@ export function healthRows({ journey = [], svc = {}, sync = null, payEnabled = f
   rows.push(["functions", "Cloud Functions", "none", "ONTA không dùng Cloud Functions – máy chủ chạy trên Vercel Functions"]);
   const api = ["users", "pay", "mail"].map(k => svc[k]);
   rows.push(["vercel", "Vercel (API máy chủ)", api.some(v => v === undefined) ? "nomon" : api.includes("bad") ? "bad" : "ok", api.some(v => v === undefined) ? "Đang kiểm tra các API…" : `${api.filter(v => v !== "bad").length}/3 API phản hồi · trạng thái deploy: chưa kết nối Vercel API`]);
-  const js = d1.filter(e => e.e === "js_error"), jsS = new Set(js.map(e => e.sid)).size;
+  const js = d1.filter(e => e.e === "js_error" && !isExternalError(e)), jsS = new Set(js.map(e => e.sid)).size;
   rows.push(["frontend", "Frontend", !d1.length ? "nomon" : js.length >= 20 || jsS >= 5 ? "bad" : js.length ? "warn" : "ok", !d1.length ? "Chưa có lượt truy cập trong 24 giờ" : `${js.length} lỗi JavaScript · ${jsS} phiên bị ảnh hưởng (24 giờ) · hiệu năng trang: chưa đo`]);
   const lastJ = journey.reduce((m, e) => (e.at > m ? e.at : m), "");
   const syncAge = sync?.at ? (now - ms(sync.at)) / 3600000 : null;
@@ -365,7 +366,7 @@ export function actionItems({ users = [], biz = [], journey = [], sync = null, f
   const base = authCount ?? signupEv;
   if (sync && Math.abs(users.length - base) > 0) add("signup_mismatch", "warn", "Chênh lệch sự kiện đăng ký", "Cần đối soát", Math.abs(users.length - base), `Hồ sơ người dùng (${users.length}) khác ${authCount != null ? "tài khoản Firebase Auth" : "sự kiện đăng ký"} (${base}).`, "Số đăng ký mới và tổng tài khoản có thể lệch giữa các màn hình.", "data");
   const d1 = journey.filter(e => ms(e.at) > now - DAY);
-  const errs = d1.filter(e => e.e === "js_error" || e.e === "fs_error");
+  const errs = d1.filter(e => (e.e === "js_error" || e.e === "fs_error") && !isExternalError(e));
   if (errs.length) add("errors_24h", errs.length >= 10 ? "bad" : "warn", "Lỗi API hoặc thao tác thất bại", "Điều tra", errs.length, `${errs.filter(e => e.e === "js_error").length} lỗi giao diện, ${errs.filter(e => e.e === "fs_error").length} lỗi lưu dữ liệu trong 24 giờ.`, `${new Set(errs.map(e => e.sid)).size} phiên bị ảnh hưởng.`, "monitor");
   const lf = d1.filter(e => e.e === "login_fail").length;
   if (lf >= 5) add("login_fail", lf >= 20 ? "bad" : "warn", "Đăng nhập thất bại tăng", "An ninh", lf, `${lf} lần đăng nhập thất bại trong 24 giờ.`, "Có thể là người dùng quên mật khẩu hoặc thử mật khẩu hàng loạt.", "security");

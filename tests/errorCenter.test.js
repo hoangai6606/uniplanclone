@@ -30,3 +30,20 @@ test("so sánh phiên bản: lỗi mới xuất hiện sau khi triển khai", ()
   assert.deepEqual(s.diff.added.map(e => e.message).sort(), ["permission-denied", "y is null"]);
   assert.equal(s.diff.gone.length, 0);
 });
+
+test("Lỗi do trình duyệt Zalo / Facebook chèn mã → 'Ngoài ONTA': P3, không vào tỷ lệ lỗi bản phát hành", async () => {
+  const { groupErrors, isExternalError, versionStats } = await import("../src/lib/errorCenter.js");
+  const now = Date.parse("2026-11-19T10:00:00Z");
+  const j = [...Array(6)].map((_, i) => ({ e: "js_error", sid: `s${i}`, at: "2026-11-19T09:00:00Z", meta: "ReferenceError: zaloJSV2 is not defined", err: ":0", v: "261118-0827" }))
+    .concat([{ e: "page", sid: "s0", at: "2026-11-19T09:00:00Z", v: "261118-0827" }, { e: "js_error", sid: "x", at: "2026-11-19T09:00:00Z", meta: "TypeError: a is undefined", err: "index-abc123.js:10", v: "261118-0827" }]);
+  assert.equal(isExternalError(j[0]), true);
+  assert.equal(isExternalError({ e: "js_error", meta: "x", err: "ext:inject.js:1" }), true);
+  assert.equal(isExternalError(j[j.length - 1]), false);
+  const g = groupErrors(j, now);
+  const z = g.find(x => /zaloJSV2/.test(x.message));
+  assert.equal(z.external, true);
+  assert.equal(z.auto, "P3"); // 6 phiên trong 24 giờ nhưng không phải lỗi ONTA → không lên P1
+  const vs = versionStats(j, g);
+  const row = vs.versions.find(v => v.v === "261118-0827");
+  assert.equal(row.errSessions, 1); // chỉ phiên có lỗi của chính ONTA
+});

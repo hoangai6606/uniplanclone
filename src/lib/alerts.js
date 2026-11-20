@@ -2,6 +2,7 @@
 // Cảnh báo = tín hiệu hệ thống phát hiện, chưa ai xác minh. Khi Admin xác nhận / nhận xử lý → thành sự cố / công việc xử lý.
 // Trạng thái xử lý (người phụ trách, hạn, lịch sử) lưu ở adminConfig/actions theo khoá ổn định của cảnh báo.
 import { ONLINE_MS } from "./live.js";
+import { isExternalError } from "./errorCenter.js";
 
 const DAY = 86400000, MIN = 60000;
 const ms = s => Date.parse(s);
@@ -29,7 +30,7 @@ export function buildAlerts({ acts = [], journey = [], presence = [], feedback =
   for (const a of acts) {
     let ev = { cols: ["Thông tin"], rows: [[a.cause]] }, detected = null, impact = { n: a.count, unit: UNIT[a.key] || "" };
     if (a.key === "errors_24h") {
-      const errs = d1.filter(e => e.e === "js_error" || e.e === "fs_error").sort((x, y) => y.at.localeCompare(x.at));
+      const errs = d1.filter(e => (e.e === "js_error" || e.e === "fs_error") && !isExternalError(e)).sort((x, y) => y.at.localeCompare(x.at));
       ev = { cols: ["Thời điểm", "Loại", "Lỗi", "Phiên", "Trang"], rows: errs.slice(0, 50).map(e => [e.at, e.e === "js_error" ? "Giao diện" : "Lưu dữ liệu", e.err || e.meta || "", e.sid, e.path || ""]) };
       detected = errs[errs.length - 1]?.at; impact = { n: new Set(errs.map(e => e.sid)).size, unit: "phiên" };
     } else if (a.key === "errors_p1") {
