@@ -96,14 +96,14 @@ function JoinModal({ onClose }) {
 
 // ---------- Tạo / sửa nhóm ----------
 // Phản hồi #2: tạo nhóm nhanh 3 bước – chọn loại công việc → hạn → xem trước việc mẫu. Sửa nhóm vẫn dùng biểu mẫu đầy đủ.
-function ProjectModal({ onClose, project }) {
+function ProjectModal({ onClose, project, kind }) {
   if (project) return <ProjectEditModal onClose={onClose} project={project} />;
-  return <ProjectSetupWizard onClose={onClose} />;
+  return <ProjectSetupWizard onClose={onClose} kind={kind} />;
 }
-function ProjectSetupWizard({ onClose }) {
+function ProjectSetupWizard({ onClose, kind }) {
   const { actions, user } = useApp();
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ name: "", kind: SETUP_KINDS[0][1], course: "", description: "", deadline: addDays(todayStr(), 21), bufferDays: DEFAULT_BUFFER_DAYS });
+  const [form, setForm] = useState({ name: "", kind: SETUP_KINDS.some(k => k[1] === kind) ? kind : SETUP_KINDS[0][1], course: "", description: "", deadline: addDays(todayStr(), 21), bufferDays: DEFAULT_BUFFER_DAYS });
   const [busy, wrap] = useBusy();
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const safe = addDays(form.deadline, -(Number(form.bufferDays) || 0));

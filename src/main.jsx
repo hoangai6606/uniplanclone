@@ -5,6 +5,7 @@ import { AppProvider } from "./context/AppContext.jsx";
 import "./styles.css";
 import "./v2.css";
 import "./theme.css";
+import "./mobile/mobile.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

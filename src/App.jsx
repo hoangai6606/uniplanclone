@@ -29,6 +29,7 @@ import StudyPage from "./pages/StudyPage.jsx";
 import GroupWork from "./pages/GroupWork.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
+import { Responsive, MToday, MTasks, MGroups, MCalendar, MDocs, MStudy, MMore, MStats, MTemplates } from "./mobile/Mobile.jsx";
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine !== false);
@@ -136,12 +137,17 @@ function Redirect({ to, onGo }) {
 }
 
 function resolve(path, user) {
-  if (path === "/" || path === "/app/education") return { bare: true, el: <Dashboard /> };
-  if (path === "/tasks") return { bare: true, el: <MyTasks /> };
-  if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: <Projects /> };
-  if (path === "/docs") return { title: "Tài liệu", subtitle: "Nguồn, tệp và kết quả bài nhóm – đề bài từ giảng viên, tài liệu nhóm, bài đã nộp.", el: <DocsPage /> };
-  if (path === "/study") return { bare: true, el: <StudyPage /> };
-  if (path === "/calendar") return { title: "Lịch & Deadline", subtitle: "Các hạn quan trọng, mốc bàn giao và lịch học/thi trong một lịch.", el: <CalendarPage /> };
+  // Điện thoại (≤ 760px) dùng màn mobile riêng theo thiết kế; laptop giữ trang cũ
+  const R = (desk, mob) => <Responsive desk={desk} mob={mob} />;
+  if (path === "/" || path === "/app/education") return { bare: true, el: R(<Dashboard />, <MToday />) };
+  if (path === "/tasks") return { bare: true, el: R(<MyTasks />, <MTasks />) };
+  if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: R(<Projects />, <MGroups />) };
+  if (path === "/docs") return { title: "Tài liệu", subtitle: "Nguồn, tệp và kết quả bài nhóm – đề bài từ giảng viên, tài liệu nhóm, bài đã nộp.", el: R(<DocsPage />, <MDocs />) };
+  if (path === "/study") return { bare: true, el: R(<StudyPage />, <MStudy />) };
+  if (path === "/calendar") return { title: "Lịch & Deadline", subtitle: "Các hạn quan trọng, mốc bàn giao và lịch học/thi trong một lịch.", el: R(<CalendarPage />, <MCalendar />) };
+  if (path === "/more") return { bare: true, el: <MMore /> };
+  if (path === "/stats") return { bare: true, el: <MStats /> };
+  if (path === "/mau") return { bare: true, el: <MTemplates /> };
   if (path === "/rescue") return { title: "Cứu tiến độ", subtitle: "Về đích ngày nào, kẹt ở đâu, và đường nhanh hơn để kịp deadline.", el: <RescuePage /> };
   if (path === "/teacher") return { title: "Teacher View", subtitle: "Tổng quan tiến độ và bài nộp của các nhóm.", el: <TeacherPage /> };
   const m = match("/projects/:id", path);

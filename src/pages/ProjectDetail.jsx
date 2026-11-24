@@ -1,3 +1,5 @@
+import { usePhone } from "../lib/usePhone.js";
+import { MProject, MProjectTasks } from "../mobile/Mobile.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { SetupCheck } from "../components/SetupCheck.jsx";
 import { DueText } from "../components/DueText.jsx";
@@ -441,6 +443,7 @@ const SUBTABS = {
 };
 
 export default function ProjectDetail({ id }) {
+  const phone = usePhone();
   const { projects, tasksByProject, joinRequests, analysis, forecasts, user, openModal, projectsLoaded, notify, actions } = useApp();
   const { query } = useRoute();
   const project = projects.find(p => p.id === id);
@@ -489,34 +492,7 @@ export default function ProjectDetail({ id }) {
   const tab = tabs.some(t => t.id === parent) ? parent : "overview";
   const view = tab === "tools" && wanted === "tools" ? "study" : wanted;
 
-  return (
-    <>
-      <nav className="gp-crumb" aria-label="Đường dẫn"><button onClick={() => navigate("/projects")}>Nhóm của tôi</button><span>›</span><b>Chi tiết nhóm</b></nav>
-      <section className="pt gp-head">
-        <div className="pt-t">
-          <h1>{project.name} <Glyph name="users" size={24} className="gp-ic" /></h1>
-          <p>{project.course ? `Nhóm học môn ${project.course}` : "Nhóm học tập"} <TierBadge plan={plan} /></p>
-        </div>
-        <div className="gp-acts">
-          {role !== "teacher" && (project.doc || role === "leader") && <button className="gp-edit gp-doc" onClick={() => navigate(`/bai-nhom/${project.id}`)}><Glyph name="doc" size={15} />{project.doc ? "Tài liệu chung" : "Tạo tài liệu chung"}</button>}
-          {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
-          <RowMenu items={[
-            role === "leader" && ["Giao việc", () => openModal("taskForm", { project })],
-            role === "leader" && ["Mời thành viên", () => goTab("settings")],
-            ["Mở Bàn làm bài", () => navigate(`/bai-nhom/${id}`)],
-            ["In bảng đóng góp", () => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }]
-          ]} />
-        </div>
-      </section>
-
-      <div className="gp-tabs" role="tablist">
-        {tabs.slice(0, PILLS).map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => goTab(t.id)}><Glyph name={t.icon} size={15} />{t.label}{t.count > 0 && <em>{t.count}</em>}</button>)}
-        <span className={`gp-more ${tabs.slice(PILLS).some(t => t.id === tab) ? "on" : ""}`}>
-          <small>{tabs.slice(PILLS).find(t => t.id === tab)?.label || "Khác"}</small>
-          <RowMenu items={tabs.slice(PILLS).map(t => [`${t.label}${t.count > 0 ? ` (${t.count})` : ""}`, () => goTab(t.id)])} />
-        </span>
-      </div>
-
+  const panel = (
       <div className="tab-panel">
         {tab === "overview" && (
           <>
@@ -549,6 +525,61 @@ export default function ProjectDetail({ id }) {
         {tab === "members" && (role !== "teacher" ? <Settings project={project} role={role} /> : <Empty>Giảng viên xem danh sách thành viên ở phần Tổng quan.</Empty>)}
         {tab === "activity" && <Activity project={project} />}
       </div>
+  );
+
+  // Điện thoại: đầu trang có minh hoạ, 3 tab Công việc / Tài liệu / Thành viên, mục khác nằm trong nút ⋯
+  if (phone && !query.full) {
+    const current = !query.tab || query.tab === "list" ? "list" : tab;
+    const menu = [
+      role === "leader" && ["Giao việc mới", () => openModal("taskForm", { project })],
+      ["Tổng quan & dự báo", () => goTab("overview"), "overview"],
+      ["Bảng việc đầy đủ", () => goTab("tasks"), "tasks"],
+      role !== "teacher" && ["Cứu tiến độ", () => goTab("rescue"), "rescue"],
+      [`Bàn giao${a.reviewQueue.length ? ` (${a.reviewQueue.length} chờ duyệt)` : ""}`, () => goTab("handoffs"), "handoffs"],
+      role !== "teacher" && ["Hoàn thiện bài (Pro)", () => goTab("studio"), "studio"],
+      role !== "teacher" && ["Công cụ ôn tập", () => goTab("tools"), "tools"],
+      ["Đóng góp", () => goTab("contribution"), "contribution"],
+      ["Lịch sử hoạt động", () => goTab("activity"), "activity"],
+      role !== "teacher" && (project.doc || role === "leader") && [project.doc ? "Mở tài liệu chung" : "Tạo tài liệu chung", () => navigate(`/bai-nhom/${project.id}`)],
+      role === "leader" && ["Mời thành viên", () => goTab("members")],
+      ["In bảng đóng góp", () => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }]
+    ];
+    return (
+      <MProject project={project} tasks={tasks} role={role} current={current} goTab={goTab} menu={menu}>
+        {current === "list" ? <>{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
+      </MProject>
+    );
+  }
+
+  return (
+    <>
+      <nav className="gp-crumb" aria-label="Đường dẫn"><button onClick={() => navigate("/projects")}>Nhóm của tôi</button><span>›</span><b>Chi tiết nhóm</b></nav>
+      <section className="pt gp-head">
+        <div className="pt-t">
+          <h1>{project.name} <Glyph name="users" size={24} className="gp-ic" /></h1>
+          <p>{project.course ? `Nhóm học môn ${project.course}` : "Nhóm học tập"} <TierBadge plan={plan} /></p>
+        </div>
+        <div className="gp-acts">
+          {role !== "teacher" && (project.doc || role === "leader") && <button className="gp-edit gp-doc" onClick={() => navigate(`/bai-nhom/${project.id}`)}><Glyph name="doc" size={15} />{project.doc ? "Tài liệu chung" : "Tạo tài liệu chung"}</button>}
+          {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
+          <RowMenu items={[
+            role === "leader" && ["Giao việc", () => openModal("taskForm", { project })],
+            role === "leader" && ["Mời thành viên", () => goTab("settings")],
+            ["Mở Bàn làm bài", () => navigate(`/bai-nhom/${id}`)],
+            ["In bảng đóng góp", () => { if (!printContribution(project, tasks)) notify("Trình duyệt chặn cửa sổ in.", "error"); }]
+          ]} />
+        </div>
+      </section>
+
+      <div className="gp-tabs" role="tablist">
+        {tabs.slice(0, PILLS).map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => goTab(t.id)}><Glyph name={t.icon} size={15} />{t.label}{t.count > 0 && <em>{t.count}</em>}</button>)}
+        <span className={`gp-more ${tabs.slice(PILLS).some(t => t.id === tab) ? "on" : ""}`}>
+          <small>{tabs.slice(PILLS).find(t => t.id === tab)?.label || "Khác"}</small>
+          <RowMenu items={tabs.slice(PILLS).map(t => [`${t.label}${t.count > 0 ? ` (${t.count})` : ""}`, () => goTab(t.id)])} />
+        </span>
+      </div>
+
+      {panel}
     </>
   );
 }

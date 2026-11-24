@@ -7,11 +7,8 @@ import { todayStr, daysUntil, formatShort } from "../lib/date.js";
 import { navigate } from "../lib/router.js";
 import { PageHero } from "../components/Hero.jsx";
 
-export default function CalendarPage() {
-  const { user, projects, tasksByProject, myTasks, announcements, openModal } = useApp();
-  const [scope, setScope] = useState("mine");
-
-  const events = useMemo(() => {
+/** Mọi mốc trên lịch: hạn việc, mốc nháp, deadline nhóm, việc cá nhân, hạn từ giảng viên (dùng chung laptop + điện thoại). */
+export function calendarEvents({ scope, user, projects, tasksByProject, myTasks, announcements, openModal }) {
     const list = [];
     const source = scope === "mine"
       ? myTasks.filter(t => t.kind === "group")
@@ -32,7 +29,13 @@ export default function CalendarPage() {
       id: `an-${a.projectId}-${a.id}`, date: a.dueDate, title: `◷ ${a.title}`, meta: `${a.byName} · ${a.projectName}`, tone: "teacher", onClick: () => navigate("/docs")
     }));
     return list;
-  }, [scope, myTasks, projects, tasksByProject, announcements, user.id, openModal]);
+  }
+
+export default function CalendarPage() {
+  const { user, projects, tasksByProject, myTasks, announcements, openModal } = useApp();
+  const [scope, setScope] = useState("mine");
+
+  const events = useMemo(() => calendarEvents({ scope, user, projects, tasksByProject, myTasks, announcements, openModal }), [scope, myTasks, projects, tasksByProject, announcements, user, openModal]);
 
   const today = todayStr();
   const upcoming = events.filter(e => e.date >= today).length;

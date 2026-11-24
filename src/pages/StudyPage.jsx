@@ -34,7 +34,7 @@ function demoStudy() {
 }
 
 // Lưu theo tài khoản để đổi máy không mất; bản trên trình duyệt giúp mở nhanh và dùng được khi mất mạng
-function useStudyStore(userId, demo, backend, notify) {
+export function useStudyStore(userId, demo, backend, notify) {
   const key = `onta_study_${userId}`;
   const [data, setData] = useState(() => {
     try {
@@ -71,7 +71,7 @@ function beep() {
   } catch { /* không có âm thanh */ }
 }
 
-function Focus({ save, tasks, notify }) {
+export function Focus({ save, tasks, notify }) {
   const [mode, setMode] = useState("focus");
   const [left, setLeft] = useState(MODES.focus.min * 60);
   const [running, setRunning] = useState(false);
@@ -181,7 +181,7 @@ function ReviewPlanner({ exam, onDone, onCancel }) {
   );
 }
 
-function Exams({ data, save, adding, setAdding, week }) {
+export function Exams({ data, save, adding, setAdding, week }) {
   const [f, setF] = useState({ subject: "", date: "", room: "" });
   const [planning, setPlanning] = useState(null);
   const exams = [...data.exams].filter(e => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
@@ -227,13 +227,13 @@ function Exams({ data, save, adding, setAdding, week }) {
 const SCALE = [[8.5, "A", 4], [8, "B+", 3.5], [7, "B", 3], [6.5, "C+", 2.5], [5.5, "C", 2], [5, "D+", 1.5], [4, "D", 1], [0, "F", 0]];
 const grade = s => SCALE.find(([min]) => s >= min);
 const rank = g => (g >= 3.6 ? "Xuất sắc" : g >= 3.2 ? "Giỏi" : g >= 2.5 ? "Khá" : g >= 2 ? "Trung bình" : "Yếu");
-const gpaOf = courses => {
+export const gpaOf = courses => {
   const cr = courses.reduce((a, c) => a + c.credits, 0);
   if (!cr) return null;
   return { cr, g10: courses.reduce((a, c) => a + c.score * c.credits, 0) / cr, g4: courses.reduce((a, c) => a + grade(c.score)[2] * c.credits, 0) / cr };
 };
 
-function Gpa({ data, save }) {
+export function Gpa({ data, save }) {
   const [f, setF] = useState({ name: "", credits: "3", score: "" });
   const [target, setTarget] = useState({ gpa: "3.2", left: "30" });
   const [open, setOpen] = useState(false);
@@ -274,7 +274,7 @@ function Gpa({ data, save }) {
   );
 }
 
-function Goals({ data, save }) {
+export function Goals({ data, save }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
   const goals = data.goals || [];

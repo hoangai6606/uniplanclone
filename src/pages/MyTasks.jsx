@@ -102,7 +102,7 @@ const key = t => t.kind + t.id;
 const priorityOf = t => (PRIORITY[t.priority] ? t.priority : "medium");
 
 // Việc đã bàn giao đúng hạn trên tổng số việc có ngày bàn giao. Việc cá nhân không lưu ngày hoàn thành nên không tính.
-function onTimeRate(tasks) {
+export function onTimeRate(tasks) {
   const known = tasks.filter(t => isDone(t) && t.kind === "group" && lastHandoff(t)?.at);
   if (!known.length) return null;
   return Math.round((known.filter(t => lastHandoff(t).at.slice(0, 10) <= t.dueDate).length / known.length) * 100);

@@ -13,7 +13,7 @@ import { navigate } from "../lib/router.js";
 const URL_RE = /https?:\/\/[^\s<>"')]+/g;
 
 // Nhãn + màu cho ô biểu tượng tệp, đoán theo đuôi file hoặc loại link.
-function fileBadge({ name = "", url = "" }) {
+export function fileBadge({ name = "", url = "" }) {
   const ext = (name.match(/\.(\w{2,5})$/)?.[1] || url.match(/\.(\w{2,5})(?:[?#]|$)/)?.[1] || "").toLowerCase();
   if (ext === "pdf") return ["PDF", "f-red"];
   if (["doc", "docx"].includes(ext)) return ["DOC", "f-blue"];
@@ -300,7 +300,7 @@ function FileGrid({ files, projects }) {
 }
 
 // Thêm link vào kho tài liệu của một nhóm
-function AddMaterialModal({ groups, defaultId, onClose }) {
+export function AddMaterialModal({ groups, defaultId, onClose }) {
   const { user, actions } = useApp();
   const [gid, setGid] = useState(defaultId);
   const [form, setForm] = useState({ url: "", name: "", category: MATERIAL_CATEGORIES[2] });

@@ -19,6 +19,11 @@ import { FeedbackForm } from "./Feedback.jsx";
 import { useFlag } from "../lib/useSite.js";
 import { Glyph } from "./Glyph.jsx";
 import { useViewMode } from "../lib/viewMode.js";
+import { usePhone } from "../lib/usePhone.js";
+
+// Trang có giao diện điện thoại riêng (tự vẽ đầu trang) – ẩn thanh trên và tiêu đề chung khi là điện thoại
+const PHONE_NATIVE = p => ["/", "/app/education", "/tasks", "/projects", "/calendar", "/docs", "/study", "/more", "/stats", "/mau"].includes(p) || /^\/projects\/[^/]+$/.test(p);
+const MORE_PATHS = ["/more", "/docs", "/study", "/rescue", "/stats", "/mau", "/teacher"];
 
 // Biểu tượng nét mảnh dùng chung cho menu dọc và thanh dưới điện thoại
 const ICONS = {
@@ -31,7 +36,8 @@ const ICONS = {
   teacher: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1",
   gear: "M12 9a3 3 0 100 6 3 3 0 000-6zm7.4 3a7.4 7.4 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 00-2-1.2L14.5 3h-5l-.4 2.6a7.6 7.6 0 00-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 000 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 002 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z",
   docs: "M3 7h6l2 2h10v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7zM3 7V5a1 1 0 011-1h5l2 2",
-  tools: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
+  tools: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  menu: "M4 6h16M4 12h16M4 18h16"
 };
 const Icon = ({ name }) => <svg className="e-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
@@ -50,17 +56,16 @@ const NAV = [
 // Điện thoại: 4 mục chính ở thanh dưới đáy, các mục còn lại trong “Thêm”
 const BOTTOM_MAIN = ["/", "/tasks", "/projects", "/calendar"];
 function BottomNav({ items, active }) {
-  const [more, setMore] = useState(false);
+  const { path } = useRoute();
   const main = items.filter(n => BOTTOM_MAIN.includes(n.path)).slice(0, 4);
-  const rest = items.filter(n => !main.includes(n));
-  const go = n => { setMore(false); n.go(); };
+  const go = n => n.go();
+  const moreOn = MORE_PATHS.some(p => path === p || path.startsWith(`${p}/`));
   const SHORT = { "/": "Hôm nay", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/docs": "Tài liệu", "/study": "Tiện ích", "/teacher": "Giảng viên" };
   return createPortal(
     <>
-      {more && <div className="e-bmore-bg" onClick={() => setMore(false)}><div className="e-bmore" onClick={e => e.stopPropagation()}>{rest.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><Icon name={n.icon} />{n.label}</button>)}</div></div>}
       <nav className="e-bnav" aria-label="Điều hướng chính">
-        {main.map(n => <button key={n.path} className={active(n.path) ? "on" : ""} onClick={() => go(n)}><Icon name={n.icon} />{SHORT[n.path] || n.label}</button>)}
-        <button className={more || rest.some(n => active(n.path)) ? "on" : ""} onClick={() => setMore(m => !m)}><span>☰</span>Thêm</button>
+        {main.map(n => <button key={n.path} className={active(n.path) && !moreOn ? "on" : ""} aria-current={active(n.path) && !moreOn ? "page" : undefined} onClick={() => go(n)}><Icon name={n.icon} />{SHORT[n.path] || n.label}</button>)}
+        <button className={moreOn ? "on" : ""} aria-current={moreOn ? "page" : undefined} onClick={() => navigate("/more")}><Icon name="menu" />Thêm</button>
       </nav>
     </>,
     document.body
@@ -203,7 +208,7 @@ function useTheme() {
 }
 
 // Ảnh đại diện góc trên: tài khoản, bảng giá, quản trị, đăng xuất
-function AccountMenu() {
+export function AccountMenu() {
   const { user, actions, mode, backend, projects } = useApp();
   const showAdmin = useShowAdmin();
   const [menu, setMenu] = useState(false);
@@ -253,7 +258,7 @@ function AccountMenu() {
   );
 }
 
-function NotificationBell() {
+export function NotificationBell() {
   const items = useNotifications();
   const { user } = useApp();
   const seenable = items.filter(i => i.seenable);
@@ -381,12 +386,16 @@ function HelpButton() {
 export default function Layout({ title, subtitle, bare, children }) {
   const { openModal, myTasks, notify, projects, user } = useApp();
   const leadGroups = useMemo(() => (projects || []).filter(p => p.leaderId === user?.id).map(p => ({ kind: "project", id: p.id, name: p.name })), [projects, user?.id]);
-  const { path } = useRoute();
+  const { path, query } = useRoute();
+  const phone = usePhone();
+  const native = phone && PHONE_NATIVE(path) && !query.full;
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const onKey = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(s => !s); } };
+    const onSearch = () => setSearching(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("onta-search", onSearch);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("onta-search", onSearch); };
   }, []);
 
   const exportICS = () => {
@@ -400,17 +409,17 @@ export default function Layout({ title, subtitle, bare, children }) {
   };
 
   return (
-    <div className="e-app">
+    <div className={`e-app ${native ? "m-native" : ""}`}>
       <Sidebar />
       <main className="e-main">
-        <div className="e-bar">
+        {!native && <div className="e-bar">
           <span className="e-bar-space"><SpaceSwitcher current="education" brand /></span>
           <button className="e-search" onClick={() => setSearching(true)} title="Tìm nhanh (Ctrl K)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg><span>Tìm kiếm công việc, môn học, nhóm... (Ctrl + K)</span></button>
           <NotificationBell />
           <HelpButton />
           <AccountMenu />
-        </div>
-        {!bare && (
+        </div>}
+        {!bare && !native && (
           <section className="e-head">
             <div className="e-head-t">
               <h1>{title}</h1>
@@ -423,10 +432,10 @@ export default function Layout({ title, subtitle, bare, children }) {
             </div>
           </section>
         )}
-        {GROUP_PATHS.includes(path) && <GroupNav path={path} />}
+        {GROUP_PATHS.includes(path) && !native && <GroupNav path={path} />}
         <RenewNotice groups={leadGroups} />
         {/* Trang Hôm nay đã có dải cảnh báo riêng – không lặp hộp lời nhắc */}
-        {!(path === "/" || path === "/app/education") && <NudgeInbox />}
+        {!(path === "/" || path === "/app/education") && (!native || path === "/tasks") && <NudgeInbox />}
         <div className="e-content">{children}</div>
       </main>
       {searching && <SearchPalette onClose={() => setSearching(false)} />}

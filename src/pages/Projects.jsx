@@ -8,7 +8,7 @@ import { myPending, savePending } from "../lib/joinGate.js";
 import { formatDateTime } from "../lib/date.js";
 
 // Yêu cầu vào nhóm mình đã gửi, đang chờ nhóm trưởng duyệt
-function PendingJoins() {
+export function PendingJoins() {
   const { user, backend, projects, actions } = useApp();
   const [list, setList] = useState(() => myPending(user.id).map(x => ({ ...x, status: "pending" })));
   const ids = projects.map(p => p.id).join(",");
