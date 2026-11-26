@@ -20,6 +20,7 @@ import { useFlag } from "../lib/useSite.js";
 import { Glyph } from "./Glyph.jsx";
 import { useViewMode } from "../lib/viewMode.js";
 import { usePhone } from "../lib/usePhone.js";
+import { useQualityLog } from "../lib/useQualityLog.js";
 
 // Trang có giao diện điện thoại riêng (tự vẽ đầu trang) – ẩn thanh trên và tiêu đề chung khi là điện thoại
 const PHONE_NATIVE = p => ["/", "/app/education", "/tasks", "/projects", "/calendar", "/docs", "/study", "/more", "/stats", "/mau"].includes(p) || /^\/projects\/[^/]+$/.test(p);
@@ -388,6 +389,9 @@ export default function Layout({ title, subtitle, bare, children }) {
   const leadGroups = useMemo(() => (projects || []).filter(p => p.leaderId === user?.id).map(p => ({ kind: "project", id: p.id, name: p.name })), [projects, user?.id]);
   const { path, query } = useRoute();
   const phone = usePhone();
+  // Đo phản hồi #3 (số thông báo mỗi người / ngày) và #5 (lịch sử dự báo để đối chiếu ngày xong thật)
+  const noticeItems = useNotifications();
+  useQualityLog(noticeItems);
   const native = phone && PHONE_NATIVE(path) && !query.full;
   const [searching, setSearching] = useState(false);
   useEffect(() => {

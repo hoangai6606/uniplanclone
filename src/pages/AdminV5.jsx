@@ -2,6 +2,7 @@
 // · 04.1 Người dùng & tăng trưởng · 04.6 Phân tích workspace · 04.7 Doanh thu & báo cáo · 05.3 Thông báo & email · 05.5 Tài nguyên, chi phí & sao lưu
 // · 06.1 Phân quyền Admin + phê duyệt · 06.2 Trung tâm bảo mật · 06.3 Nhật ký kiểm toán · 06.4 Vòng đời dữ liệu & yêu cầu dữ liệu
 // · Hiệu quả vận hành Admin · Chuông thông báo & hồ sơ quản trị viên. Chỉ dữ liệu thật; chưa có nguồn → nói rõ "Chưa đo".
+import { noticeStats, forecastAccuracy } from "../lib/quality.js";
 import { ActivityHistory } from "./AdminHistory.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
@@ -699,6 +700,10 @@ export { AREAS };
 
 // ===================== Chất lượng trải nghiệm Education (đo 5 phản hồi người dùng) =====================
 export function EduQualityPanel({ journey = [], biz = [], days = 30 }) {
+  const fromIso = new Date(Date.now() - days * DAY).toISOString();
+  const ns = noticeStats(journey, fromIso);
+  // Dự báo: đối chiếu trên toàn bộ lịch sử đã tải (nhóm có thể dự báo từ trước kỳ đang xem)
+  const fa = forecastAccuracy(journey);
   const from = new Date(Date.now() - days * DAY).toISOString();
   const B = biz.filter(e => e.occurredAt >= from);
   const of = n => B.filter(e => e.eventName === n);
@@ -711,10 +716,12 @@ export function EduQualityPanel({ journey = [], biz = [], days = 30 }) {
     ["#1 Trễ do phụ thuộc", "Việc được thành viên báo bị chặn bởi đầu vào", reported.length, "Đếm sự kiện task_block_reported"],
     ["#1 Trễ do phụ thuộc", "Nhóm trưởng đã chọn phương án / số báo bị chặn", decided.length ? `${decided.length} / ${reported.length} (${pct(decided.length, reported.length)})` : reported.length ? `0 / ${reported.length}` : "Chưa có dữ liệu", "Bị chặn chưa được xử lý → nhắc nhóm trưởng"],
     ["#2 Thiết lập dự án", "Phễu tạo nhóm: bước 1 → 2 → 3 → tạo xong (phiên)", steps[0] ? `${steps[0]} → ${steps[1]} → ${steps[2]} → ${steps[3]}` : "Chưa có dữ liệu", "Bỏ dở nhiều ở bước nào thì sửa bước đó"],
-    ["#3 Thông báo", "Số thông báo trung bình mỗi người / ngày", "Chưa đo", "Thông báo được tính trên trình duyệt, chưa ghi về máy chủ"],
+    ["#3 Thông báo", "Số thông báo trong chuông trung bình mỗi người / ngày", ns ? `${String(ns.avg).replace(".", ",")} (cần xử lý: ${String(ns.avgNeed).replace(".", ",")})` : "Chưa có dữ liệu", ns ? `${ns.userDays} lượt người-ngày, ${ns.users} người · lần mở đầu tiên trong ngày · nhiều nhất ${ns.maxDay}` : "Bắt đầu ghi từ bản này – mỗi người mỗi ngày 1 lần"],
+    ["#3 Thông báo", "Lượt người-ngày có hơn 10 thông báo", ns ? `${ns.over10}%` : "Chưa có dữ liệu", ns ? `Trung bình theo mức: khẩn cấp ${ns.byTier.urgent} · cần hành động ${ns.byTier.action} · theo dõi ${ns.byTier.watch} · thông tin ${ns.byTier.info} · ít ưu tiên ${ns.byTier.low}` : "Cao → cần gom bớt thông báo"],
     ["#4 Không phản hồi", "Yêu cầu cập nhật hết hạn mà chưa phản hồi", req.length ? `${noReply.length} / ${req.length} (${pct(noReply.length, req.length)})` : "Chưa có dữ liệu", "Không kết luận bỏ việc – chỉ là chưa phản hồi trong hạn"],
     ["#4 Không phản hồi", "Rescue được xử lý xong / mở", rOpen.length ? `${rDone.length} / ${rOpen.length}` : "Chưa có dữ liệu", ""],
-    ["#5 Dự báo", "Sai số dự báo ngày hoàn thành", "Chưa đo", "Chưa lưu lịch sử dự báo để đối chiếu với ngày xong thật – không ghi % chính xác"],
+    ["#5 Dự báo", "Sai số dự báo ngày hoàn thành (trung bình)", fa.measured ? `${String(fa.avgErr).replace(".", ",")} ngày` : fa.tracking ? `Đang theo dõi ${fa.tracking} nhóm` : "Chưa có dữ liệu", fa.measured ? `${fa.measured} nhóm đã xong · ${fa.snaps} bản dự báo · dự báo sớm hơn thực tế ${fa.late}% · muộn hơn ${fa.early}%` : "Cần nhóm xong hết việc mới đối chiếu được – chưa ghi % chính xác"],
+    ["#5 Dự báo", "Ngày xong thật nằm trong khoảng đã dự báo", fa.measured ? `${fa.inRange}%` : "Chưa có dữ liệu", fa.measured ? "Tính trên các bản dự báo ghi trước ngày xong" : fa.tracking ? `Đã ghi dự báo của ${fa.tracking} nhóm, chờ nhóm hoàn thành` : "Bắt đầu ghi từ bản này – mỗi nhóm mỗi ngày 1 bản dự báo"],
     ["#5 Kiểm tra bài", "Độ chính xác Requirement Checker", "Chưa đo", "Cần bộ bài kiểm thử có người chấm trước"]
   ];
   return (

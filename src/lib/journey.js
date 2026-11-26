@@ -10,9 +10,10 @@ export const EVENTS = [
   "signup_open", "signup_ok", "signup_fail", "login_open", "login_ok", "login_fail", "logout",
   "dashboard", "space_pick", "group_create_open", "setup_step", "group_create", "group_join", "invite_sent", "assign_open", "handover_start", "group_join_request", "group_fail", "task_create",
   "pricing_view", "plan_pick", "checkout_start", "checkout_qr", "pay_ok",
-  "rescue_alert", "rescue_detail", "rescue_option", "rescue_done", "feedback"
+  "rescue_alert", "rescue_detail", "rescue_option", "rescue_done", "feedback",
+  "notice_load", "forecast_snap", "forecast_done"
 ];
-export const PASSIVE = new Set(["visit", "identify", "page", "click", "js_error", "fs_error", "signup_open", "login_open", "signup_fail", "login_fail"]);
+export const PASSIVE = new Set(["visit", "identify", "page", "click", "js_error", "fs_error", "signup_open", "login_open", "signup_fail", "login_fail", "notice_load", "forecast_snap", "forecast_done"]);
 const H = 3600000, DAY = 24 * H;
 const ms = iso => Date.parse(iso);
 
@@ -159,7 +160,7 @@ export function alerts(events, users, now = Date.now()) {
 /** Dòng thời gian của một người / phiên (thay cho "xem lại phiên" khi chưa có công cụ ghi màn hình). */
 export const timelineOf = (events, key) => (subjectsOf(events).get(key) || []);
 
-export const LABEL = { visit: "Vào web", identify: "Phiên gắn với tài khoản", page: "Mở trang", click: "Bấm", js_error: "Lỗi giao diện", fs_error: "Lỗi lưu dữ liệu", signup_open: "Mở đăng ký", signup_ok: "Đăng ký thành công", signup_fail: "Đăng ký thất bại", login_open: "Mở đăng nhập", login_ok: "Đăng nhập", login_fail: "Đăng nhập thất bại", logout: "Đăng xuất", dashboard: "Vào trang chính", space_pick: "Chọn không gian", group_create_open: "Mở biểu mẫu tạo nhóm", setup_step: "Bước tạo nhóm", group_create: "Tạo nhóm", invite_sent: "Sao chép lời mời / mã nhóm", assign_open: "Mở biểu mẫu giao việc", handover_start: "Bắt đầu bàn giao", group_join: "Tham gia nhóm", group_join_request: "Gửi yêu cầu vào nhóm", group_fail: "Tạo / tham gia nhóm thất bại", task_create: "Tạo công việc", pricing_view: "Xem bảng giá", plan_pick: "Chọn gói", checkout_start: "Mở trang thanh toán", checkout_qr: "Tạo mã QR", pay_ok: "Thanh toán thành công", rescue_alert: "Thấy cảnh báo Rescue", rescue_detail: "Mở hồ sơ Rescue", rescue_option: "Chọn phương án Rescue", rescue_done: "Cứu thành công", feedback: "Gửi góp ý" };
+export const LABEL = { visit: "Vào web", identify: "Phiên gắn với tài khoản", page: "Mở trang", click: "Bấm", js_error: "Lỗi giao diện", fs_error: "Lỗi lưu dữ liệu", signup_open: "Mở đăng ký", signup_ok: "Đăng ký thành công", signup_fail: "Đăng ký thất bại", login_open: "Mở đăng nhập", login_ok: "Đăng nhập", login_fail: "Đăng nhập thất bại", logout: "Đăng xuất", dashboard: "Vào trang chính", space_pick: "Chọn không gian", group_create_open: "Mở biểu mẫu tạo nhóm", setup_step: "Bước tạo nhóm", group_create: "Tạo nhóm", invite_sent: "Sao chép lời mời / mã nhóm", assign_open: "Mở biểu mẫu giao việc", handover_start: "Bắt đầu bàn giao", group_join: "Tham gia nhóm", group_join_request: "Gửi yêu cầu vào nhóm", group_fail: "Tạo / tham gia nhóm thất bại", task_create: "Tạo công việc", pricing_view: "Xem bảng giá", plan_pick: "Chọn gói", checkout_start: "Mở trang thanh toán", checkout_qr: "Tạo mã QR", pay_ok: "Thanh toán thành công", rescue_alert: "Thấy cảnh báo Rescue", rescue_detail: "Mở hồ sơ Rescue", rescue_option: "Chọn phương án Rescue", rescue_done: "Cứu thành công", feedback: "Gửi góp ý", notice_load: "Số thông báo trong ngày (tự ghi)", forecast_snap: "Bản dự báo trong ngày (tự ghi)", forecast_done: "Nhóm xong hết việc (tự ghi)" };
 export const eventLabel = e => `${LABEL[e.e] || e.e}${e.meta ? ` · ${e.meta}` : ""}${e.err ? ` (${e.err})` : ""}${e.e === "page" && e.path ? ` ${e.path}` : ""}`;
 
 /** Phân tích hành vi: trang xem nhiều, thời gian trung vị trên trang, trang thoát, nút được bấm, phiên có lỗi. */
