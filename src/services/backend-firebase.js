@@ -46,6 +46,14 @@ import { decidePayment } from "../lib/payment.js";
 import { JOIN_ERR } from "../lib/joinGate.js";
 
 // ONTA Connect: gọi máy chủ thông báo đẩy (Vercel) kèm ID token
+async function callZalo(body) {
+  const token = await auth.currentUser?.getIdToken();
+  const r = await fetch("/api/zalo", { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let j = {};
+  try { j = await r.json(); } catch { /* không phải JSON */ }
+  if (!r.ok) throw Object.assign(new Error(j.error || `Máy chủ trả lỗi ${r.status}`), { status: r.status });
+  return j;
+}
 async function callPush(body) {
   const token = await auth.currentUser?.getIdToken();
   const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
@@ -178,6 +186,12 @@ export const backend = {
     return onSnapshot(collection(fs, "users", userId, "push"), s => cb(s.docs.map(d => ({ id: d.id, ua: d.data().ua || "", createdAt: d.data().createdAt || "" }))), () => cb([]));
   },
   async pushTest() { return callPush({ mode: "test" }); },
+  // Zalo Bot: kết nối bằng mã gửi cho bot; trạng thái ở users/{uid}/private/zalo (máy chủ ghi, chủ tài khoản đọc)
+  async zaloStatus() { try { return await callZalo(); } catch (e) { return { ready: false, reason: e.message }; } },
+  watchZalo(userId, cb) { return onSnapshot(doc(fs, "users", userId, "private", "zalo"), snap => cb(snap.exists() ? snap.data() : {}), () => cb({})); },
+  async zaloCode() { return callZalo({ mode: "code" }); },
+  async zaloTest() { return callZalo({ mode: "test" }); },
+  async zaloUnlink() { return callZalo({ mode: "unlink" }); },
   // Số điện thoại nhận tin Zalo: users/{uid}/private/contact – chỉ chủ tài khoản đọc (hồ sơ users/{uid} ai cũng đọc được nên không lưu ở đó)
   watchContact(userId, cb) {
     return onSnapshot(doc(fs, "users", userId, "private", "contact"), snap => cb(snap.exists() ? snap.data() : {}), () => cb({}));

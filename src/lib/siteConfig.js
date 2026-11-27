@@ -8,7 +8,7 @@ export const SETTINGS_DEFAULTS = {
   locale: { lang: "vi", tz: "Asia/Ho_Chi_Minh", dateFormat: "dd/mm/yyyy" },
   signup: { open: true, education: true, work: true, family: true, methods: ["email"] },
   auth: { sendVerify: false, idleDays: 0 },
-  notify: { email: true, push: true, banner: true },
+  notify: { email: true, push: true, banner: true, zalo: true, zaloBot: "Bot ONTA Nhắc Việc", zaloLink: "" },
   maintenance: { on: false, message: "", blockSignup: false, until: "" },
   data: { tracking: true, retentionDays: 180, excludeInternalDefault: true },
   security: { adminIdleMinutes: 0 },
@@ -70,6 +70,7 @@ export function validateSettings(group, v = {}) {
     for (const [k, label] of [["facebook", "Facebook"], ["zalo", "Zalo"]]) if (v[k] && !/^https?:\/\//.test(v[k])) e.push(`${label}: cần link bắt đầu bằng https://`);
     if (v.color && !/^#[0-9a-fA-F]{6}$/.test(v.color)) e.push("Màu thương hiệu phải có dạng #RRGGBB");
   }
+  if (group === "notify") { len(v.zaloBot, "Tên bot Zalo", 60); if (v.zaloLink && !v.zaloLink.startsWith("https://")) e.push("Link bot Zalo: cần link bắt đầu bằng https://"); }
   if (group === "seo") { if (!String(v.title || "").trim()) e.push("Meta title không được để trống"); len(v.title, "Meta title", 70); len(v.description, "Meta description", 170); if (v.ogImage && !URLISH.test(v.ogImage)) e.push("Ảnh Open Graph không hợp lệ"); }
   if (group === "locale") { if (!["dd/mm/yyyy", "yyyy-mm-dd", "d/m/yyyy"].includes(v.dateFormat)) e.push("Định dạng ngày không hỗ trợ"); }
   if (group === "signup") { if (!v.education && !v.work && !v.family && v.open) e.push("Đang mở đăng ký nhưng không có không gian nào nhận người mới"); }

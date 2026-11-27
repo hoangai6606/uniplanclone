@@ -228,6 +228,8 @@ export const backend = {
   async removePushDevice(userId, id) { if (db.pushDevices?.[userId]) delete db.pushDevices[userId][id]; persist(); },
   watchPushDevices(userId, cb) { return subscribe(() => Object.entries(db.pushDevices?.[userId] || {}).map(([id, d]) => ({ id, ua: d.ua, createdAt: d.createdAt })), cb); },
   async pushTest() { return { ok: false, demo: true, reason: "Bản demo không có máy chủ gửi thông báo" }; },
+  async zaloStatus() { return { ready: false, demo: true, reason: "Bản demo không kết nối Zalo – thử trên bản chạy thật" }; },
+  watchZalo(userId, cb) { cb({}); return () => {}; },
   watchContact(userId, cb) { return subscribe(() => clone(db.contacts?.[userId] || {}), cb); },
   async saveContact(userId, data) {
     db.contacts ||= {};

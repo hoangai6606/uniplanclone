@@ -6,6 +6,7 @@ import { PUSH_TYPES, DAILY_CAP, QUIET_FROM, QUIET_TO, wantsType } from "../lib/p
 import { pushSupported, isIOS, isStandalone, permission, enablePush, disablePush, testPush, thisDevice, deviceName } from "../lib/webpush.js";
 import { track as jt } from "../lib/tracker.js";
 import { normalizePhone, formatPhone, maskPhone } from "../lib/phone.js";
+import { useSiteConfig } from "../lib/useSite.js";
 
 const Ic = {
   phone: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>,
@@ -157,16 +158,61 @@ function ZaloPhone() {
   );
 }
 
-function ZaloChannel({ prefs, save }) {
+function ZaloWait({ prefs, save }) {
   const { notify } = useApp();
   const wait = prefs?.zaloWait === true;
+  return (<>
+    <ZaloPhone />
+    <div className="nt-acts"><button className={`ac-btn ${wait ? "ghost" : "primary"} sm`} disabled={prefs === null} onClick={async () => { await save({ zaloWait: !wait }); notify(wait ? "Đã bỏ đăng ký nhận tin khi có Zalo." : "Đã ghi nhận – ONTA báo bạn khi liên kết Zalo được mở.", "success"); }}>{wait ? "✓ Sẽ báo tôi khi có" : "Báo tôi khi có Zalo"}</button></div>
+  </>);
+}
+
+function ZaloChannel({ prefs, save }) {
+  const { backend, user, notify } = useApp();
+  const cfg = useSiteConfig();
+  const [status, setStatus] = useState(null);
+  const [link, setLink] = useState(null);
+  const [code, setCode] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [, tick] = useState(0);
+  useEffect(() => { let on = true; backend.zaloStatus ? backend.zaloStatus().then(r => on && setStatus(r)) : setStatus({ ready: false }); return () => { on = false; }; }, [backend]);
+  useEffect(() => backend.watchZalo?.(user.id, setLink), [backend, user.id]);
+  useEffect(() => { if (!code) return undefined; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [code]);
+  const linked = Boolean(link?.chatId);
+  useEffect(() => { if (linked && code) { setCode(null); notify("Đã kết nối Zalo – từ giờ nhắc việc gửi vào Zalo của bạn.", "success"); jt("zalo_on"); } }, [linked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = cfg.notify?.zalo !== false && status?.ready === true;
+  const bot = cfg.notify?.zaloBot || "Bot ONTA Nhắc Việc";
+  const on = prefs?.zalo?.enabled !== false;
+  const run = async (fn, done) => { setBusy(true); try { const r = await fn(); done?.(r); } catch (e) { notify(e.message, "error"); } finally { setBusy(false); } };
+  const getCode = () => run(() => backend.zaloCode(), r => setCode(r));
+  const left = code ? Math.max(0, Math.round((code.exp - Date.now()) / 1000)) : 0;
+  const copy = async () => { try { await navigator.clipboard.writeText(code.code); notify("Đã chép mã – dán vào khung chat với bot.", "success"); } catch { notify("Chưa chép được – hãy gõ mã vào Zalo.", "error"); } };
+  const chip = linked && open ? ["on", "Đã kết nối"] : ["off", status === null ? "Đang kiểm tra…" : "Chưa kết nối"];
   return (
     <div className="nt-ch">
       <span className="nt-ic zalo">{Ic.zalo}</span>
       <div className="nt-body">
-        <div className="nt-row"><span><b>Thông báo qua Zalo</b><small>ONTA gửi tin Zalo theo số điện thoại của bạn – Zalo tự chuyển tới đúng tài khoản Zalo đăng ký bằng số đó. ONTA đang chờ Zalo duyệt tài khoản chính thức (OA) và các mẫu tin; khi được duyệt, ONTA gửi mã xác nhận tới số của bạn một lần là xong.</small></span><em className="nt-chip off">Chưa kết nối</em></div>
-        <ZaloPhone />
-        <div className="nt-acts"><button className={`ac-btn ${wait ? "ghost" : "primary"} sm`} disabled={prefs === null} onClick={async () => { await save({ zaloWait: !wait }); notify(wait ? "Đã bỏ đăng ký nhận tin khi có Zalo." : "Đã ghi nhận – ONTA báo bạn khi liên kết Zalo được mở.", "success"); }}>{wait ? "✓ Sẽ báo tôi khi có" : "Báo tôi khi có Zalo"}</button></div>
+        <div className="nt-row"><span><b>Thông báo qua Zalo</b><small>{open
+          ? "Nhận nhắc việc trong Zalo qua bot chính thức của ONTA – cùng loại tin và giờ yên lặng như thông báo trên máy. Huỷ kết nối lúc nào cũng được."
+          : "ONTA gửi tin Zalo theo số điện thoại của bạn – Zalo tự chuyển tới đúng tài khoản Zalo đăng ký bằng số đó. Kênh Zalo đang được chuẩn bị; khi mở, bạn kết nối một lần tại đây."}</small></span><em className={`nt-chip ${chip[0]}`}>{chip[1]}</em></div>
+        {status === null ? null : !open ? <ZaloWait prefs={prefs} save={save} /> : linked ? (<>
+          <div className="nt-row sub"><span><small>Tài khoản Zalo: <b className="nt-inline">{link.name || "đã kết nối"}</b> · từ {String(link.linkedAt || "").slice(0, 10).split("-").reverse().join("/")}</small></span><Switch on={on} disabled={prefs === null} label="Nhận nhắc việc qua Zalo" onClick={async () => { await save({ zalo: { ...(prefs?.zalo || {}), enabled: !on } }); notify(on ? "Đã tạm dừng tin Zalo." : "Đã bật lại tin Zalo.", "success"); }} /></div>
+          <div className="nt-acts">
+            <button className="ac-btn ghost sm" disabled={busy || !on} onClick={() => run(() => backend.zaloTest(), r => r.ok ? notify("Đã gửi tin thử – mở Zalo để xem.", "success") : notify(r.reason || "Zalo chưa nhận tin.", "error"))}>Gửi thử</button>
+            <button className="ac-btn ghost sm" disabled={busy} onClick={() => run(() => backend.zaloUnlink(), () => notify("Đã huỷ kết nối Zalo.", "success"))}>Huỷ kết nối</button>
+          </div>
+        </>) : code && left > 0 ? (
+          <div className="zl-box">
+            <ol className="zl-steps">
+              <li>Mở Zalo, tìm <b>{bot}</b>{cfg.notify?.zaloLink ? <> hoặc <a href={cfg.notify.zaloLink} target="_blank" rel="noreferrer">bấm vào đây để mở chat với bot</a></> : null}.</li>
+              <li>Nhắn cho bot mã này:<span className="zl-code"><b>{code.code}</b><button className="ac-btn ghost sm" onClick={copy}>Chép mã</button></span></li>
+              <li>Bot trả lời “Đã kết nối” là xong – trang này tự cập nhật.</li>
+            </ol>
+            <small className="zl-left">Mã hết hạn sau {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} · <button className="pp-link" onClick={getCode} disabled={busy}>Lấy mã mới</button> · <button className="pp-link" onClick={() => setCode(null)}>Huỷ</button></small>
+          </div>
+        ) : (
+          <div className="nt-acts"><button className="ac-btn primary sm" disabled={busy} onClick={getCode}>{busy ? "Đang tạo mã…" : code ? "Mã đã hết hạn – lấy mã mới" : "Kết nối Zalo"}</button></div>
+        )}
       </div>
     </div>
   );

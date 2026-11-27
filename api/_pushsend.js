@@ -3,11 +3,13 @@
 // Biến môi trường (Vercel → Settings → Environment Variables): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY.
 import webpush from "web-push";
 import { shouldSend, vnDay } from "../src/lib/push.js";
+import { zaloReady, zaloSend, zaloText, zaloWhy, linkOf } from "./_zalo.js";
 
-export const pushReady = () => Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+export const pushReady = () => Boolean((process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || zaloReady());
 let configured = false;
 function setup() {
-  if (configured || !pushReady()) return pushReady();
+  if (configured) return true;
+  if (!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY)) return pushReady(); // chỉ có Zalo vẫn gửi được
   webpush.setVapidDetails(process.env.APP_URL || "https://onta-app.vercel.app", process.env.VAPID_PUBLIC_KEY.trim(), process.env.VAPID_PRIVATE_KEY.trim());
   configured = true;
   return true;
@@ -23,6 +25,7 @@ async function devicesOf(db, uid) {
 /** Gửi tới mọi thiết bị của một người, bỏ thiết bị đã huỷ đăng ký. Trả về số thiết bị nhận. */
 async function deliver(devices, payload) {
   let ok = 0;
+  if (!configured) return 0;
   for (const d of devices) {
     try { await webpush.sendNotification(d.sub, JSON.stringify(payload), { TTL: 12 * 3600, urgency: payload.type === "urgent" ? "high" : "normal" }); ok++; }
     catch (e) { if (e?.statusCode === 404 || e?.statusCode === 410) await d.ref.delete().catch(() => {}); }
@@ -39,14 +42,23 @@ export async function pushTo(db, FieldValue, ev, prefs, now = Date.now()) {
   const day = vnDay(now);
   const sentRef = db.collection("pushSent").doc(`${ev.to}_${hash(ev.key)}`);
   const dayRef = db.collection("pushDay").doc(`${ev.to}_${day}`);
-  const [devices, sentSnap, daySnap] = await Promise.all([devicesOf(db, ev.to), sentRef.get(), dayRef.get()]);
-  const verdict = shouldSend({ ev, prefs, devices: devices.length, sent: sentSnap.exists ? new Set([ev.key]) : new Set(), today: daySnap.data()?.n || 0, now });
+  const [devices, sentSnap, daySnap, zalo] = await Promise.all([devicesOf(db, ev.to), sentRef.get(), dayRef.get(), zaloReady() ? linkOf(db, ev.to) : null]);
+  const useZalo = Boolean(zalo) && prefs?.zalo?.enabled !== false;
+  const verdict = shouldSend({ ev, prefs, devices: devices.length + (useZalo ? 1 : 0), sent: sentSnap.exists ? new Set([ev.key]) : new Set(), today: daySnap.data()?.n || 0, now });
   const stat = db.collection("pushStats").doc(day);
   if (!verdict.ok) {
     await stat.set({ skipped: FieldValue.increment(1), why: { [verdict.reason]: FieldValue.increment(1) } }, { merge: true }).catch(() => {});
     return verdict;
   }
-  const delivered = await deliver(devices, { title: ev.title, body: ev.body, url: ev.url, tag: ev.tag, type: ev.type });
+  let delivered = await deliver(devices, { title: ev.title, body: ev.body, url: ev.url, tag: ev.tag, type: ev.type });
+  if (useZalo) {
+    const z = await zaloSend(zalo.chatId, zaloText(ev));
+    if (z.ok) { delivered++; await stat.set({ zalo: FieldValue.increment(1) }, { merge: true }).catch(() => {}); }
+    else {
+      await stat.set({ zaloFail: { [zaloWhy(z)]: FieldValue.increment(1) } }, { merge: true }).catch(() => {});
+      if (z.code === 410) await zalo.ref.delete().catch(() => {});
+    }
+  }
   if (!delivered) {
     await stat.set({ failed: FieldValue.increment(1) }, { merge: true }).catch(() => {});
     return { ok: false, reason: "Không thiết bị nào nhận được" };

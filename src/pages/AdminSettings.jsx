@@ -57,6 +57,8 @@ function GroupForm({ g, v, set }) {
   if (g === "notify") return (<>
     <Chk v={v.email} on={x => up({ email: x })}>Gửi email nhắc việc tự động (8:00 hằng ngày)</Chk>
     <Chk v={v.push !== false} on={x => up({ push: x })}>Gửi thông báo đẩy tới điện thoại / máy tính (người dùng tự bật trong Cài đặt › Thông báo)</Chk>
+    <Chk v={v.zalo !== false} on={x => up({ zalo: x })}>Cho người dùng kết nối Zalo (Zalo Bot – token đặt ở biến môi trường ZALO_BOT_TOKEN trên Vercel)</Chk>
+    <div className="cc-grid2"><F label="Tên bot Zalo" hint="Đúng tên hiển thị đã đặt trong Zalo Bot Creator – người dùng tìm bot bằng tên này.">{T("zaloBot", 60, "Bot ONTA Nhắc Việc")}</F><F label="Link mở chat với bot (không bắt buộc)" hint="Nếu có link / QR chia sẻ bot, dán link vào đây – người dùng bấm là mở Zalo.">{T("zaloLink", 300, "https://zalo.me/…")}</F></div>
     <Chk v={v.banner} on={x => up({ banner: x })}>Hiện thông báo trên website (thông báo đã xuất bản trong CMS)</Chk>
     <p className="cc-note">Tắt email ở đây: lịch 8:00 không gửi thư nào (vẫn ghi nhật ký). Mẫu nội dung email nằm trong mã máy chủ (api/daily-nudges.js); nhóm trưởng xem trước được trong nhóm.</p>
   </>);
