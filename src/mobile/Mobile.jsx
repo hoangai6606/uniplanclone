@@ -10,6 +10,7 @@ import { NotificationBell, AccountMenu, useNotifications } from "../components/L
 import { blockOf } from "../lib/blocking.js";
 import { isDone, isOverdue, roleOf, memberName } from "../lib/task.js";
 import { rescueState } from "../lib/rescueFlow.js";
+import PushPrompt from "../components/PushPrompt.jsx";
 import { todayStr, addDays, daysUntil } from "../lib/date.js";
 import { pickNextTask } from "../lib/taskFlow.js";
 import { PRIORITY } from "../lib/constants.js";
@@ -211,6 +212,7 @@ export function MToday() {
     <div className="m-page">
       {head}
       <section className="m-hello"><h2>Chào {first}! 👋</h2><p>{line}</p></section>
+      <PushPrompt />
 
       {t ? (
         <section className="m-continue" aria-label="Tiếp tục làm">

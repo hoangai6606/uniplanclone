@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { PUSH_TYPES, DAILY_CAP, QUIET_FROM, QUIET_TO, wantsType } from "../lib/push.js";
 import { pushSupported, isIOS, isStandalone, permission, enablePush, disablePush, testPush, thisDevice, deviceName } from "../lib/webpush.js";
+import { track as jt } from "../lib/tracker.js";
 
 const Ic = {
   phone: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>,
@@ -63,7 +64,7 @@ function PushChannel({ prefs, savePush }) {
   const supported = pushSupported();
   const turnOn = async () => {
     setBusy(true);
-    try { await enablePush(backend, user.id); await savePush({ enabled: true }); notify("Đã bật thông báo trên thiết bị này.", "success"); }
+    try { await enablePush(backend, user.id); await savePush({ enabled: true }); jt("push_on"); notify("Đã bật thông báo trên thiết bị này.", "success"); }
     catch (e) { notify(e.message, "error"); }
     finally { setPerm(permission()); setBusy(false); }
   };

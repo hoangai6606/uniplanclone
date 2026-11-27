@@ -15,6 +15,7 @@ import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
 import { RenewNotice } from "./BillingBits.jsx";
+import PushPrompt from "./PushPrompt.jsx";
 import { FeedbackForm } from "./Feedback.jsx";
 import { useFlag } from "../lib/useSite.js";
 import { Glyph } from "./Glyph.jsx";
@@ -438,6 +439,8 @@ export default function Layout({ title, subtitle, bare, children }) {
         )}
         {GROUP_PATHS.includes(path) && !native && <GroupNav path={path} />}
         <RenewNotice groups={leadGroups} />
+        {/* Điện thoại: ô nằm dưới lời chào ở trang Hôm nay (MToday) */}
+        {!native && <PushPrompt />}
         {/* Trang Hôm nay đã có dải cảnh báo riêng – không lặp hộp lời nhắc */}
         {!(path === "/" || path === "/app/education") && (!native || path === "/tasks") && <NudgeInbox />}
         <div className="e-content">{children}</div>
