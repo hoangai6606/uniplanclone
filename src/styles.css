@@ -1508,6 +1508,12 @@ a { color: var(--primary); }
 .member-info strong, .member-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-info span { margin-top: 2px; color: var(--muted); font-size: 12px; }
 .member-actions { display: flex; gap: 6px; }
+.mr-reach { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+@media (max-width: 560px) { .member-row .member-info { flex-basis: calc(100% - 50px); } }
+.mr-chip { padding: 3px 9px; font-size: 12px; font-style: normal; font-weight: 700; border-radius: 999px; white-space: nowrap; }
+.mr-chip.on { color: #166534; background: #dcfce7; } .mr-chip.off { color: #92400e; background: #fef3c7; }
+.mr-asked { color: #64748b; font-size: 12px; }
+.mr-sum { margin: 0 0 6px; padding: 9px 12px; color: #475569; background: #f8fafc; border-radius: 10px; font-size: 13px; line-height: 1.5; }
 /* Bảo vệ nhóm */
 .jg-reqs { margin-bottom: 14px; padding: 12px 14px; border: 1px solid #f3c98b; background: #fff8ec; border-radius: 12px; }
 .jg-reqs h4 { margin: 0 0 4px; font-size: 14px; color: #9a5b00; }

@@ -1337,6 +1337,8 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .nt-chip { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; font-style: normal; white-space: nowrap; }
 .nt-chip.on { color: #166534; background: #dcfce7; } .nt-chip.off { color: #475569; background: #eef0f5; } .nt-chip.bad { color: #b91c1c; background: #fee2e2; }
 .nt-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ac-card.nt-focus { box-shadow: 0 0 0 3px #93c5fd; }
+.nt-focus-tip { margin: 0; padding: 10px 12px; color: #1e3a8a; background: #eff6ff; border-radius: 10px; font-size: 13.5px; line-height: 1.5; }
 .zl-box { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: #f0f7ff; border: 1px solid #cfe3ff; border-radius: 12px; }
 .zl-steps { margin: 0; padding-left: 20px; color: #334155; font-size: 13.5px; line-height: 1.6; } .zl-steps li + li { margin-top: 6px; } .zl-steps a { color: #2563eb; font-weight: 700; }
 .zl-code { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; } .zl-code b { padding: 6px 12px; color: #0f172a; background: white; border: 1px dashed #93c5fd; border-radius: 8px; font-size: 18px; letter-spacing: 2px; font-family: ui-monospace, Consolas, monospace; }

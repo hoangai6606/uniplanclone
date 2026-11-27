@@ -121,9 +121,9 @@ async function buildEmails(plan, today, appUrl) {
         else console.error("Claude API lỗi:", e?.message);
       }
     }
-    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl }) });
+    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl, pushOff: m.pushOff === true }) });
   }
-  for (const l of plan.leaders) out.push({ kind: "leader", uid: l.uid, to: l.to, ai: false, groups: l.groups, ...leaderEmail({ name: l.name, groups: l.groups, today, appUrl }) });
+  for (const l of plan.leaders) out.push({ kind: "leader", uid: l.uid, to: l.to, ai: false, groups: l.groups, ...leaderEmail({ name: l.name, groups: l.groups, today, appUrl, noPush: l.noPush || 0 }) });
   return out.slice(0, MAX_EMAILS);
 }
 
@@ -171,6 +171,16 @@ export default async function handler(req, res) {
       const alsoEmail = uid => data.users[uid]?.preferences?.push?.alsoEmail === true;
       plan.members = plan.members.filter(m => !pushed.members.has(m.uid) || alsoEmail(m.uid));
       plan.leaders = plan.leaders.filter(l => !pushed.leaders.has(l.uid) || alsoEmail(l.uid));
+      // Ai chưa bật thông báo: email kèm lời mời bật; nhóm trưởng biết bao nhiêu thành viên chưa bật
+      const pushOn = uid => data.users[uid]?.preferences?.push?.enabled === true;
+      for (const m of plan.members) m.pushOff = !pushOn(m.uid);
+      for (const l of plan.leaders) {
+        const ids = new Set(l.groups.flatMap(g => {
+          const p = data.projects.find(x => x.id === g.projectId);
+          return p ? (p.memberIds || []).filter(u => u !== l.uid && p.members?.[u]?.role !== "teacher") : [];
+        }));
+        l.noPush = [...ids].filter(u => !pushOn(u)).length;
+      }
       const emails = await buildEmails(plan, today, appUrl);
       const r = await deliver(db, emails, today, appUrl, { by: "onta-bot", byName: "ONTA (tự động)" });
       await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${r.sent} email · ${pushed.sent} đẩy`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${r.sent}/${emails.length} email, ${pushed.sent} thông báo đẩy, bỏ qua ${plan.skipped} địa chỉ không nhận được thư`, at: new Date().toISOString() });
@@ -203,6 +213,7 @@ export default async function handler(req, res) {
       const users = Object.fromEntries((await Promise.all(uids.map(u => db.collection("users").doc(u).get()))).filter(d => d.exists).map(d => [d.id, d.data()]));
       const plan = await prepare({ projects: [project], tasksByProject: { [pid]: tasks }, users }, today, appUrl);
       plan.leaders = []; // nhóm trưởng đang tự xem nhóm mình – không cần bản tóm tắt
+      for (const m of plan.members) m.pushOff = users[m.uid]?.preferences?.push?.enabled !== true;
       const emails = await buildEmails(plan, today, appUrl);
       const leaderName = project.members?.[me.uid]?.name || "Nhóm trưởng";
 

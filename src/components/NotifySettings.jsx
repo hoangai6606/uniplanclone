@@ -1,6 +1,7 @@
 // Cài đặt → Thông báo (ONTA Connect + Smart Reminder): kênh nhận (điện thoại / máy tính, Zalo, email),
 // loại tin muốn nhận và chống làm phiền. Mọi công tắc lưu thật vào users/{uid}.preferences.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRoute } from "../lib/router.js";
 import { useApp } from "../context/AppContext.jsx";
 import { PUSH_TYPES, DAILY_CAP, QUIET_FROM, QUIET_TO, wantsType } from "../lib/push.js";
 import { pushSupported, isIOS, isStandalone, permission, enablePush, disablePush, testPush, thisDevice, deviceName } from "../lib/webpush.js";
@@ -226,10 +227,16 @@ export default function NotifySettings() {
   const push = prefs?.push || {};
   const savePush = patch => save({ push: { ...push, ...patch } });
   const anyDevice = push.enabled === true;
+  // Mở từ email / chuông ("Bật thông báo") → cuộn tới đây và làm nổi bật
+  const { query } = useRoute();
+  const focus = query.focus === "notify";
+  const ref = useRef(null);
+  useEffect(() => { if (focus) setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }, [focus]);
   return (
     <>
-      <section className="ac-card">
+      <section ref={ref} className={`ac-card${focus && !anyDevice ? " nt-focus" : ""}`}>
         <div className="ac-sec-h">Thông báo</div>
+        {focus && !anyDevice && <p className="nt-focus-tip">👇 Bấm <b>Bật trên thiết bị này</b> rồi chọn <b>Cho phép</b> – từ giờ ONTA nhắc bạn ngay trên máy này.</p>}
         <p className="nt-lead">Nhận thông báo ONTA ngay cả khi không mở ứng dụng.</p>
         <PushChannel prefs={prefs} savePush={savePush} />
         <ZaloChannel prefs={prefs} save={save} />

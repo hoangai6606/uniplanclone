@@ -11,6 +11,11 @@ export function eduNotices({ userId, projects, tasksByProject, joinRequests = {}
   const out = [];
   for (const p of projects) {
     const role = roleOf(p, userId);
+    // Nhóm trưởng nhờ bật thông báo (Thành viên › Nhắc bật) – ẩn sau khi xem
+    const askedAt = p.notifyAsk?.[userId];
+    if (askedAt && role !== "leader" && recent(askedAt, now, 7)) {
+      out.push({ id: `na:${p.id}:${askedAt}`, level: "medium", seenable: true, title: `${memberName(p, p.leaderId)} nhờ bạn bật thông báo`, meta: `${p.name} · để được nhắc ngay khi có việc, sắp đến hạn`, go: "/account?focus=notify" });
+    }
     // Nhóm trưởng: có người nhập mã, chờ duyệt vào nhóm
     if (role === "leader") for (const r of joinRequests[p.id] || []) {
       out.push({ id: `jr:${p.id}:${r.uid}:${r.at}`, level: "high", title: `${r.name} xin vào nhóm${r.role === "teacher" ? " (giảng viên)" : ""}`, meta: `${p.name} · đồng ý hoặc từ chối`, go: `/projects/${p.id}?tab=settings` });

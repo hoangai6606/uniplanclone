@@ -13,7 +13,7 @@ const readAsk = uid => { try { return JSON.parse(localStorage.getItem(KEY(uid)) 
 const writeAsk = (uid, v) => { try { localStorage.setItem(KEY(uid), JSON.stringify(v)); } catch { /* bỏ qua */ } };
 
 export default function PushPrompt() {
-  const { backend, user, projects, notify } = useApp();
+  const { backend, user, projects, tasksByProject, notify } = useApp();
   const [prefs, setPrefs] = useState(null);
   const [devices, setDevices] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -29,8 +29,14 @@ export default function PushPrompt() {
   const mine = thisDevice(user.id);
   if (perm === "granted" && mine && devices.some(d => d.id === mine)) return null;
   const ask = readAsk(user.id);
-  if ((ask.n || 0) >= MAX || (ask.at && Date.now() - ask.at < AGAIN)) return null;
+  // Nhóm trưởng vừa nhờ bật (sau lần hỏi gần nhất) → hỏi lại dù đang trong thời gian chờ
+  const leaderAsk = projects.map(p => ({ p, at: Date.parse(p.notifyAsk?.[user.id] || "") || 0 })).filter(x => x.at > (ask.at || 0) && Date.now() - x.at < 7 * 86400000).sort((a, b) => b.at - a.at)[0];
+  if (!leaderAsk && ((ask.n || 0) >= MAX || (ask.at && Date.now() - ask.at < AGAIN))) return null;
 
+  // Nói rõ đang có bao nhiêu việc của mình + hạn gần nhất → dễ thấy lợi ích hơn
+  const open = projects.flatMap(p => (tasksByProject?.[p.id] || []).filter(t => t.assigneeId === user.id && !["approved", "done"].includes(t.status)));
+  const near = open.map(t => t.dueDate).filter(Boolean).sort()[0];
+  const mineOpen = open.length ? { n: open.length, due: near ? near.split("-").reverse().slice(0, 2).join("/") : "" } : null;
   const later = (final = false) => { writeAsk(user.id, { n: final ? MAX : (ask.n || 0) + 1, at: Date.now() }); force(x => x + 1); };
   const turnOn = async () => {
     setBusy(true);
@@ -56,7 +62,7 @@ export default function PushPrompt() {
         </>
       ) : (
         <>
-          <span className="pp-t"><b>Bật thông báo để không lỡ việc</b><small>Báo ngay khi bạn được giao việc, có bài chờ duyệt hoặc sắp đến hạn – kể cả khi không mở ONTA. Không gửi lúc 22:00–07:00.</small></span>
+          <span className="pp-t"><b>{leaderAsk ? `${leaderAsk.p.members?.[leaderAsk.p.leaderId]?.name || "Nhóm trưởng"} nhờ bạn bật thông báo` : mineOpen ? `Bạn đang có ${mineOpen.n} việc – bật thông báo để không lỡ hạn` : "Bật thông báo để không lỡ việc"}</b><small>{mineOpen?.due ? `Việc gần hạn nhất: ${mineOpen.due}. ` : ""}Báo ngay khi bạn được giao việc, có bài chờ duyệt hoặc sắp đến hạn – kể cả khi không mở ONTA. Không gửi lúc 22:00–07:00.</small></span>
           <span className="pp-a">
             <button className="pp-btn" disabled={busy} onClick={turnOn}>{busy ? "Đang bật…" : "Bật thông báo"}</button>
             <button className="pp-btn ghost" disabled={busy} onClick={() => later()}>Để sau</button>

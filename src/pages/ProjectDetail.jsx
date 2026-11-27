@@ -27,6 +27,7 @@ import { canUse } from "../lib/plans.js";
 import { joinModeOf, isLocked } from "../lib/joinGate.js";
 import { FileLink } from "../components/FileLink.jsx";
 import { GroupOverview } from "../components/GroupOverview.jsx";
+import { useMemberReach, ReachChip, ReachSummary } from "../components/MemberReach.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
 import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
 
@@ -348,6 +349,7 @@ function Settings({ project, role }) {
   const { actions, user, notify, openModal } = useApp();
   const isLeader = role === "leader";
   const people = Object.entries(project.members || {}).map(([id, m]) => ({ id, ...m }));
+  const reach = useMemberReach(people.map(p => p.id), isLeader);
 
   const copy = async (text, label) => {
     const ok = await copyText(text);
@@ -378,10 +380,11 @@ function Settings({ project, role }) {
 
       <Card style={{ marginBottom: 18 }} title={`Thành viên (${people.length})`}
         actions={isLeader && <button className="btn btn-outline btn-small" onClick={() => openModal("project", { project })}>✎ Sửa thông tin nhóm</button>}>
+        {isLeader && <ReachSummary people={people} reach={reach} />}
         {people.map(p => (
           <div key={p.id} className="member-row">
             <Avatar name={p.name} id={p.id} size={34} />
-            <div className="member-info"><strong>{p.name}{p.id === user.id ? " (bạn)" : ""}</strong><span>{p.email}</span></div>
+            <div className="member-info"><strong>{p.name}{p.id === user.id ? " (bạn)" : ""}</strong><span>{p.email}</span>{isLeader && <ReachChip project={project} member={p} prefs={reach[p.id]} isLeader={p.id !== user.id} />}</div>
             <span className={`badge ${p.role === "leader" ? "badge-purple" : p.role === "teacher" ? "badge-blue" : "badge-gray"}`}>{ROLE[p.role]}</span>
             {isLeader && p.id !== user.id && (
               <span className="member-actions">

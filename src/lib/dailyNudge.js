@@ -62,12 +62,15 @@ const shell = (body, appUrl) => `<div style="font-family:Arial,sans-serif;font-s
 <p style="color:#64748b;font-size:12px;margin-top:24px">Email tự động từ ONTA. Tắt email nhắc hoặc đổi email nhận: <a href="${appUrl}/#/account">Cài đặt tài khoản → Thông báo</a>. <a href="${appUrl}">${esc(appUrl.replace(/^https?:\/\//, ""))}</a></p></div>`;
 
 /** Email cho thành viên. `intro` là lời mở đầu (AI viết hoặc mẫu có sẵn). */
-export function memberEmail({ name, items, intro, appUrl }) {
+// Người chưa bật thông báo: email kèm lời mời bật 1 lần (bấm là mở đúng chỗ bật)
+const PUSH_CTA = "Muốn được nhắc ngay trên điện thoại (hoặc Zalo) thay vì đợi email 8:00? Bật 1 lần";
+export function memberEmail({ name, items, intro, appUrl, pushOff = false }) {
   const first = name.split(" ").slice(-1)[0];
   const lines = items.map(i => `• ${i.title} (${i.projectName}) – ${i.reason}${i.waiting.length ? ` · ${i.waiting.join(", ")} đang chờ phần này` : ""}`);
-  const text = [`Chào ${first},`, "", intro, "", ...lines, "", `Cập nhật nhanh (10 giây): ${items[0].link}`].join("\n");
+  const enable = `${appUrl}/#/account?focus=notify`;
+  const text = [`Chào ${first},`, "", intro, "", ...lines, "", `Cập nhật nhanh (10 giây): ${items[0].link}`, ...(pushOff ? ["", `${PUSH_CTA}: ${enable}`] : [])].join("\n");
   const html = shell(`<p>Chào ${esc(first)},</p><p>${esc(intro)}</p><ul>${items.map(i => `<li><b>${esc(i.title)}</b> <span style="color:#64748b">(${esc(i.projectName)})</span> – <span style="color:#b91c1c">${esc(i.reason)}</span>${i.waiting.length ? `<br><span style="color:#64748b">${esc(i.waiting.join(", "))} đang chờ phần này</span>` : ""}</li>`).join("")}</ul>
-<p><a href="${items[0].link}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Cập nhật tiến độ (10 giây)</a></p>`, appUrl);
+<p><a href="${items[0].link}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Cập nhật tiến độ (10 giây)</a></p>${pushOff ? `<p style="margin-top:18px;padding:12px 14px;background:#f0f7ff;border-radius:10px">🔔 ${PUSH_CTA}: <a href="${enable}" style="font-weight:bold">Bật thông báo</a></p>` : ""}`, appUrl);
   const late = items.filter(i => i.overdue).length;
   return { subject: `[ONTA] ${items.length} việc cần bạn cập nhật${late ? ` (${late} đã trễ hạn)` : " hôm nay"}`, text, html };
 }
@@ -92,7 +95,8 @@ export function dissolveEmail({ projectName, leaderName, purgeAt, restored = fal
 }
 
 /** Email tóm tắt buổi sáng cho nhóm trưởng. */
-export function leaderEmail({ name, groups, today, appUrl }) {
+export function leaderEmail({ name, groups, today, appUrl, noPush = 0 }) {
+  const noPushLine = noPush ? `${noPush} thành viên chưa bật thông báo – chỉ nhận email nên dễ lỡ việc. Vào nhóm › Thành viên › Nhắc bật.` : "";
   const first = name.split(" ").slice(-1)[0];
   // Nhóm có việc đã quá hạn thì không báo "kịp hạn" dù dự báo tổng còn kịp
   const bad = g => !g.onTrack || g.overdue > 0;
@@ -101,11 +105,11 @@ export function leaderEmail({ name, groups, today, appUrl }) {
   const text = [`Chào ${first}, tình hình nhóm sáng ${formatShort(today)}:`, "", ...groups.flatMap(g => [
     `■ ${g.projectName}: ${status(g)}${g.waitingReview ? ` · ${g.waitingReview} bài chờ bạn duyệt` : ""}`,
     ...g.issues.map(i => `   - ${i.who}: ${i.title} – ${i.reason}`), `   Mở Cứu tiến độ: ${g.link}`, ""
-  ]), "Các thành viên trên đã được ONTA nhắc qua email."].join("\n");
+  ]), "Các thành viên trên đã được ONTA nhắc qua email.", ...(noPushLine ? [noPushLine] : [])].join("\n");
   const html = shell(`<p>Chào ${esc(first)}, tình hình nhóm sáng ${formatShort(today)}:</p>${groups.map(g => `<div style="margin:12px 0;padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px">
 <b>${esc(g.projectName)}</b> – <span style="color:${bad(g) ? "#b91c1c" : "#15803d"}">${esc(status(g))}</span>${g.waitingReview ? ` · ${g.waitingReview} bài chờ bạn duyệt` : ""}
 ${g.issues.length ? `<ul>${g.issues.map(i => `<li>${esc(i.who)}: ${esc(i.title)} – ${esc(i.reason)}</li>`).join("")}</ul>` : ""}
-<a href="${g.link}">Mở Cứu tiến độ →</a></div>`).join("")}<p style="color:#64748b">Các thành viên trên đã được ONTA nhắc qua email.</p>`, appUrl);
+<a href="${g.link}">Mở Cứu tiến độ →</a></div>`).join("")}<p style="color:#64748b">Các thành viên trên đã được ONTA nhắc qua email.</p>${noPushLine ? `<p style="padding:12px 14px;background:#fffbeb;border-radius:10px;color:#92400e">${esc(noPushLine)}</p>` : ""}`, appUrl);
   const nBad = groups.filter(bad).length;
   return { subject: nBad ? `[ONTA] ${nBad} nhóm có nguy cơ trễ – tóm tắt sáng ${formatShort(today)}` : `[ONTA] Tóm tắt nhóm sáng ${formatShort(today)}`, text, html };
 }
