@@ -1337,6 +1337,8 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .nt-chip { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; font-style: normal; white-space: nowrap; }
 .nt-chip.on { color: #166534; background: #dcfce7; } .nt-chip.off { color: #475569; background: #eef0f5; } .nt-chip.bad { color: #b91c1c; background: #fee2e2; }
 .nt-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-acts.tight { flex-wrap: nowrap; flex-shrink: 0; }
+.nt-agree { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 4px; color: #475569; font-size: 13px; line-height: 1.5; cursor: pointer; } .nt-agree input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; accent-color: #2563eb; }
 .nt-hint { margin: 0; padding: 10px 12px; color: #92400e; background: #fffbeb; border-radius: 10px; font-size: 13px; line-height: 1.55; }
 .nt-devs { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .nt-devs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: #f8fafc; border-radius: 10px; font-size: 13.5px; font-weight: 700; }
@@ -1351,6 +1353,7 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .nt-rules { margin: 4px 0 0; padding: 12px 14px 12px 30px; color: #475569; background: #f8fafc; border-radius: 12px; font-size: 13px; line-height: 1.6; }
 .nt-type { background: none; border-radius: 0; }
 @media (max-width: 560px) {
+  .nt-row.sub:has(.nt-acts.tight) { flex-direction: column; align-items: flex-start; gap: 8px; }
   .nt-ch .nt-row:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
   .nt-ch .nt-row:first-child .ac-switch { align-self: flex-start; }
   .ac-card .nt-row > span { min-width: 0; }

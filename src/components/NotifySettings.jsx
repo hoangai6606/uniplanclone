@@ -5,6 +5,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { PUSH_TYPES, DAILY_CAP, QUIET_FROM, QUIET_TO, wantsType } from "../lib/push.js";
 import { pushSupported, isIOS, isStandalone, permission, enablePush, disablePush, testPush, thisDevice, deviceName } from "../lib/webpush.js";
 import { track as jt } from "../lib/tracker.js";
+import { normalizePhone, formatPhone, maskPhone } from "../lib/phone.js";
 
 const Ic = {
   phone: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>,
@@ -109,6 +110,53 @@ function PushChannel({ prefs, savePush }) {
   );
 }
 
+function ZaloPhone() {
+  const { backend, user, notify } = useApp();
+  const [contact, setContact] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [agree, setAgree] = useState(true);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => backend.watchContact?.(user.id, setContact), [backend, user.id]);
+  if (!backend.watchContact) return null;
+  const has = Boolean(contact?.phone);
+  const open = () => { setDraft(has ? formatPhone(contact.phone) : ""); setAgree(has ? contact.zalo !== false : true); setErr(""); setEditing(true); };
+  const submit = async e => {
+    e.preventDefault();
+    const phone = normalizePhone(draft);
+    if (!phone) { setErr("Số chưa đúng – nhập số di động Việt Nam 10 số, ví dụ 0912 345 678."); return; }
+    if (!agree) { setErr("Đánh dấu đồng ý để ONTA được gửi tin Zalo tới số này."); return; }
+    setBusy(true);
+    try { await backend.saveContact(user.id, { phone, zalo: true }); setEditing(false); notify(`Đã lưu số ${formatPhone(phone)}. Khi Zalo được mở, ONTA gửi mã xác nhận tới số này.`, "success"); }
+    catch (e2) { notify(e2.message, "error"); }
+    finally { setBusy(false); }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try { await backend.saveContact(user.id, { phone: null }); setEditing(false); notify("Đã xoá số điện thoại khỏi ONTA.", "success"); }
+    catch (e2) { notify(e2.message, "error"); }
+    finally { setBusy(false); }
+  };
+  if (contact === null) return null;
+  if (editing) return (
+    <form className="ac-pwform" onSubmit={submit} noValidate>
+      <div className="ac-field">
+        <label htmlFor="nt-phone">Số điện thoại dùng Zalo</label>
+        <input id="nt-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0912 345 678" value={draft} onChange={e => { setDraft(e.target.value); setErr(""); }} className={err ? "bad" : ""} />
+        {err ? <small className="ac-err">{err}</small> : <small className="ac-sub">Số di động Việt Nam đang đăng ký Zalo. Chỉ bạn xem được số này – thành viên nhóm không thấy.</small>}
+      </div>
+      <label className="nt-agree"><input type="checkbox" checked={agree} onChange={e => { setAgree(e.target.checked); setErr(""); }} /><span>Tôi đồng ý nhận tin nhắc việc của ONTA qua Zalo ở số này. Huỷ lúc nào cũng được.</span></label>
+      <div className="ac-actions"><button type="button" className="ac-btn ghost" onClick={() => setEditing(false)}>Huỷ</button><button className="ac-btn primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu số"}</button></div>
+    </form>
+  );
+  return has ? (
+    <div className="nt-row sub"><span><small>Số nhận tin: <b className="nt-inline">{maskPhone(contact.phone)}</b> · chờ xác nhận khi Zalo mở</small></span><span className="nt-acts tight"><button className="ac-btn ghost sm" disabled={busy} onClick={open}>Đổi</button><button className="ac-btn ghost sm" disabled={busy} onClick={remove}>Xoá số</button></span></div>
+  ) : (
+    <div className="nt-row sub"><span><small>Thêm số điện thoại dùng Zalo ngay bây giờ – khi Zalo mở, bạn chỉ cần nhập mã xác nhận là nhận được tin.</small></span><button className="ac-btn ghost sm" onClick={open}>Thêm số điện thoại</button></div>
+  );
+}
+
 function ZaloChannel({ prefs, save }) {
   const { notify } = useApp();
   const wait = prefs?.zaloWait === true;
@@ -116,7 +164,8 @@ function ZaloChannel({ prefs, save }) {
     <div className="nt-ch">
       <span className="nt-ic zalo">{Ic.zalo}</span>
       <div className="nt-body">
-        <div className="nt-row"><span><b>Thông báo qua Zalo</b><small>ONTA đang đăng ký tài khoản Zalo chính thức (OA) và chờ Zalo duyệt các mẫu tin. Khi được duyệt, bạn liên kết một lần tại đây – chỉ nhận đúng loại tin bạn chọn, huỷ liên kết lúc nào cũng được.</small></span><em className="nt-chip off">Chưa kết nối</em></div>
+        <div className="nt-row"><span><b>Thông báo qua Zalo</b><small>ONTA gửi tin Zalo theo số điện thoại của bạn – Zalo tự chuyển tới đúng tài khoản Zalo đăng ký bằng số đó. ONTA đang chờ Zalo duyệt tài khoản chính thức (OA) và các mẫu tin; khi được duyệt, ONTA gửi mã xác nhận tới số của bạn một lần là xong.</small></span><em className="nt-chip off">Chưa kết nối</em></div>
+        <ZaloPhone />
         <div className="nt-acts"><button className={`ac-btn ${wait ? "ghost" : "primary"} sm`} disabled={prefs === null} onClick={async () => { await save({ zaloWait: !wait }); notify(wait ? "Đã bỏ đăng ký nhận tin khi có Zalo." : "Đã ghi nhận – ONTA báo bạn khi liên kết Zalo được mở.", "success"); }}>{wait ? "✓ Sẽ báo tôi khi có" : "Báo tôi khi có Zalo"}</button></div>
       </div>
     </div>

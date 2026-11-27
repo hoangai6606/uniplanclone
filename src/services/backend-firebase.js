@@ -178,6 +178,14 @@ export const backend = {
     return onSnapshot(collection(fs, "users", userId, "push"), s => cb(s.docs.map(d => ({ id: d.id, ua: d.data().ua || "", createdAt: d.data().createdAt || "" }))), () => cb([]));
   },
   async pushTest() { return callPush({ mode: "test" }); },
+  // Số điện thoại nhận tin Zalo: users/{uid}/private/contact – chỉ chủ tài khoản đọc (hồ sơ users/{uid} ai cũng đọc được nên không lưu ở đó)
+  watchContact(userId, cb) {
+    return onSnapshot(doc(fs, "users", userId, "private", "contact"), snap => cb(snap.exists() ? snap.data() : {}), () => cb({}));
+  },
+  async saveContact(userId, data) {
+    if (!data.phone) { await guard(deleteDoc(doc(fs, "users", userId, "private", "contact"))); return; }
+    await guard(setDoc(doc(fs, "users", userId, "private", "contact"), { phone: data.phone, zalo: data.zalo === true, updatedAt: nowIso() }));
+  },
   /** Báo máy chủ có sự kiện – máy chủ tự kiểm tra rồi mới gửi. Không chặn người dùng nếu lỗi. */
   async pushPing(type, pid, tid) { try { return await callPush({ mode: "ping", type, pid, tid }); } catch { return null; } },
   // Gọi máy chủ nhắc việc (Vercel) kèm ID token để máy chủ xác minh quyền admin
