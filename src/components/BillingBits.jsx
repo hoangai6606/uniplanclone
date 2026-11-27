@@ -29,8 +29,8 @@ function RenewRow({ g, onHide }) {
     <div className={`rn-bar ${st.kind}`} role="status">
       <span>
         {st.kind === "soon"
-          ? <>Gói <b>{name}</b> của <b>{g.name}</b> {st.left === 0 ? "hết hạn hôm nay" : `hết hạn sau ${st.left} ngày`} ({dmy(sub.until)}). Gia hạn để cả nhóm không bị gián đoạn.</>
-          : <>Gói <b>{name}</b> của <b>{g.name}</b> đã hết hạn ngày {dmy(sub.until)} – nhóm đang dùng Free (dữ liệu vẫn giữ nguyên).</>}
+          ? <>Gói <b>{name}</b> {g.kind === "user" ? "của bạn" : <>của <b>{g.name}</b></>} {st.left === 0 ? "hết hạn hôm nay" : `hết hạn sau ${st.left} ngày`} ({dmy(sub.until)}). {g.kind === "user" ? "Gia hạn để không bị gián đoạn." : "Gia hạn để cả nhóm không bị gián đoạn."}</>
+          : <>Gói <b>{name}</b> {g.kind === "user" ? "của bạn" : <>của <b>{g.name}</b></>} đã hết hạn ngày {dmy(sub.until)} – {g.kind === "user" ? "bạn" : "nhóm"} đang dùng Free (dữ liệu vẫn giữ nguyên).</>}
       </span>
       <button className="rn-go" onClick={() => navigate(`/thanh-toan?tier=${sub.tier}&group=${g.id}`)}>Gia hạn</button>
       <button className="rn-x" aria-label="Ẩn nhắc này" onClick={() => { try { localStorage.setItem(KEY, JSON.stringify({ ...hidden(), [`${g.id}_${sub.until}`]: 1 })); } catch { /* bỏ qua */ } onHide(); }}>×</button>
@@ -53,7 +53,7 @@ function GroupPlanRow({ g }) {
   return (
     <div className="bp-row">
       <span><b>{g.name}</b><small>{g.space} · {plan.tier === "free" ? (plan.expired ? `Đã hết hạn ${dmy(sub.until)} – đang dùng Free` : "Đang dùng Free") : `${tierOf(plan.tier).name} đến ${dmy(plan.until)}`}</small></span>
-      <button className="ac-btn ghost sm" onClick={() => navigate(`/thanh-toan?tier=${plan.tier === "pro" ? "pro" : "plus"}&group=${g.id}`)}>{plan.tier === "free" ? "Nâng cấp" : "Gia hạn"}</button>
+      <button className="ac-btn ghost sm" onClick={() => navigate(`/thanh-toan?tier=${g.kind === "user" ? "plus" : g.kind === "project" ? "pro" : plan.tier === "pro" ? "pro" : "plus"}&group=${g.id}`)}>{plan.tier === "free" ? (g.kind === "user" ? "Mua Plus" : g.kind === "project" ? "Nâng lên Pro" : "Nâng cấp") : "Gia hạn"}</button>
     </div>
   );
 }
@@ -66,14 +66,16 @@ export function BillingSection() {
   useEffect(() => backend.watchWorkspaces?.(user.id, "work", setWorks, () => setWorks([])), [backend, user.id]);
   useEffect(() => { backend.listMyOrders?.(user.id).then(setOrders, () => setOrders([])); }, [backend, user.id]);
   const groups = useMemo(() => [
+    { kind: "user", id: user.id, name: "Plus cá nhân của bạn", space: "Dùng ở mọi nhóm học tập" },
     ...projects.filter(p => p.leaderId === user.id).map(p => ({ kind: "project", id: p.id, name: p.name, space: "Education" })),
     ...works.filter(w => w.ownerId === user.id).map(w => ({ kind: "work", id: w.id, name: w.name, space: "Work" }))
   ], [projects, works, user.id]);
   return (
     <section className="ac-card">
       <div className="ac-sec-h">Gói & thanh toán</div>
-      <p className="bp-note">Gói gắn theo từng nhóm, mọi thành viên dùng chung. Chỉ nhóm trưởng / chủ workspace mua hoặc gia hạn.</p>
-      {groups.length ? groups.map(g => <GroupPlanRow key={g.id} g={g} />) : <p className="bp-empty">Bạn chưa là nhóm trưởng của nhóm nào. Gói của nhóm bạn tham gia do nhóm trưởng quản lý.</p>}
+      <p className="bp-note">Plus là gói cá nhân – bạn mua là dùng ở mọi nhóm học tập. Pro gắn theo nhóm – nhóm trưởng mua, mọi thành viên dùng chung.</p>
+      {groups.map(g => <GroupPlanRow key={g.id} g={g} />)}
+      {groups.length === 1 && <p className="bp-empty">Bạn chưa là nhóm trưởng của nhóm nào – Pro của nhóm bạn tham gia do nhóm trưởng quản lý.</p>}
       <div className="bp-h">Lịch sử thanh toán</div>
       {orders === null && <p className="bp-empty">Đang tải…</p>}
       {orders && !orders.length && <p className="bp-empty">Chưa có giao dịch nào.</p>}

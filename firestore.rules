@@ -44,6 +44,14 @@ service cloud.firestore {
       return exists(billingPath(pid)) && get(billingPath(pid)).data.tier in tiers
         && get(billingPath(pid)).data.untilMs > request.time.toMillis();
     }
+    // Plus cá nhân (billing/user_<uid>): người mua dùng Plus ở mọi nhóm học tập mình tham gia
+    function myBillingPath() { return /databases/$(database)/documents/billing/$("user_" + request.auth.uid); }
+    function personalPlus() {
+      return signedIn() && exists(myBillingPath()) && get(myBillingPath()).data.tier in ["plus", "pro"]
+        && get(myBillingPath()).data.untilMs > request.time.toMillis();
+    }
+    // Quyền Plus trong nhóm: nhóm có Plus/Pro (Pro gồm Plus) hoặc người dùng có Plus cá nhân
+    function plusActive(pid) { return planActive(pid, ["plus", "pro"]) || personalPlus(); }
     function isAdmin() { return isOwner() || (signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
     // Vai trò admin (Admin V4.0, khớp src/lib/adminRoles.js): admins/{uid}.role = super | ops | support | analyst (thiếu → ops);
     // grants = quyền được cấp thêm. Chỉ máy chủ (api/admin-users.js, Super Admin) ghi admins – không ai tự nâng quyền từ trình duyệt.
@@ -63,11 +71,13 @@ service cloud.firestore {
         isAdmin() || resource == null
         || (resource.data.kind == "project" && request.auth.uid in get(/databases/$(database)/documents/projects/$(resource.data.targetId)).data.memberIds)
         || (resource.data.kind == "workspace" && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(resource.data.targetId)).data.memberIds)
+        || (resource.data.kind == "user" && resource.data.targetId == request.auth.uid)
       );
       allow list: if isAdmin();
       allow create, update: if adminRoleIn(['super', 'ops'])
         && request.resource.data.tier in ["free", "plus", "pro"]
-        && request.resource.data.kind in ["project", "workspace"]
+        && request.resource.data.kind in ["project", "workspace", "user"]
+        && (request.resource.data.kind != "user" || request.resource.data.tier in ["free", "plus"])
         && bid == request.resource.data.kind + "_" + request.resource.data.targetId
         && request.resource.data.updatedBy == request.auth.uid;
       allow delete: if false;
@@ -84,7 +94,8 @@ service cloud.firestore {
         && request.resource.data.months in [1, 3, 6]
         && request.resource.data.amount == (request.resource.data.tier == 'plus' ? 29000 : 79000) * request.resource.data.months
         && request.resource.data.code is string && request.resource.data.code.matches('ONTA[A-Z0-9]{8}')
-        && ((request.resource.data.kind == 'project' && isLeader(request.resource.data.targetId))
+        && ((request.resource.data.kind == 'user' && request.resource.data.targetId == request.auth.uid && request.resource.data.tier == 'plus')
+          || (request.resource.data.kind == 'project' && request.resource.data.tier == 'pro' && isLeader(request.resource.data.targetId))
           || (request.resource.data.kind in ['work', 'family'] && get(/databases/$(database)/documents/workspaces/$(request.resource.data.targetId)).data.ownerId == request.auth.uid));
       // Admin bật gói tay cho đơn chuyển thiếu / sai nội dung (đã kiểm tra sao kê)
       allow update: if canRevenue() && adminRole() != 'analyst' && request.resource.data.status == 'paid'
@@ -236,7 +247,7 @@ service cloud.firestore {
       // Kết quả ôn tập riêng của từng người (Study Engine – Plus)
       match /study/{pid} {
         allow read: if signedIn() && request.auth.uid == uid;
-        allow write: if signedIn() && request.auth.uid == uid && planActive(pid, ["plus", "pro"]);
+        allow write: if signedIn() && request.auth.uid == uid && plusActive(pid);
       }
     }
 
@@ -376,8 +387,8 @@ service cloud.firestore {
       // Plus – Thư viện: cả nhóm góp tài liệu; người đăng hoặc nhóm trưởng sửa/xoá (hết gói vẫn xoá được)
       match /library/{docId} {
         allow read: if isMember(pid);
-        allow create: if isMember(pid) && planActive(pid, ["plus", "pro"]) && request.resource.data.by == request.auth.uid;
-        allow update: if isMember(pid) && planActive(pid, ["plus", "pro"]) && (resource.data.by == request.auth.uid || isLeader(pid));
+        allow create: if isMember(pid) && plusActive(pid) && request.resource.data.by == request.auth.uid;
+        allow update: if isMember(pid) && plusActive(pid) && (resource.data.by == request.auth.uid || isLeader(pid));
         allow delete: if isMember(pid) && (resource.data.by == request.auth.uid || isLeader(pid));
       }
       // Pro – Kiểm soát thay đổi: nhóm trưởng giữ sổ số liệu, cả nhóm xem
@@ -389,8 +400,8 @@ service cloud.firestore {
       // Plus – Study Engine: cả nhóm đóng góp câu hỏi; người viết hoặc nhóm trưởng sửa/xoá; ai cũng báo được câu sai
       match /questions/{qid} {
         allow read: if isMember(pid);
-        allow create: if isMember(pid) && planActive(pid, ["plus", "pro"]) && request.resource.data.by == request.auth.uid;
-        allow update: if isMember(pid) && planActive(pid, ["plus", "pro"]) && (
+        allow create: if isMember(pid) && plusActive(pid) && request.resource.data.by == request.auth.uid;
+        allow update: if isMember(pid) && plusActive(pid) && (
           resource.data.by == request.auth.uid || isLeader(pid) || onlyChanged(["flags"]));
         allow delete: if isMember(pid) && (resource.data.by == request.auth.uid || isLeader(pid));
       }

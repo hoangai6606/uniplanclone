@@ -37,7 +37,8 @@ export function UsersCenter({ users, groups, plans, events, biz, presence, feedb
   const nm = x => (masked ? `User #${x.id.slice(0, 5)}` : x.name || "(chưa có tên)");
   const em = x => (masked ? "ẩn với Analyst" : x.email);
   const groupsOf = id => groups.filter(g => (g.memberIds || []).includes(id));
-  const bestPlan = id => groupsOf(id).map(g => effectivePlan(plans[g.bid]).tier).sort((a, b) => tierOf(b).rank - tierOf(a).rank)[0] || "free";
+  // Gói cao nhất của người dùng: gói các nhóm họ tham gia + Plus cá nhân (billing/user_<uid>)
+  const bestPlan = id => [...groupsOf(id).map(g => effectivePlan(plans[g.bid]).tier), effectivePlan(plans[`user_${id}`]).tier].sort((a, b) => tierOf(b).rank - tierOf(a).rank)[0] || "free";
   // Lần mở ONTA gần nhất: mọi sự kiện của người đó, kể cả chỉ xem trang (phiên được gắn tài khoản qua sự kiện "identify")
   const seen = useMemo(() => { const m = {}; for (const [k, list] of subjectsOf(events)) if (!k.startsWith("s:") && list.length) m[k] = { at: list[list.length - 1].at, n: list.length }; return m; }, [events]);
   const errs7 = useMemo(() => { const m = {}; events.filter(e => e.uid && /error|fail/.test(e.e) && Date.parse(e.at) > Date.now() - 7 * DAY).forEach(e => { m[e.uid] = (m[e.uid] || 0) + 1; }); return m; }, [events]);

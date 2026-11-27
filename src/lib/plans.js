@@ -1,5 +1,7 @@
 // Gói dịch vụ ONTA (xem docs/GOI_DICH_VU.md).
-// Gói gắn với từng nhóm / workspace qua một định danh chung billingWorkspaceId; mọi thành viên của nhóm dùng chung quyền.
+// Education: Plus là gói CÁ NHÂN (billing/user_<uid>) – người mua dùng Plus ở mọi nhóm học tập mình tham gia;
+// Pro gắn theo NHÓM (billing/project_<pid>) – nhóm trưởng mua, mọi thành viên dùng chung (Pro đã gồm Plus).
+// Work / Family: gói gắn theo workspace (billing/workspace_<id>).
 // Dữ liệu ở billing/{billingWorkspaceId} – chỉ admin (sau này: máy chủ thanh toán) được ghi.
 import { addDays, daysUntil, todayStr } from "./date.js";
 
@@ -77,7 +79,23 @@ export const FEATURES = [
 export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden").sort((a, b) => a.order - b.order);
 
 /** Định danh chung cho đối tượng được nâng cấp: nhóm học tập (Education) hoặc workspace (Work / Family). */
-export const billingWorkspaceId = (kind, id) => `${kind === "project" ? "project" : "workspace"}_${id}`;
+export const billingWorkspaceId = (kind, id) => `${kind === "project" ? "project" : kind === "user" ? "user" : "workspace"}_${id}`;
+/** Loại lưu trong billing.kind: project | user | workspace. */
+export const billingKind = kind => (kind === "project" ? "project" : kind === "user" ? "user" : "workspace");
+/** Gói cá nhân (Plus) của một người. */
+export const personalBillingId = uid => `user_${uid}`;
+
+/**
+ * Quyền thực tế của một người trong một nhóm học tập: Pro của nhóm (gồm cả Plus) > Plus cá nhân > gói cũ của nhóm.
+ * personal: true khi quyền Plus đến từ gói cá nhân.
+ */
+export function combinePlans(groupSub, personalSub, today = todayStr()) {
+  const g = effectivePlan(groupSub, today);
+  const p = effectivePlan(personalSub, today);
+  if (g.tier === "pro") return g;
+  if (p.tier !== "free") return { ...p, tier: "plus", personal: true };
+  return g;
+}
 
 /** Gói đang có hiệu lực: Plus/Pro còn hiệu lực tới hết ngày `until`, sau đó về Free (không mất dữ liệu). */
 export function effectivePlan(sub, today = todayStr()) {

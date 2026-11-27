@@ -53,8 +53,10 @@ export function LockedFeature({ featureId, role }) {
       <div className="pt-locked-h"><span className="pt-ic">{p.icon}</span><div><span className={`tier-b ${f.tier}`}>{tier.name}</span><h3>{f.name}</h3><p>{p.problem}</p></div></div>
       <ol className="pt-steps">{p.steps.map((s, i) => <li key={s}><b>{i + 1}</b>{s}</li>)}</ol>
       <div className="pt-locked-f">
-        <span>Nhóm này đang dùng gói <b>Free</b>. Tính năng dành cho nhóm có gói <b>{tier.name}</b> trở lên – mọi thành viên trong nhóm dùng chung. Hiện đang ở giai đoạn <b>{STATUS_LABEL[f.status].toLowerCase()}</b>{role === "leader" ? "; nhóm trưởng liên hệ quản trị ONTA để được bật dùng thử." : "."}</span>
-        <button className="btn btn-primary" onClick={() => navigate("/bang-gia")}>Xem bảng giá</button>
+        <span>{f.tier === "plus"
+          ? <>Tính năng thuộc gói <b>Plus</b> – gói cá nhân: bạn tự mua là dùng được ở mọi nhóm mình tham gia (hoặc nhóm có Pro). Hiện đang ở giai đoạn <b>{STATUS_LABEL[f.status].toLowerCase()}</b>.</>
+          : <>Tính năng thuộc gói <b>Pro</b> của nhóm – nhóm trưởng mua, mọi thành viên dùng chung. Hiện đang ở giai đoạn <b>{STATUS_LABEL[f.status].toLowerCase()}</b>{role === "leader" ? "." : "; nhờ nhóm trưởng nâng cấp."}</>}</span>
+        <button className="btn btn-primary" onClick={() => navigate(f.tier === "plus" ? "/thanh-toan?tier=plus" : role === "leader" ? "/thanh-toan?tier=pro" : "/bang-gia")}>{f.tier === "plus" ? "Mua Plus cho tôi" : role === "leader" ? "Nâng cấp nhóm lên Pro" : "Xem bảng giá"}</button>
       </div>
     </div>
   );

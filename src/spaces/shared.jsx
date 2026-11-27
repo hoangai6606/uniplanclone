@@ -7,7 +7,7 @@ import { SPACES, SPACE_IDS, setSpace } from "../lib/spaces.js";
 import { copyText } from "../lib/utils.js";
 import { joinModeOf, isLocked, myPending, savePending } from "../lib/joinGate.js";
 import "./ws-guard.css";
-import { isOwnerEmail, billingWorkspaceId, effectivePlan, tierOf } from "../lib/plans.js";
+import { isOwnerEmail, billingWorkspaceId, effectivePlan, tierOf, combinePlans, personalBillingId } from "../lib/plans.js";
 
 export const todayISO = () => {
   const d = new Date();
@@ -64,21 +64,42 @@ export function SpaceSwitcher({ current, dark = false, brand = false }) {
   );
 }
 
-/** Gói đang có hiệu lực của một nhóm học tập (kind "project") hoặc workspace Work/Family. */
+/** Gói Plus cá nhân (thô) của người đang đăng nhập. */
+export function usePersonalSub() {
+  const { backend, user } = useApp();
+  const [sub, setSub] = useState(null);
+  useEffect(() => {
+    if (!backend?.watchGroupPlan || !user?.id) { setSub(null); return undefined; }
+    return backend.watchGroupPlan(personalBillingId(user.id), setSub);
+  }, [backend, user?.id]);
+  return sub;
+}
+
+/** Gói Plus cá nhân đang có hiệu lực của người đang đăng nhập. */
+export function usePersonalPlan() {
+  const sub = usePersonalSub();
+  return useMemo(() => effectivePlan(sub), [sub]);
+}
+
+/**
+ * Quyền đang có hiệu lực trong một nhóm học tập (kind "project") hoặc workspace Work/Family.
+ * Education: Pro của nhóm, hoặc Plus cá nhân của người đang xem (plan.personal = true).
+ */
 export function useGroupPlan(kind, id) {
   const { backend } = useApp();
   const [sub, setSub] = useState(null);
+  const mine = usePersonalSub();
   useEffect(() => {
     if (!backend?.watchGroupPlan || !id) { setSub(null); return undefined; }
     return backend.watchGroupPlan(billingWorkspaceId(kind, id), setSub);
   }, [backend, kind, id]);
-  return useMemo(() => effectivePlan(sub), [sub]);
+  return useMemo(() => (kind === "project" ? combinePlans(sub, mine) : effectivePlan(sub)), [kind, sub, mine]);
 }
 
 export function TierBadge({ plan, dark = false }) {
   const t = plan?.tier || "free";
   return (
-    <button className={`tier-b ${t} ${dark ? "dark" : ""}`} title={t === "free" ? "Nhóm đang dùng gói Free – xem bảng giá" : `Gói ${tierOf(t).name} đến ${shortDate(plan.until)}`} onClick={() => navigate("/bang-gia")}>
+    <button className={`tier-b ${t} ${dark ? "dark" : ""}`} title={t === "free" ? "Nhóm đang dùng gói Free – xem bảng giá" : plan.personal ? `Plus cá nhân của bạn đến ${shortDate(plan.until)}` : `Gói ${tierOf(t).name} của nhóm đến ${shortDate(plan.until)}`} onClick={() => navigate("/bang-gia")}>
       {tierOf(t).name}
     </button>
   );

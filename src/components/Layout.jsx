@@ -386,7 +386,7 @@ function HelpButton() {
 
 export default function Layout({ title, subtitle, bare, children }) {
   const { openModal, myTasks, notify, projects, user } = useApp();
-  const leadGroups = useMemo(() => (projects || []).filter(p => p.leaderId === user?.id).map(p => ({ kind: "project", id: p.id, name: p.name })), [projects, user?.id]);
+  const leadGroups = useMemo(() => [...(user?.id ? [{ kind: "user", id: user.id, name: "Plus cá nhân" }] : []), ...(projects || []).filter(p => p.leaderId === user?.id).map(p => ({ kind: "project", id: p.id, name: p.name }))], [projects, user?.id]);
   const { path, query } = useRoute();
   const phone = usePhone();
   // Đo phản hồi #3 (số thông báo mỗi người / ngày) và #5 (lịch sử dự báo để đối chiếu ngày xong thật)

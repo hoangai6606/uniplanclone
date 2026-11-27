@@ -73,10 +73,10 @@ const HOME_FAQ = [
   ["Mời người khác vào bằng cách nào?", "Mỗi nhóm / workspace / nhà có một mã mời 6 ký tự. Gửi mã qua Zalo, người nhận đăng nhập rồi nhập mã là vào."]
 ];
 const PRICING_FAQ = [
-  ["ONTA tính phí theo người hay theo nhóm?", "Theo từng nhóm học tập. Khi nhóm trưởng nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền của gói – không phải mỗi người mua riêng. Gói nào cũng làm nhóm được; gói cao hơn giúp nhóm giải quyết việc khó hơn."],
-  ["Thanh toán như thế nào?", "Nhóm trưởng bấm nâng cấp, chọn nhóm, gói và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật cho cả nhóm, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp."],
+  ["ONTA tính phí theo người hay theo nhóm?", "Plus tính theo người: bạn mua một lần (29.000đ/tháng) là dùng Plus ở mọi nhóm học tập mình tham gia – làm nhóm trưởng 3 môn vẫn chỉ trả 1 lần, thành viên thường cũng tự mua được. Pro tính theo nhóm: nhóm trưởng mua (79.000đ/tháng), mọi thành viên trong nhóm đó dùng chung, và Pro đã gồm toàn bộ Plus."],
+  ["Thanh toán như thế nào?", "Bấm nâng cấp, chọn gói (Plus cho bạn, hoặc Pro cho nhóm bạn làm trưởng) và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp."],
   ["Trợ lý ONTA có phải trí tuệ nhân tạo không?", "Hiện tại chưa. Mọi tính năng ghi “Có ngay” chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Các mục ghi “Khi có AI” (tìm nguồn thật, đọc file PDF/Word, viết nháp có dấu vết nguồn) chưa dùng được; khi có, ONTA sẽ công bố hạn mức sử dụng."],
-  ["Hết hạn gói thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng miễn phí. Bài, nguồn, hồ sơ cứu tiến độ và nhật ký đóng góp không bị xoá chỉ vì ngừng trả tiền. Trước khi hết hạn 3 ngày, nhóm trưởng thấy lời nhắc gia hạn."],
+  ["Hết hạn gói thì sao?", "Bạn (hoặc nhóm) trở về gói Free, giữ nguyên toàn bộ tính năng miễn phí. Bài, nguồn, hồ sơ cứu tiến độ và nhật ký đóng góp không bị xoá chỉ vì ngừng trả tiền. Trước khi hết hạn 3 ngày, người mua thấy lời nhắc gia hạn."],
   ["Tài liệu của nhóm có an toàn không?", "Chỉ thành viên trong nhóm xem được bài và tài liệu của nhóm; quyền được kiểm tra trên máy chủ. Trước lần dùng AI đầu tiên (khi có), ONTA sẽ nói rõ tài liệu được gửi tới đâu, để làm gì và lưu bao lâu."]
 ];
 const HELP = [
@@ -101,11 +101,19 @@ export const DEFAULTS = {
 
 const plain = v => v && typeof v === "object" && !Array.isArray(v);
 /** Gộp nội dung đã xuất bản lên mặc định (trường thiếu → lấy mặc định). */
+// Câu trả lời mặc định cũ (gói theo nhóm) → câu mới (Plus cá nhân, Pro theo nhóm). Chỉ thay khi nội dung còn y nguyên bản cũ.
+const FAQ_UPDATES = {
+  "Theo từng nhóm học tập. Khi nhóm trưởng nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền của gói – không phải mỗi người mua riêng. Gói nào cũng làm nhóm được; gói cao hơn giúp nhóm giải quyết việc khó hơn.": "Plus tính theo người: bạn mua một lần (29.000đ/tháng) là dùng Plus ở mọi nhóm học tập mình tham gia – làm nhóm trưởng 3 môn vẫn chỉ trả 1 lần, thành viên thường cũng tự mua được. Pro tính theo nhóm: nhóm trưởng mua (79.000đ/tháng), mọi thành viên trong nhóm đó dùng chung, và Pro đã gồm toàn bộ Plus.",
+  "Nhóm trưởng bấm nâng cấp, chọn nhóm, gói và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật cho cả nhóm, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp.": "Bấm nâng cấp, chọn gói (Plus cho bạn, hoặc Pro cho nhóm bạn làm trưởng) và số tháng (1, 3 hoặc 6) → ONTA tạo mã QR chuyển khoản có sẵn số tiền và nội dung. Quét bằng app ngân hàng bất kỳ; khi tiền vào, gói tự bật, thường trong 1 phút. Còn hạn mà gia hạn thì thời gian được cộng nối tiếp.",
+  "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng miễn phí. Bài, nguồn, hồ sơ cứu tiến độ và nhật ký đóng góp không bị xoá chỉ vì ngừng trả tiền. Trước khi hết hạn 3 ngày, nhóm trưởng thấy lời nhắc gia hạn.": "Bạn (hoặc nhóm) trở về gói Free, giữ nguyên toàn bộ tính năng miễn phí. Bài, nguồn, hồ sơ cứu tiến độ và nhật ký đóng góp không bị xoá chỉ vì ngừng trả tiền. Trước khi hết hạn 3 ngày, người mua thấy lời nhắc gia hạn."
+};
+
 export function mergeContent(key, content) {
   const d = DEFAULTS[key] || {};
   if (!plain(content)) return structuredClone(d);
   const out = structuredClone(d);
   for (const [k, v] of Object.entries(content)) out[k] = plain(v) && plain(d[k]) ? { ...d[k], ...v } : v;
+  if (key === "faq" && Array.isArray(out.items)) out.items = out.items.map(x => (x && FAQ_UPDATES[x.a] ? { ...x, a: FAQ_UPDATES[x.a] } : x));
   return out;
 }
 

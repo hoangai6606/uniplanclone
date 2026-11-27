@@ -1,6 +1,8 @@
 // Thanh toán qua SePay (chuyển khoản VietQR). Hàm thuần dùng chung cho web và webhook máy chủ.
 // Luồng: nhóm trưởng tạo đơn (mã ONTAxxxxxxxx) → chuyển khoản đúng số tiền, nội dung = mã → SePay gọi webhook
-// → máy chủ khớp mã + số tiền → kích hoạt / gia hạn gói cho NHÓM (mọi thành viên dùng chung).
+// → máy chủ khớp mã + số tiền → kích hoạt / gia hạn gói. Plus (Education) bật cho CÁ NHÂN người mua (order.kind "user"),
+// Pro bật cho NHÓM (mọi thành viên dùng chung).
+import { billingKind } from "./plans.js";
 
 export const PRICES = { plus: 29000, pro: 79000 };
 export const MONTH_OPTIONS = [1, 3, 6];
@@ -51,6 +53,7 @@ export function decidePayment({ tx, order, current, now = Date.now() }) {
   if (!code) return { action: "ignore", reason: "Không có mã thanh toán ONTA" };
   if (!order) return { action: "unmatched", reason: `Không tìm thấy đơn ${code}`, code };
   if (order.status === "paid") return { action: "duplicate", reason: "Đơn đã được thanh toán trước đó", code };
+  if (order.kind === "user" && order.tier !== "plus") return { action: "underpaid", reason: "Gói cá nhân chỉ có Plus", code };
   const need = amountOf(order.tier, order.months);
   if (!need || order.amount !== need) return { action: "underpaid", reason: "Đơn có số tiền không hợp lệ", code };
   if (Number(tx.transferAmount) < need) return { action: "underpaid", reason: `Chuyển ${tx.transferAmount}đ, cần ${need}đ`, code };
@@ -59,7 +62,7 @@ export function decidePayment({ tx, order, current, now = Date.now() }) {
   const ext = extendUntil(current?.tier === order.tier || keepPro ? current : null, order.months, now);
   return {
     action: "activate", code,
-    billing: { tier: keepPro ? "pro" : order.tier, until: ext.until, untilMs: ext.untilMs, kind: order.kind === "project" ? "project" : "workspace", targetId: order.targetId, source: "sepay", orderId: order.id, updatedAt: new Date(now).toISOString() },
+    billing: { tier: keepPro ? "pro" : order.tier, until: ext.until, untilMs: ext.untilMs, kind: billingKind(order.kind), targetId: order.targetId, source: "sepay", orderId: order.id, updatedAt: new Date(now).toISOString() },
     order: { status: "paid", paidAt: new Date(now).toISOString(), paidAmount: Number(tx.transferAmount), txId: tx.id }
   };
 }

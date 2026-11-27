@@ -116,3 +116,8 @@
 .pz-pick { background: linear-gradient(90deg, #eef3ff 0%, #f3f0ff 100%); border-color: #dfe5fb; }
 .pz-table-w { border-color: #dfe5fb; }
 .pz-hero-art img { -webkit-mask-image: radial-gradient(ellipse 70% 68% at 50% 50%, #000 40%, transparent 82%); mask-image: radial-gradient(ellipse 70% 68% at 50% 50%, #000 40%, transparent 82%); }
+
+/* Ai mua / ai dùng gói (Plus theo người, Pro theo nhóm) */
+.pz-who { margin: 0 0 10px; display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 7%, transparent); font-size: 13px; font-weight: 700; color: var(--pz-mute); }
+.pz-card.plus .pz-who { color: #1d4ed8; background: #e8efff; }
+.pz-card.pro .pz-who { color: #6d28d9; background: #f1eaff; }

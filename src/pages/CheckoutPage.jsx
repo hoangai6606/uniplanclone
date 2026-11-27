@@ -1,13 +1,14 @@
-// Thanh toán gói Plus/Pro cho NHÓM qua chuyển khoản VietQR (SePay) – giao diện theo thiết kế "Nâng cấp gói cho nhóm".
-// Nhóm trưởng (hoặc chủ workspace) chọn nhóm, gói, số tháng → tạo đơn có mã ONTAxxxxxxxx → quét QR, chuyển đúng số tiền
-// với nội dung là mã → SePay báo về máy chủ → gói tự bật cho cả nhóm. Trang tự cập nhật khi tiền vào.
+// Thanh toán gói qua chuyển khoản VietQR (SePay).
+// Plus (Education) là gói CÁ NHÂN: ai cũng mua được cho chính mình, dùng ở mọi nhóm học tập mình tham gia.
+// Pro là gói theo NHÓM: nhóm trưởng (hoặc chủ workspace) mua, mọi thành viên dùng chung. Work Plus vẫn theo workspace.
+// Chọn gói, đối tượng, số tháng → tạo đơn có mã ONTAxxxxxxxx → quét QR → SePay báo về máy chủ → gói tự bật.
 // Không hiện mã QR giả: trước khi tạo đơn, ô VietQR chỉ là khung chờ.
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
 import { getSpace } from "../lib/spaces.js";
-import { useGroupPlan } from "../spaces/shared.jsx";
-import { TIERS, formatVnd } from "../lib/plans.js";
+import { usePersonalPlan } from "../spaces/shared.jsx";
+import { TIERS, formatVnd, billingWorkspaceId, effectivePlan } from "../lib/plans.js";
 import { MONTH_OPTIONS, amountOf, newPaymentCode, qrUrl } from "../lib/payment.js";
 import { payConfig, isPaymentEnabled } from "../services/config.js";
 import { TopBar } from "./Public.jsx";
@@ -37,11 +38,21 @@ const TIER_LINE = {
   work: { plus: "Biểu mẫu khách hàng, quy trình nhiều bước, duyệt nhiều cấp", pro: "Mọi thứ của Plus + điều hành phòng ban, nguồn lực, kiểm soát thay đổi" }
 };
 
+/** Gói riêng của nhóm (không tính Plus cá nhân của người đang xem). */
+function useOwnPlan(kind, id) {
+  const { backend } = useApp();
+  const [sub, setSub] = useState(null);
+  useEffect(() => (backend?.watchGroupPlan && id && kind !== "user" ? backend.watchGroupPlan(billingWorkspaceId(kind, id), setSub) : undefined), [backend, kind, id]);
+  return effectivePlan(sub);
+}
+
 function GroupCard({ g, on, onPick }) {
-  const plan = useGroupPlan(g.kind, g.id);
+  const own = useOwnPlan(g.kind, g.id);
+  const mine = usePersonalPlan();
+  const plan = g.kind === "user" ? mine : own;
   return (
     <button className={`ck-opt ck-group ${on ? "on" : ""}`} onClick={onPick} aria-pressed={on}>
-      <i className="ck-ic">{I.users}</i>
+      <i className="ck-ic">{g.kind === "user" ? I.bolt : I.users}</i>
       <span><b>{g.name}</b><small>{g.space}</small><em>{plan.tier === "free" ? "Đang dùng Free" : `Đang dùng ${TIERS[plan.tier].name} đến ${shortDate(plan.until)}`}</em></span>
       {on && <i className="ck-tick">{I.check}</i>}
     </button>
@@ -60,20 +71,22 @@ export default function CheckoutPage({ query = {} }) {
   const [works, setWorks] = useState([]);
   useEffect(() => backend.watchWorkspaces?.(user.id, "work", setWorks, () => setWorks([])), [backend, user.id]);
 
-  // Chỉ nhóm trưởng / chủ workspace mới mua gói cho nhóm (máy chủ cũng kiểm tra)
+  const [tier, setTier] = useState(query.tier === "pro" ? "pro" : "plus");
+  // Plus: cho chính mình (mọi nhóm học tập) hoặc workspace Work mình làm chủ. Pro: nhóm mình làm trưởng / workspace mình làm chủ.
+  // Máy chủ cũng kiểm tra đúng các điều kiện này.
+  const self = useMemo(() => ({ kind: "user", id: user.id, name: "Tài khoản của bạn", space: "Dùng ở mọi nhóm học tập bạn tham gia" }), [user.id]);
   const groups = useMemo(() => [
-    ...projects.filter(p => p.leaderId === user.id).map(p => ({ kind: "project", id: p.id, name: p.name, space: "Education" })),
+    ...(tier === "plus" ? [self] : projects.filter(p => p.leaderId === user.id).map(p => ({ kind: "project", id: p.id, name: p.name, space: "Education" }))),
     ...works.filter(w => w.ownerId === user.id).map(w => ({ kind: "work", id: w.id, name: w.name, space: "Work" }))
-  ], [projects, works, user.id]);
+  ], [tier, self, projects, works, user.id]);
 
   const [gid, setGid] = useState(query.group || "");
-  const [tier, setTier] = useState(query.tier === "pro" ? "pro" : "plus");
   useEffect(() => { if (query.group && !gid) setGid(query.group); }, [query.group]); // eslint-disable-line react-hooks/exhaustive-deps
   const [months, setMonths] = useState(1);
   const [orderId, setOrderId] = useState("");
   const [order, setOrder] = useState(null);
   const [busy, setBusy] = useState(false);
-  const group = groups.find(g => g.id === gid) || (groups.length === 1 ? groups[0] : null);
+  const group = groups.find(g => g.id === gid) || (tier === "plus" ? self : groups.length === 1 ? groups[0] : null);
 
   useEffect(() => { if (query.order) setOrderId(query.order); }, [query.order]);
   useEffect(() => {
@@ -87,7 +100,7 @@ export default function CheckoutPage({ query = {} }) {
     if (!group) return;
     setBusy(true);
     try {
-      const o = { code: newPaymentCode(), kind: group.kind, targetId: group.id, groupName: group.name, tier, months, amount: amountOf(tier, months), status: "pending", by: user.id };
+      const o = { code: newPaymentCode(), kind: group.kind, targetId: group.id, groupName: group.kind === "user" ? `Cá nhân – ${user.name || user.email || ""}`.trim() : group.name, tier, months, amount: amountOf(tier, months), status: "pending", by: user.id };
       const id = await backend.createOrder(o);
       setOrder({ ...o, id }); setOrderId(id);
       jt("checkout_qr", { meta: `${tier}-${months}` });
@@ -99,7 +112,9 @@ export default function CheckoutPage({ query = {} }) {
 
   // Tóm tắt: theo đơn đã tạo, hoặc theo lựa chọn hiện tại
   const sum = order ? { name: order.groupName, tier: order.tier, months: order.months, amount: order.amount } : { name: group?.name || "Chưa chọn", tier, months, amount: amountOf(tier, months) };
-  const kind = order ? (order.kind === "project" ? "project" : "work") : group?.kind || "project";
+  const kind = order ? (["project", "user"].includes(order.kind) ? "project" : "work") : group?.kind === "work" ? "work" : "project";
+  const forSelf = order ? order.kind === "user" : group?.kind === "user";
+  const unit = t => (t === "plus" && kind !== "work" ? "/người/tháng" : "/nhóm/tháng");
   const paid = order?.status === "paid";
 
   let left;
@@ -110,7 +125,9 @@ export default function CheckoutPage({ query = {} }) {
       <div className="ck-done">
         <span className="ck-ok">{I.check}</span>
         <h2>Đã nhận {formatVnd(order.paidAmount || order.amount)}</h2>
-        <p>Gói <b>ONTA {TIERS[order.tier].name}</b> đã bật cho nhóm <b>{order.groupName}</b> – mọi thành viên dùng được ngay.</p>
+        {order.kind === "user"
+          ? <p>Gói <b>ONTA Plus</b> đã bật cho <b>tài khoản của bạn</b> – dùng được ngay ở mọi nhóm học tập bạn tham gia.</p>
+          : <p>Gói <b>ONTA {TIERS[order.tier].name}</b> đã bật cho nhóm <b>{order.groupName}</b> – mọi thành viên dùng được ngay.</p>}
         <div className="ck-row"><button className="ck-btn" onClick={back}>Về nhóm</button><button className="ck-btn ghost" onClick={() => { setOrder(null); setOrderId(""); }}>Mua thêm</button></div>
       </div>
     );
@@ -135,23 +152,30 @@ export default function CheckoutPage({ query = {} }) {
         </div>
       </div>
     );
-  } else if (!groups.length) {
-    left = <div className="ck-empty"><b>Bạn chưa là nhóm trưởng của nhóm nào</b><p>Gói gắn theo nhóm và do nhóm trưởng (hoặc chủ workspace) thanh toán. Tạo nhóm mới, hoặc nhờ nhóm trưởng của bạn nâng cấp – cả nhóm sẽ dùng chung.</p><div className="ck-row"><button className="ck-btn" onClick={back}>Về trang chính</button><button className="ck-btn ghost" onClick={() => navigate("/bang-gia")}>Xem bảng giá</button></div></div>;
   } else {
-    left = (
+    const tierStep = (
+      <Step n="1" title="Chọn gói">
+        <div className="ck-grid g2">
+          {["plus", "pro"].map(t => (
+            <button key={t} className={`ck-opt ck-tier ${t} ${tier === t ? "on" : ""}`} onClick={() => setTier(t)} aria-pressed={tier === t}>
+              <div className="ck-tier-h"><i className="ck-ic">{t === "plus" ? I.bolt : I.crown}</i><span><b>ONTA {TIERS[t].name}</b><small><strong>{formatVnd(TIERS[t].price)}</strong> {unit(t)}</small></span>{tier === t && <i className="ck-tick">{I.check}</i>}</div>
+              <p className="ck-feat"><i>{I.check}</i>{TIER_LINE[kind][t]}</p>
+              <p className="ck-feat"><i>{I.check}</i>{t === "plus" ? "Gói cá nhân: ai cũng mua được, dùng ở mọi nhóm bạn tham gia" : "Gói cho cả nhóm: nhóm trưởng mua, mọi thành viên dùng chung"}</p>
+            </button>
+          ))}
+        </div>
+      </Step>
+    );
+    left = !groups.length ? (
       <>
-        <Step n="1" title="Chọn nhóm">
+        {tierStep}
+        <div className="ck-empty"><b>Bạn chưa là nhóm trưởng của nhóm nào</b><p>Pro bật cho cả nhóm và do nhóm trưởng thanh toán – nhờ nhóm trưởng của bạn nâng cấp. Bạn vẫn tự mua được <b>Plus</b> cho riêng mình.</p><div className="ck-row"><button className="ck-btn" onClick={() => setTier("plus")}>Mua Plus cho tôi</button><button className="ck-btn ghost" onClick={back}>Về trang chính</button></div></div>
+      </>
+    ) : (
+      <>
+        {tierStep}
+        <Step n="2" title={tier === "plus" ? "Dùng cho" : "Chọn nhóm"}>
           <div className="ck-grid g2">{groups.map(g => <GroupCard key={g.id} g={g} on={group?.id === g.id} onPick={() => setGid(g.id)} />)}</div>
-        </Step>
-        <Step n="2" title="Chọn gói">
-          <div className="ck-grid g2">
-            {["plus", "pro"].map(t => (
-              <button key={t} className={`ck-opt ck-tier ${t} ${tier === t ? "on" : ""}`} onClick={() => setTier(t)} aria-pressed={tier === t}>
-                <div className="ck-tier-h"><i className="ck-ic">{t === "plus" ? I.bolt : I.crown}</i><span><b>ONTA {TIERS[t].name}</b><small><strong>{formatVnd(TIERS[t].price)}</strong> /nhóm/tháng</small></span>{tier === t && <i className="ck-tick">{I.check}</i>}</div>
-                <p className="ck-feat"><i>{I.check}</i>{TIER_LINE[kind][t]}</p>
-              </button>
-            ))}
-          </div>
         </Step>
         <Step n="3" title="Thời gian">
           <div className="ck-grid g3">
@@ -174,8 +198,8 @@ export default function CheckoutPage({ query = {} }) {
       <main className="ck-wrap">
         <section className="ck-hero">
           <div>
-            <h1>Nâng cấp gói cho nhóm</h1>
-            <p>Thanh toán bằng chuyển khoản ngân hàng (VietQR). Gói bật cho cả nhóm ngay khi tiền vào – không cần chờ duyệt tay.</p>
+            <h1>Nâng cấp gói ONTA</h1>
+            <p>Plus cho riêng bạn – dùng ở mọi nhóm. Pro cho cả nhóm – nhóm trưởng mua, mọi thành viên dùng chung. Thanh toán bằng chuyển khoản VietQR, gói bật ngay khi tiền vào.</p>
             <span className="ck-pill"><i>{I.lock}</i>Thanh toán an toàn · Kích hoạt tự động</span>
           </div>
           <div className="ck-art" aria-hidden="true"><img src="/art/pricing-hero.png" alt="" /></div>
@@ -186,12 +210,12 @@ export default function CheckoutPage({ query = {} }) {
           <aside className="ck-card ck-side">
             <h2 className="ck-sum-h"><i className="ck-ic">{I.receipt}</i>Tóm tắt thanh toán</h2>
             <dl className="ck-sum">
-              <div><dt><i>{I.users}</i>Nhóm:</dt><dd>{sum.name}</dd></div>
+              <div><dt><i>{I.users}</i>{forSelf ? "Dùng cho:" : "Nhóm:"}</dt><dd>{forSelf ? "Tài khoản của bạn" : sum.name}</dd></div>
               <div><dt><i>{I.crown}</i>Gói:</dt><dd>ONTA {TIERS[sum.tier].name}</dd></div>
               <div><dt><i>{I.cal}</i>Thời hạn:</dt><dd>{sum.months} tháng</dd></div>
               <div><dt><i>{I.coins}</i>Thành tiền:</dt><dd className="ck-amt">{formatVnd(sum.amount)}</dd></div>
             </dl>
-            <p className={`ck-auto ${paid ? "done" : ""}`}><i>{I.flash}</i>{paid ? "Đã kích hoạt cho cả nhóm" : "Kích hoạt tự động"}</p>
+            <p className={`ck-auto ${paid ? "done" : ""}`}><i>{I.flash}</i>{paid ? (forSelf ? "Đã kích hoạt cho bạn" : "Đã kích hoạt cho cả nhóm") : "Kích hoạt tự động"}</p>
             <div className="ck-qrbox">
               <b className="ck-qr-h"><i>{I.qr}</i>VietQR</b>
               {order && !paid ? (
@@ -203,7 +227,7 @@ export default function CheckoutPage({ query = {} }) {
               <b>{order && !paid ? "Quét mã để chuyển khoản" : paid ? "Thanh toán thành công" : "Mã QR sẽ hiện ở đây"}</b>
               <small>Thanh toán bằng chuyển khoản ngân hàng qua VietQR.</small>
             </div>
-            <p className="ck-note"><i>{I.info}</i>Sau khi chuyển khoản thành công, gói sẽ tự bật cho cả nhóm.</p>
+            <p className="ck-note"><i>{I.info}</i>{forSelf ? "Sau khi chuyển khoản thành công, Plus tự bật cho tài khoản của bạn ở mọi nhóm." : "Sau khi chuyển khoản thành công, gói sẽ tự bật cho cả nhóm."}</p>
           </aside>
         </div>
       </main>

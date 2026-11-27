@@ -9,6 +9,7 @@
 //   FIREBASE_SERVICE_ACCOUNT  (đã có) khoá dịch vụ Firebase để ghi gói cho nhóm
 import { timingSafeEqual } from "node:crypto";
 import { decidePayment, codeFromTx } from "../src/lib/payment.js";
+import { billingWorkspaceId } from "../src/lib/plans.js";
 
 let admin;
 async function firestore() {
@@ -51,7 +52,7 @@ export default async function handler(req, res) {
       // Chống ghi trùng: SePay gửi lại cùng `id` khi thử lại
       if ((await t.get(txRef)).exists) return;
       const order = orderDoc ? { id: orderDoc.id, ...(await t.get(orderDoc.ref)).data() } : null;
-      const billRef = order ? db.collection("billing").doc(`${order.kind === "project" ? "project" : "workspace"}_${order.targetId}`) : null;
+      const billRef = order ? db.collection("billing").doc(billingWorkspaceId(order.kind, order.targetId)) : null;
       const current = billRef ? (await t.get(billRef)).data() || null : null;
       const d = decidePayment({ tx, order, current });
       const at = new Date().toISOString();

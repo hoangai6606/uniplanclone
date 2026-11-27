@@ -5,7 +5,7 @@ import { buildSeed, buildDemoBilling, DEMO_USERS } from "./seed.js";
 import { fileToBase64, base64ToBlob, idbPut, idbGet } from "../lib/fileStore.js";
 import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
-import { untilMsOf } from "../lib/plans.js";
+import { untilMsOf, billingWorkspaceId } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
 import { decideJoin } from "../lib/joinGate.js";
 import { deriveEvents, SCHEMA_VERSION } from "../lib/bizMetrics.js";
@@ -674,7 +674,7 @@ export const backend = {
   watchOrder(id, cb) { ensureAdmin(); return subscribe(() => clone(db.orders[id] || null), cb); },
   async demoSimulatePay(orderId, amount) {
     ensureAdmin(); const order = db.orders[orderId]; if (!order) throw new Error("Không tìm thấy đơn");
-    const bid = `${order.kind === "project" ? "project" : "workspace"}_${order.targetId}`;
+    const bid = billingWorkspaceId(order.kind, order.targetId);
     const tx = { id: Date.now(), transferType: "in", transferAmount: amount ?? order.amount, code: order.code, content: `${order.code} chuyen tien`, gateway: "Demo" };
     const d = decidePayment({ tx, order, current: db.billing[bid] || null });
     db.payments.unshift({ id: String(tx.id), amount: tx.transferAmount, code: order.code, orderId, result: d.action, reason: d.reason || "", gateway: "Demo", at: nowIso() });
@@ -688,7 +688,7 @@ export const backend = {
   async adminActivateOrder(admin, order, note) {
     ensureAdmin(); if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
     if (needRevenue().role === "analyst") throw new Error("Analyst không bật gói thủ công");
-    const bid = `${order.kind === "project" ? "project" : "workspace"}_${order.targetId}`;
+    const bid = billingWorkspaceId(order.kind, order.targetId);
     const d = decidePayment({ tx: { id: "admin", transferType: "in", code: order.code, transferAmount: order.amount }, order: { ...order, status: "pending" }, current: db.billing[bid] || null });
     if (d.action !== "activate") throw new Error(d.reason || "Không bật được gói cho đơn này.");
     db.billing[bid] = { ...d.billing, source: "admin", updatedBy: admin.id };
@@ -739,8 +739,10 @@ export const backend = {
 
 // Giống quy tắc Firestore: chỉ nhóm có gói còn hạn mới ghi được dữ liệu tính năng trả phí
 function paidGuard(pid, need) {
+  const live = b => b && (b.untilMs || untilMsOf(b.until)) > Date.now();
   const b = db.billing?.[`project_${pid}`];
-  const ok = b && (need === "plus" ? ["plus", "pro"] : ["pro"]).includes(b.tier) && (b.untilMs || untilMsOf(b.until)) > Date.now();
+  const me = db.billing?.[`user_${currentUser()?.id}`]; // Plus cá nhân dùng được ở mọi nhóm
+  const ok = (live(b) && (need === "plus" ? ["plus", "pro"] : ["pro"]).includes(b.tier)) || (need === "plus" && live(me) && ["plus", "pro"].includes(me.tier));
   if (!ok) throw new Error(`Tính năng này cần nhóm dùng gói ${need === "plus" ? "Plus" : "Pro"} còn hạn.`);
 }
 function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }

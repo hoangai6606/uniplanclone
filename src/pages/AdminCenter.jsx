@@ -178,7 +178,8 @@ export function UsersSection({ users, groups, plans, events, me, initial = "" })
   const last = useMemo(() => { const m = {}; events.forEach(e => { if (e.uid && (!m[e.uid] || e.at > m[e.uid])) m[e.uid] = e.at; }); return m; }, [events]);
   const errs = useMemo(() => { const m = {}; events.filter(e => e.uid && (e.e === "js_error" || e.e === "fs_error" || /fail/.test(e.e)) && Date.parse(e.at) > Date.now() - 7 * DAY).forEach(e => { m[e.uid] = (m[e.uid] || 0) + 1; }); return m; }, [events]);
   const groupsOf = id => groups.filter(g => (g.memberIds || []).includes(id));
-  const bestPlan = id => groupsOf(id).map(g => effectivePlan(plans[g.bid]).tier).sort((a, b) => tierOf(b).rank - tierOf(a).rank)[0] || "free";
+  // Gói cao nhất của người dùng: gói các nhóm họ tham gia + Plus cá nhân (billing/user_<uid>)
+  const bestPlan = id => [...groupsOf(id).map(g => effectivePlan(plans[g.bid]).tier), effectivePlan(plans[`user_${id}`]).tier].sort((a, b) => tierOf(b).rank - tierOf(a).rank)[0] || "free";
   const status = id => (auth?.[id]?.disabled ? "Đã vô hiệu hoá" : auth ? "Hoạt động" : "—");
   const k = q.trim().toLowerCase();
   const rows = users.filter(u => !k || (masked ? u.id : `${u.name || ""} ${u.email || ""} ${u.id}`).toLowerCase().includes(k)).sort((a, b) => (last[b.id] || b.createdAt || "").localeCompare(last[a.id] || a.createdAt || ""));
