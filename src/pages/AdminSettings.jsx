@@ -56,6 +56,7 @@ function GroupForm({ g, v, set }) {
   </>);
   if (g === "notify") return (<>
     <Chk v={v.email} on={x => up({ email: x })}>Gửi email nhắc việc tự động (8:00 hằng ngày)</Chk>
+    <Chk v={v.push !== false} on={x => up({ push: x })}>Gửi thông báo đẩy tới điện thoại / máy tính (người dùng tự bật trong Cài đặt › Thông báo)</Chk>
     <Chk v={v.banner} on={x => up({ banner: x })}>Hiện thông báo trên website (thông báo đã xuất bản trong CMS)</Chk>
     <p className="cc-note">Tắt email ở đây: lịch 8:00 không gửi thư nào (vẫn ghi nhật ký). Mẫu nội dung email nằm trong mã máy chủ (api/daily-nudges.js); nhóm trưởng xem trước được trong nhóm.</p>
   </>);

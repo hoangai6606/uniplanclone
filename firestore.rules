@@ -107,6 +107,10 @@ service cloud.firestore {
       allow read: if canRevenue();
       allow write: if false;
     }
+    // ONTA Connect: chống gửi trùng / hạn mức ngày (chỉ máy chủ); thống kê gửi cho admin xem
+    match /pushSent/{id} { allow read, write: if false; }
+    match /pushDay/{id} { allow read, write: if false; }
+    match /pushStats/{day} { allow read: if isAdmin(); allow write: if false; }
     match /adminLogs/{id} {
       // V5.0: Audit Log – Super Admin / Operations; Support / Analyst chỉ khi được cấp quyền "audit"
       allow read: if adminRoleIn(['super', 'ops']) || (adminRoleIn(['support', 'analyst']) && granted('audit'));
@@ -239,6 +243,14 @@ service cloud.firestore {
 
       match /personal/{id} {
         allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+      // ONTA Connect: thiết bị nhận thông báo đẩy của chính mình (máy chủ đọc bằng khoá dịch vụ)
+      match /push/{id} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['endpoint', 'keys', 'ua', 'createdAt'])
+          && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.*')
+          && request.resource.data.endpoint.size() < 1000;
       }
       // Sổ học tập cá nhân: GPA, kỳ thi, ghi chú, flashcard, chỉ chủ tài khoản đọc và ghi
       match /notebook/{id} {

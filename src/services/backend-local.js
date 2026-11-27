@@ -7,6 +7,7 @@ import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf, billingWorkspaceId } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
+import { eventFor, shouldSend, vnDay } from "../lib/push.js";
 import { decideJoin } from "../lib/joinGate.js";
 import { deriveEvents, SCHEMA_VERSION } from "../lib/bizMetrics.js";
 import { can, roleOf, checkRoleChange, ROLES } from "../lib/adminRoles.js";
@@ -222,6 +223,25 @@ export const backend = {
   async saveNotebook(userId, data) { (db.notebook ||= {})[userId] = clone(data); persist(); },
   watchPreferences(userId, cb) { return subscribe(() => clone(db.users[userId]?.preferences || {}), cb); },
   async callNudgeServer() { throw new Error("Chế độ demo không có máy chủ nhắc việc – thử trên bản chạy thật."); },
+  // ---------- ONTA Connect (demo): lưu thiết bị; sự kiện chạy đúng logic máy chủ, ghi vào "hộp thư đi" thay vì gửi thật ----------
+  async savePushDevice(userId, id, sub) { ((db.pushDevices ||= {})[userId] ||= {})[id] = { endpoint: sub.endpoint, ua: navigator.userAgent.slice(0, 160), createdAt: nowIso() }; persist(); },
+  async removePushDevice(userId, id) { if (db.pushDevices?.[userId]) delete db.pushDevices[userId][id]; persist(); },
+  watchPushDevices(userId, cb) { return subscribe(() => Object.entries(db.pushDevices?.[userId] || {}).map(([id, d]) => ({ id, ua: d.ua, createdAt: d.createdAt })), cb); },
+  async pushTest() { return { ok: false, demo: true, reason: "Bản demo không có máy chủ gửi thông báo" }; },
+  async pushPing(type, pid, tid) {
+    const project = db.projects[pid] ? { ...db.projects[pid], id: pid } : null;
+    const task = db.tasks[pid]?.[tid] ? { ...db.tasks[pid][tid], id: tid } : null;
+    const ev = eventFor({ ping: type, project, task, callerId: currentUser()?.id });
+    db.pushSent ||= {}; db.pushOutbox ||= [];
+    const day = vnDay();
+    const today = db.pushOutbox.filter(x => x.ok && x.to === ev.to && x.day === day).length;
+    const v = ev.skip ? { ok: false, reason: ev.skip } : shouldSend({ ev, prefs: db.users[ev.to]?.preferences || {}, devices: Object.keys(db.pushDevices?.[ev.to] || {}).length, sent: new Set(db.pushSent[ev.to] || []), today });
+    if (v.ok) (db.pushSent[ev.to] ||= []).push(ev.key);
+    db.pushOutbox.push({ day, at: nowIso(), ping: type, to: ev.to || "", type: ev.type || "", title: ev.title || "", body: ev.body || "", url: ev.url || "", ok: v.ok, reason: v.reason || "" });
+    if (db.pushOutbox.length > 200) db.pushOutbox.splice(0, db.pushOutbox.length - 200);
+    persist();
+    return v;
+  },
   async savePreferences(userId, prefs) {
     if (!db.users[userId]) return;
     db.users[userId].preferences = { ...(db.users[userId].preferences || {}), ...prefs };

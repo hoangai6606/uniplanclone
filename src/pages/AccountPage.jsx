@@ -6,6 +6,7 @@ import { Mark } from "../components/Brand.jsx";
 import { Face } from "../spaces/shared.jsx";
 import { getSpace } from "../lib/spaces.js";
 import { BillingSection } from "../components/BillingBits.jsx";
+import NotifySettings from "../components/NotifySettings.jsx";
 
 function PwInput({ id, label, value, onChange, show, auto, error }) {
   return (
@@ -90,57 +91,8 @@ function Security({ email }) {
   );
 }
 
-// Email nhắc việc mỗi sáng: bật mặc định, mỗi người tự tắt được
-function Notifications() {
-  const { backend, user, notify } = useApp();
-  const [prefs, setPrefs] = useState(null);
-  useEffect(() => backend.watchPreferences?.(user.id, setPrefs), [backend, user.id]);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [err, setErr] = useState("");
-  const on = prefs?.emailNudges !== false;
-  const inbox = prefs?.notifyEmail || user.email;
-  const toggle = async () => {
-    await backend.savePreferences(user.id, { emailNudges: !on });
-    notify(on ? "Đã tắt email nhắc việc." : "Đã bật email nhắc việc mỗi sáng.", "success");
-  };
-  const saveInbox = async e => {
-    e.preventDefault();
-    const v = draft.trim().toLowerCase();
-    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { setErr("Email chưa đúng dạng, ví dụ: ten.mssv@vanlanguni.vn"); return; }
-    // Để trống hoặc trùng email đăng nhập → quay về gửi vào email đăng nhập
-    await backend.savePreferences(user.id, { notifyEmail: v && v !== user.email.toLowerCase() ? v : null });
-    setEditing(false);
-    notify(`Từ mai, email nhắc việc gửi tới ${v || user.email}.`, "success");
-  };
-  return (
-    <section className="ac-card">
-      <div className="ac-sec-h">Thông báo</div>
-      <div className="ac-row">
-        <span><b>Email nhắc việc mỗi sáng</b><small>Khi bạn có việc trễ, sắp hạn chưa nộp hoặc lâu chưa cập nhật, ONTA gửi email lúc 8:00. Nhóm trưởng nhận thêm bản tóm tắt tình hình nhóm.</small></span>
-        <button className={`ac-switch ${on ? "on" : ""}`} role="switch" aria-checked={on} disabled={prefs === null} onClick={toggle}><i /></button>
-      </div>
-      {on && (editing ? (
-        <form className="ac-pwform" onSubmit={saveInbox} noValidate>
-          <div className="ac-field">
-            <label htmlFor="ac-inbox">Email nhận nhắc việc</label>
-            <input id="ac-inbox" type="email" autoComplete="email" placeholder={user.email} value={draft} onChange={e => { setDraft(e.target.value); setErr(""); }} className={err ? "bad" : ""} />
-            {err ? <small className="ac-err">{err}</small> : <small className="ac-sub">Có thể dùng email trường (Outlook). Để trống để nhận ở {user.email}.</small>}
-          </div>
-          <div className="ac-actions">
-            <button type="button" className="ac-btn ghost" onClick={() => setEditing(false)}>Huỷ</button>
-            <button className="ac-btn primary">Lưu</button>
-          </div>
-        </form>
-      ) : (
-        <div className="ac-row">
-          <span><b>Gửi tới</b><small>{inbox}{prefs?.notifyEmail ? " (email nhận riêng)" : " (email đăng nhập)"}</small></span>
-          <button className="ac-btn ghost sm" disabled={prefs === null} onClick={() => { setDraft(prefs?.notifyEmail || ""); setErr(""); setEditing(true); }}>Đổi</button>
-        </div>
-      ))}
-    </section>
-  );
-}
+// Thông báo: kênh nhận, loại tin, chống làm phiền (src/components/NotifySettings.jsx)
+const Notifications = NotifySettings;
 
 export default function AccountPage() {
   const { user } = useApp();

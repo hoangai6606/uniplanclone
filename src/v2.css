@@ -1320,3 +1320,38 @@ html, body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-x pa
 .fb-form textarea { padding: 8px 10px; border: 1px solid #d6dae5; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
 .fb-form small { color: #64748b; font-size: 12px; }
 .mt-banner { position: fixed; top: 0; left: 50%; z-index: 120; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(720px, calc(100% - 24px)); padding: 9px 14px; color: #78350f; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 0 0 12px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.08); } .mt-banner button { border: 0; background: none; font-size: 18px; color: inherit; cursor: pointer; }
+
+/* ===== Cài đặt › Thông báo (ONTA Connect) ===== */
+.nt-lead { margin: -4px 0 2px; color: #64748b; font-size: 13.5px; line-height: 1.5; }
+.nt-ch { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #eef0f5; }
+.nt-ch:first-of-type { border-top: 0; padding-top: 4px; }
+.nt-ic { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.nt-ic svg { width: 21px; height: 21px; }
+.nt-ic.push { color: #4f46e5; background: #eef0ff; } .nt-ic.zalo { color: #0068ff; background: #e6f0ff; } .nt-ic.mail { color: #0f766e; background: #e6f7f4; }
+.nt-ic.sm { width: 32px; height: 32px; border-radius: 10px; } .nt-ic.sm svg { width: 17px; height: 17px; } .nt-ic.moon { color: #6d28d9; background: #f1eaff; }
+.nt-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.nt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nt-row b, .nt-row small { display: block; } .nt-row small { margin-top: 2px; color: #64748b; font-size: 13px; line-height: 1.5; }
+.nt-row.sub small { margin: 0; } .nt-inline { display: inline !important; color: #0f172a; }
+.nt-flex { display: flex; align-items: center; gap: 10px; }
+.nt-chip { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; font-style: normal; white-space: nowrap; }
+.nt-chip.on { color: #166534; background: #dcfce7; } .nt-chip.off { color: #475569; background: #eef0f5; } .nt-chip.bad { color: #b91c1c; background: #fee2e2; }
+.nt-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-hint { margin: 0; padding: 10px 12px; color: #92400e; background: #fffbeb; border-radius: 10px; font-size: 13px; line-height: 1.55; }
+.nt-devs { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.nt-devs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: #f8fafc; border-radius: 10px; font-size: 13.5px; font-weight: 700; }
+.nt-devs small { display: block; color: #64748b; font-size: 12px; font-weight: 500; }
+.nt-x { padding: 6px 10px; color: #b91c1c; font-size: 12.5px; font-weight: 800; border-radius: 8px; }
+.nt-types { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.nt-type { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 0; text-align: left; border-top: 1px solid #eef0f5; }
+.nt-types li:first-child .nt-type { border-top: 0; }
+.nt-type b, .nt-type small { display: block; } .nt-type b { font-size: 14.5px; } .nt-type small { margin-top: 2px; color: #64748b; font-size: 12.5px; line-height: 1.45; }
+.nt-type i { flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px; color: white; font-style: normal; font-weight: 900; font-size: 14px; border: 2px solid #cbd5e1; border-radius: 50%; }
+.nt-type.on i { background: #4f46e5; border-color: #4f46e5; }
+.nt-rules { margin: 4px 0 0; padding: 12px 14px 12px 30px; color: #475569; background: #f8fafc; border-radius: 12px; font-size: 13px; line-height: 1.6; }
+.nt-type { background: none; border-radius: 0; }
+@media (max-width: 560px) {
+  .nt-ch .nt-row:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .nt-ch .nt-row:first-child .ac-switch { align-self: flex-start; }
+  .ac-card .nt-row > span { min-width: 0; }
+}

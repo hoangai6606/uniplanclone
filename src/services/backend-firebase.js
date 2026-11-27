@@ -45,6 +45,16 @@ import { untilMsOf, billingWorkspaceId } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
 import { JOIN_ERR } from "../lib/joinGate.js";
 
+// ONTA Connect: gọi máy chủ thông báo đẩy (Vercel) kèm ID token
+async function callPush(body) {
+  const token = await auth.currentUser?.getIdToken();
+  const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  let j = {};
+  try { j = await r.json(); } catch { /* không phải JSON */ }
+  if (!r.ok) throw Object.assign(new Error(j.error || `Máy chủ trả lỗi ${r.status}`), { status: r.status });
+  return j;
+}
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 auth.languageCode = "vi"; // email đặt lại mật khẩu / xác minh gửi bằng tiếng Việt
@@ -159,6 +169,17 @@ export const backend = {
   watchPreferences(userId, cb) {
     return onSnapshot(doc(fs, "users", userId), snap => cb(snap.data()?.preferences || {}), () => cb({}));
   },
+  // ---------- ONTA Connect: thiết bị nhận thông báo đẩy (users/{uid}/push/{id}) ----------
+  async savePushDevice(userId, id, sub) {
+    await guard(setDoc(doc(fs, "users", userId, "push", id), { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ua: navigator.userAgent.slice(0, 160), createdAt: nowIso() }));
+  },
+  async removePushDevice(userId, id) { await guard(deleteDoc(doc(fs, "users", userId, "push", id))); },
+  watchPushDevices(userId, cb) {
+    return onSnapshot(collection(fs, "users", userId, "push"), s => cb(s.docs.map(d => ({ id: d.id, ua: d.data().ua || "", createdAt: d.data().createdAt || "" }))), () => cb([]));
+  },
+  async pushTest() { return callPush({ mode: "test" }); },
+  /** Báo máy chủ có sự kiện – máy chủ tự kiểm tra rồi mới gửi. Không chặn người dùng nếu lỗi. */
+  async pushPing(type, pid, tid) { try { return await callPush({ mode: "ping", type, pid, tid }); } catch { return null; } },
   // Gọi máy chủ nhắc việc (Vercel) kèm ID token để máy chủ xác minh quyền admin
   async callNudgeServer(mode, params = {}) {
     const token = await auth.currentUser?.getIdToken();

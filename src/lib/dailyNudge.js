@@ -14,7 +14,7 @@ const reasonOf = i => i.overdue ? `trễ ${i.overdue} ngày`
  * @param {{ projects: object[], tasksByProject: Record<string, object[]>, users: Record<string, {name?, email?, preferences?}>, today: string, appUrl: string }} input
  * @returns {{ members: Array<{uid, to, name, items}>, leaders: Array<{uid, to, name, groups}> }}
  */
-export function planDailyEmails({ projects, tasksByProject, users, today, appUrl }) {
+export function planDailyEmails({ projects, tasksByProject, users, today, appUrl, everyone = false }) {
   const byMember = {};
   const byLeader = {};
   for (const p of projects) {
@@ -49,10 +49,11 @@ export function planDailyEmails({ projects, tasksByProject, users, today, appUrl
   }
   // Gửi tới email nhận nhắc riêng (vd. email trường Outlook) nếu người dùng đã đặt, không thì email đăng nhập
   const inbox = uid => users[uid]?.preferences?.notifyEmail || users[uid]?.email;
-  const wants = uid => inbox(uid) && users[uid]?.preferences?.emailNudges !== false;
+  // everyone: lấy cả người không nhận email (dùng cho thông báo đẩy lúc 8:00)
+  const wants = uid => everyone ? Boolean(users[uid]) : inbox(uid) && users[uid]?.preferences?.emailNudges !== false;
   return {
-    members: Object.entries(byMember).filter(([uid]) => wants(uid)).map(([uid, items]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email, items })),
-    leaders: Object.entries(byLeader).filter(([uid]) => wants(uid)).map(([uid, groups]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email, groups }))
+    members: Object.entries(byMember).filter(([uid]) => wants(uid)).map(([uid, items]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email || "", items })),
+    leaders: Object.entries(byLeader).filter(([uid]) => wants(uid)).map(([uid, groups]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email || "", groups }))
   };
 }
 

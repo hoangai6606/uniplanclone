@@ -8,7 +8,7 @@ export const SETTINGS_DEFAULTS = {
   locale: { lang: "vi", tz: "Asia/Ho_Chi_Minh", dateFormat: "dd/mm/yyyy" },
   signup: { open: true, education: true, work: true, family: true, methods: ["email"] },
   auth: { sendVerify: false, idleDays: 0 },
-  notify: { email: true, banner: true },
+  notify: { email: true, push: true, banner: true },
   maintenance: { on: false, message: "", blockSignup: false, until: "" },
   data: { tracking: true, retentionDays: 180, excludeInternalDefault: true },
   security: { adminIdleMinutes: 0 },

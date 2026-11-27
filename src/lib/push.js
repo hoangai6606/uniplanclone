@@ -1,0 +1,121 @@
+// ONTA Connect – Smart Reminder: quyết định sự kiện nào đủ điều kiện gửi thông báo đẩy (Web Push), gửi cho ai, khi nào.
+// Hàm thuần, dùng chung cho máy chủ (api/push.js, api/daily-nudges.js), bản demo và kiểm thử.
+// Nguyên tắc chống làm phiền:
+//   - Nội dung chỉ lấy từ dữ liệu thật của việc trên máy chủ, không nhận chữ tuỳ ý từ trình duyệt.
+//   - Mỗi sự kiện gửi đúng 1 lần (khoá chống trùng), không báo cho chính người vừa thao tác.
+//   - Không nhắc việc đã xong / đã tạm gác; không nhắc người không còn trong nhóm.
+//   - Người nhận tự chọn loại tin; giờ yên lặng 22:00–07:00 (trừ khẩn cấp nếu người dùng cho phép); tối đa 10 tin / ngày.
+
+export const PUSH_TYPES = [
+  { id: "assigned", label: "Được giao nhiệm vụ mới", sub: "Khi có người giao việc hoặc bàn giao việc cho bạn", def: true },
+  { id: "due", label: "Công việc sắp đến hạn", sub: "Lúc 8:00 nếu bạn có việc trễ, sắp hạn chưa nộp", def: true },
+  { id: "review", label: "Bàn giao và phê duyệt", sub: "Có bài chờ bạn duyệt, bài của bạn được duyệt / cần sửa, có đề nghị tiếp nhận việc", def: true },
+  { id: "urgent", label: "Yêu cầu hỗ trợ khẩn cấp", sub: "Thành viên báo gặp khó khăn (Cứu tiến độ)", def: true },
+  { id: "digest", label: "Tổng hợp công việc hằng ngày", sub: "Nhóm trưởng: tóm tắt tình hình nhóm lúc 8:00", def: false }
+];
+export const DAILY_CAP = 10;
+export const QUIET_FROM = 22;
+export const QUIET_TO = 7;
+/** Loại sự kiện tức thời trình duyệt được phép báo cho máy chủ kiểm tra. */
+export const PING_TYPES = ["assigned", "submitted", "reviewed", "rescue", "handover_offer"];
+
+const pushPrefs = prefs => prefs?.push || {};
+/** Người dùng có muốn nhận loại tin này không (mặc định theo PUSH_TYPES). */
+export function wantsType(prefs, type) {
+  const v = pushPrefs(prefs)[type];
+  return typeof v === "boolean" ? v : Boolean(PUSH_TYPES.find(t => t.id === type)?.def);
+}
+/** Giờ theo Việt Nam (0–23). */
+export const vnHour = (now = Date.now()) => new Date(now + 7 * 3600000).getUTCHours();
+export const vnDay = (now = Date.now()) => new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+/** Đang trong giờ yên lặng (mặc định bật). */
+export function inQuiet(prefs, now = Date.now()) {
+  if (pushPrefs(prefs).quiet === false) return false;
+  const h = vnHour(now);
+  return h >= QUIET_FROM || h < QUIET_TO;
+}
+
+const dm = d => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
+const nameOf = (project, id) => project?.members?.[id]?.name || "Một thành viên";
+const isMember = (project, id) => Boolean(id) && (project?.memberIds || Object.keys(project?.members || {})).includes(id);
+const last = a => (Array.isArray(a) && a.length ? a[a.length - 1] : null);
+export const taskPath = (pid, tid, tab = "tasks") => `/#/projects/${pid}?tab=${tab}&task=${tid}`;
+
+/**
+ * Từ trạng thái hiện tại của việc, dựng thông báo cho một sự kiện tức thời.
+ * Trả về { to, type, key, title, body, url } hoặc { skip: lý do }.
+ */
+export function eventFor({ ping, project, task, callerId }) {
+  if (!project || !task) return { skip: "Không tìm thấy việc" };
+  if (project.dissolvedAt) return { skip: "Nhóm đã giải tán" };
+  if (!isMember(project, callerId)) return { skip: "Người gọi không thuộc nhóm" };
+  const pid = project.id, tid = task.id, t = `“${task.title}”`;
+  const base = { url: taskPath(pid, tid), tag: `onta-${tid}` };
+  let ev;
+  if (ping === "assigned") {
+    const to = task.assigneeId;
+    if (!to || to === "all") return { skip: "Việc chưa giao cho một người" };
+    if (task.status === "approved" || task.deferred) return { skip: "Việc đã xong hoặc tạm gác" };
+    ev = { to, type: "assigned", key: `asg:${tid}:${to}`, title: "Bạn được giao việc mới", body: `${nameOf(project, callerId)} giao cho bạn ${t}${task.dueDate ? ` · hạn ${dm(task.dueDate)}` : ""} · ${project.name}` };
+  } else if (ping === "submitted") {
+    const h = last(task.handoffs);
+    if (task.status !== "submitted" || !h || h.draft) return { skip: "Việc chưa nộp" };
+    ev = { to: project.leaderId, type: "review", key: `sub:${tid}:${(task.handoffs || []).length}`, title: "Có bài chờ bạn duyệt", body: `${nameOf(project, h.by || task.assigneeId)} đã nộp ${t} · ${project.name}` };
+  } else if (ping === "reviewed") {
+    const r = last(task.reviews);
+    if (!r || !["approved", "changes"].includes(task.status)) return { skip: "Việc chưa được duyệt" };
+    if (task.assigneeId === "all") return { skip: "Việc chung cả nhóm" };
+    ev = r.decision === "approved"
+      ? { to: task.assigneeId, type: "review", key: `rev:${tid}:${task.reviews.length}`, title: "Bài của bạn đã được duyệt", body: `${t} đã đạt · ${project.name}` }
+      : { to: task.assigneeId, type: "review", key: `rev:${tid}:${task.reviews.length}`, title: "Bài của bạn cần sửa", body: `${t}${r.comment ? `: ${String(r.comment).slice(0, 90)}` : ""} · ${project.name}` };
+  } else if (ping === "rescue") {
+    const rs = task.rescue;
+    if (!rs?.state || rs.state === "resolved") return { skip: "Không có hồ sơ cứu đang mở" };
+    if (task.status === "approved") return { skip: "Việc đã xong" };
+    ev = { to: project.leaderId, type: "urgent", key: `res:${tid}:${rs.caseNo || rs.openedAt || ""}`, title: "Thành viên cần hỗ trợ", body: `${nameOf(project, task.assigneeId)} báo gặp khó khăn ở ${t} · ${project.name}`, url: taskPath(pid, tid, "rescue") };
+  } else if (ping === "handover_offer") {
+    const pr = task.rescue?.proposal;
+    if (task.rescue?.state !== "handover_wait" || !pr?.to) return { skip: "Không có đề nghị tiếp nhận" };
+    ev = { to: pr.to, type: "review", key: `hvo:${tid}:${pr.at}`, title: "Đề nghị bạn tiếp nhận việc", body: `${nameOf(project, pr.by)} đề nghị bạn tiếp nhận ${t} · ${project.name}` };
+  } else return { skip: "Loại sự kiện không hỗ trợ" };
+  if (!isMember(project, ev.to)) return { skip: "Người nhận không còn trong nhóm" };
+  if (ev.to === callerId) return { skip: "Không báo cho chính người thao tác" };
+  return { ...base, ...ev };
+}
+
+/**
+ * Có gửi không: theo lựa chọn, thiết bị, chống trùng, giờ yên lặng, hạn mức ngày.
+ * sent: Set khoá đã gửi; today: số tin đã gửi hôm nay cho người này.
+ */
+export function shouldSend({ ev, prefs, devices = 0, sent = new Set(), today = 0, now = Date.now() }) {
+  if (!ev || ev.skip) return { ok: false, reason: ev?.skip || "Không có sự kiện" };
+  if (pushPrefs(prefs).enabled === false) return { ok: false, reason: "Người nhận đã tắt thông báo đẩy" };
+  if (!devices) return { ok: false, reason: "Người nhận chưa bật thông báo trên thiết bị nào" };
+  if (!wantsType(prefs, ev.type)) return { ok: false, reason: "Người nhận đã tắt loại tin này" };
+  if (sent.has(ev.key)) return { ok: false, reason: "Đã gửi sự kiện này" };
+  if (inQuiet(prefs, now) && !(ev.type === "urgent" && pushPrefs(prefs).urgentQuiet)) return { ok: false, reason: "Giờ yên lặng" };
+  if (today >= DAILY_CAP) return { ok: false, reason: `Đã đủ ${DAILY_CAP} thông báo hôm nay` };
+  return { ok: true };
+}
+
+/** Tin nhắc 8:00 cho thành viên (từ danh sách việc của email nhắc việc). items: [{ title, projectName, reason, projectId, taskId }] */
+export function dailyMemberPush(items, day) {
+  if (!items?.length) return null;
+  const first = items[0];
+  return {
+    type: "due", key: `due:${day}`, tag: `onta-due-${day}`,
+    title: items.length === 1 ? "1 việc cần bạn chú ý hôm nay" : `${items.length} việc cần bạn chú ý hôm nay`,
+    body: `${first.title} – ${first.reason}${first.projectName ? ` · ${first.projectName}` : ""}${items.length > 1 ? ` (+${items.length - 1} việc khác)` : ""}`,
+    url: first.projectId && first.taskId ? taskPath(first.projectId, first.taskId) : "/#/tasks"
+  };
+}
+/** Tóm tắt 8:00 cho nhóm trưởng. groups: [{ name, lines? / late?, ... }] – chỉ cần tên và số dòng cần chú ý. */
+export function dailyLeaderPush(groups, day) {
+  if (!groups?.length) return null;
+  return {
+    type: "digest", key: `dig:${day}`, tag: `onta-dig-${day}`,
+    title: "Tóm tắt nhóm hôm nay",
+    body: groups.slice(0, 3).map(g => `${g.name}${g.note ? `: ${g.note}` : ""}`).join(" · ") + (groups.length > 3 ? ` (+${groups.length - 3} nhóm)` : ""),
+    url: "/#/projects"
+  };
+}

@@ -14,6 +14,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { planDailyEmails, memberEmail, leaderEmail, defaultIntro, dissolveEmail } from "../src/lib/dailyNudge.js";
 import { expiredGroups } from "../src/lib/dissolve.js";
 import { OWNER_UIDS } from "../src/lib/plans.js";
+import { dailyMemberPush, dailyLeaderPush } from "../src/lib/push.js";
+import { pushReady, pushTo } from "./_pushsend.js";
 
 const REQUIRED = ["FIREBASE_SERVICE_ACCOUNT", "GMAIL_USER", "GMAIL_APP_PASSWORD"];
 const MAX_EMAILS = 200;
@@ -137,9 +139,10 @@ export default async function handler(req, res) {
     for (const [name, load] of [["firebase", () => import("firebase-admin/firestore")], ["email", () => import("nodemailer")]]) {
       try { await load(); libs[name] = true; } catch (e) { libs[name] = e?.message || false; }
     }
-    return res.status(200).json({ configured: !missing.length, missing, ai: Boolean(process.env.ANTHROPIC_API_KEY), cron: Boolean(process.env.CRON_SECRET), webKey: Boolean(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY), libs });
+    return res.status(200).json({ configured: !missing.length, missing, push: pushReady(), ai: Boolean(process.env.ANTHROPIC_API_KEY), cron: Boolean(process.env.CRON_SECRET), webKey: Boolean(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY), libs });
   }
-  if (missing.length) return res.status(503).json({ error: "Máy chủ nhắc việc chưa được cấu hình", missing });
+  // Lịch 8:00 vẫn chạy (dọn nhóm giải tán, thông báo đẩy) khi email chưa cấu hình
+  if (missing.length && !isCron) return res.status(503).json({ error: "Máy chủ nhắc việc chưa được cấu hình", missing });
 
   const appUrl = process.env.APP_URL || "https://onta-app.vercel.app";
   const today = todayVN();
@@ -150,18 +153,28 @@ export default async function handler(req, res) {
       const data = await loadData(db);
       const expired = expiredGroups(data.projects);
       for (const p of expired) await purgeGroup(db, p);
-      // Admin → Cài đặt → Xác thực & tích hợp: tắt email toàn hệ thống thì lịch 8:00 không gửi thư nào (vẫn dọn nhóm giải tán)
       const appCfg = (await db.collection("config").doc("app").get()).data() || {};
+      // Thông báo đẩy 8:00 (ai đã bật trên thiết bị). Người nhận được đẩy thì không gửi thêm email cùng nội dung.
+      const pushed = pushReady() && appCfg.notify?.push !== false ? await dailyPush(db, data, today, appUrl) : { members: new Set(), leaders: new Set(), sent: 0 };
+      if (missing.length) {
+        await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${pushed.sent} thông báo đẩy`, action: "daily_nudges", detail: `Nhắc việc ${today}: email chưa cấu hình – gửi ${pushed.sent} thông báo đẩy`, at: new Date().toISOString() });
+        return res.status(200).json({ mode: "send", today, purged: expired.length, sent: 0, pushed: pushed.sent });
+      }
+      // Admin → Cài đặt → Xác thực & tích hợp: tắt email toàn hệ thống thì lịch 8:00 không gửi thư nào (vẫn dọn nhóm giải tán)
       if (appCfg.notify?.email === false) {
         await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: "0 email", action: "daily_nudges", detail: `Nhắc việc ${today}: KHÔNG gửi – email đang tắt trong Cài đặt hệ thống`, at: new Date().toISOString() });
         return res.status(200).json({ mode: "send", today, disabled: true, purged: expired.length, sent: 0 });
       }
       data.projects =data.projects.filter(p => p.emailNudges !== false && !p.dissolvedAt);
       const plan = await prepare(data, today, appUrl);
+      // Không gửi cùng một lời nhắc qua 2 kênh: đã nhận thông báo đẩy thì bỏ email (trừ khi người dùng chọn nhận cả email)
+      const alsoEmail = uid => data.users[uid]?.preferences?.push?.alsoEmail === true;
+      plan.members = plan.members.filter(m => !pushed.members.has(m.uid) || alsoEmail(m.uid));
+      plan.leaders = plan.leaders.filter(l => !pushed.leaders.has(l.uid) || alsoEmail(l.uid));
       const emails = await buildEmails(plan, today, appUrl);
       const r = await deliver(db, emails, today, appUrl, { by: "onta-bot", byName: "ONTA (tự động)" });
-      await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${r.sent} email`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${r.sent}/${emails.length} email, bỏ qua ${plan.skipped} địa chỉ không nhận được thư`, at: new Date().toISOString() });
-      return res.status(200).json({ mode: "send", today, skipped: plan.skipped, purged: expired.length, ...r });
+      await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${r.sent} email · ${pushed.sent} đẩy`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${r.sent}/${emails.length} email, ${pushed.sent} thông báo đẩy, bỏ qua ${plan.skipped} địa chỉ không nhận được thư`, at: new Date().toISOString() });
+      return res.status(200).json({ mode: "send", today, skipped: plan.skipped, purged: expired.length, pushed: pushed.sent, ...r });
     }
 
     const me = await userFromToken((req.headers.authorization || "").replace(/^Bearer\s+/i, ""));
@@ -243,6 +256,24 @@ async function purgeGroup(db, p) {
     ...(p.memberIds || []).map(u => db.collection("users").doc(u).collection("study").doc(p.id).delete())
   ]);
   await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: p.id, targetEmail: p.name, action: "group_purged", detail: `Đã xoá sạch nhóm giải tán "${p.name}"`, at: new Date().toISOString() });
+}
+
+// Thông báo đẩy lúc 8:00: chỉ người đã bật trên ít nhất một thiết bị (preferences.push.enabled)
+async function dailyPush(db, data, today, appUrl) {
+  const fv = (await import("firebase-admin/firestore")).FieldValue;
+  const on = uid => data.users[uid]?.preferences?.push?.enabled === true;
+  const plan = planDailyEmails({ ...data, projects: data.projects.filter(p => !p.dissolvedAt), today, appUrl, everyone: true });
+  const out = { members: new Set(), leaders: new Set(), sent: 0 };
+  for (const m of plan.members.filter(x => on(x.uid))) {
+    const ev = dailyMemberPush(m.items, today);
+    if (ev && (await pushTo(db, fv, { ...ev, to: m.uid }, data.users[m.uid].preferences)).ok) { out.members.add(m.uid); out.sent++; }
+  }
+  const note = g => [g.overdue ? `${g.overdue} việc trễ` : "", g.waitingReview ? `${g.waitingReview} bài chờ duyệt` : "", g.onTrack ? "" : "dự kiến trễ hạn"].filter(Boolean).join(", ");
+  for (const l of plan.leaders.filter(x => on(x.uid))) {
+    const ev = dailyLeaderPush(l.groups.map(g => ({ name: g.projectName, note: note(g) })), today);
+    if (ev && (await pushTo(db, fv, { ...ev, to: l.uid }, data.users[l.uid].preferences)).ok) { out.leaders.add(l.uid); out.sent++; }
+  }
+  return out;
 }
 
 const mailer = () => nodemailer.createTransport({ service: "gmail", auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });

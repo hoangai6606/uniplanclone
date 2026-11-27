@@ -237,6 +237,8 @@ export function AppProvider({ children }) {
 
   const actions = useMemo(() => {
     if (!backend) return {};
+    // ONTA Connect: báo máy chủ có sự kiện; máy chủ tự đọc việc, kiểm tra điều kiện, chống trùng rồi mới gửi thông báo đẩy
+    const ping = (type, pid, tid) => { if (backend.pushPing && pid && tid) backend.pushPing(type, pid, tid); };
     // Rescue 2.0: việc đã có tiến độ chỉ đổi người khi người nhận đồng ý → đổi người = gửi đề xuất bàn giao
     const needsConsent = (task, patch) => patch.assigneeId !== undefined && patch.assigneeId !== task.assigneeId
       && task.assigneeId && task.assigneeId !== "all" && patch.assigneeId && patch.assigneeId !== "all" && task.status !== "approved"
@@ -246,6 +248,7 @@ export function AppProvider({ children }) {
       await run(() => backend.updateTask(project.id, task.id, patch), `Đã gửi đề xuất cho ${memberName(project, to)} – đổi người khi họ đồng ý`);
       log(project.id, `đề xuất ${memberName(project, to)} tiếp nhận "${task.title}"`);
       trackLate(project, task);
+      ping("handover_offer", project.id, task.id);
     };
     // Minh chứng tại một thời điểm (đọc bản nháp một lần): số chữ, số lần nộp, số nguồn, kết luận
     const evidenceSnap = (project, task) => new Promise(resolve => {
@@ -359,6 +362,7 @@ export function AppProvider({ children }) {
         jt("task_create", { space: "education" });
         log(project.id, `đã giao "${task.title}" cho ${memberName(project, task.assigneeId)}`);
         track(project.id, "task_assigned", { tid: id });
+        ping("assigned", project.id, id);
         return id;
       },
       updateTask: async (project, task, patch, logText, success = "Đã cập nhật công việc") => {
@@ -372,6 +376,7 @@ export function AppProvider({ children }) {
         await run(() => backend.updateTask(project.id, task.id, own ? { ...patch, lastUpdateAt: nowIso() } : patch), success);
         if (logText) log(project.id, logText);
         if ((patch.dueDate && patch.dueDate !== task.dueDate) || (patch.assigneeId && patch.assigneeId !== task.assigneeId)) trackLate(project, task);
+        if (patch.assigneeId && patch.assigneeId !== task.assigneeId) ping("assigned", project.id, task.id);
       },
       checkIn: async (project, task, { pct, eta, note }) => {
         const checkins = [...(task.checkins || []), { id: uid("c"), by: user.id, at: nowIso(), pct: Number(pct), eta: eta || "", note: note || "" }];
@@ -428,7 +433,7 @@ export function AppProvider({ children }) {
           ? RF.submitForVerify(task, user.id, nowS, await evidenceSnap(project, { ...task, handoffs, status: "submitted" })) : null;
         await run(() => backend.updateTask(project.id, task.id, { handoffs, status: "submitted", lastUpdateAt: nowS, ...(fixRescue || {}) }), `Đã nộp. Đang chờ ${memberName(project, project.leaderId)} duyệt.`);
         log(project.id, `đã bàn giao "${task.title}"`);
-        if (!draft) track(project.id, "handoff", { tid: task.id });
+        if (!draft) { track(project.id, "handoff", { tid: task.id }); ping("submitted", project.id, task.id); }
       },
       trashMaterial: async (project, material) => {
         const patch = moveToTrash(project, material.id, user.id);
@@ -500,6 +505,8 @@ export function AppProvider({ children }) {
         const ev = { open: "rescue_opened", cause: !task.rescue?.cause ? "rescue_opened" : null, support: "rescue_supported", answerPeer: args[0] ? "rescue_supported" : null, accept: "handover_accepted", newDate: "late_handled", propose: "late_handled" }[kind];
         if (ev === "late_handled") trackLate(project, task);
         else if (ev) track(project.id, ev, { tid: task.id });
+        if (kind === "open" || kind === "cause") ping("rescue", project.id, task.id);
+        if (kind === "propose") ping("handover_offer", project.id, task.id);
       },
       // ---------- Tài liệu chung (Free): nhóm trưởng tạo từ đề tài, mỗi phần là một việc ----------
       setupDoc: async (project, { title, template, rows, linkTaskIds = [] }) => {
@@ -550,6 +557,7 @@ export function AppProvider({ children }) {
         await run(() => backend.updateTask(project.id, task.id, { assigneeId: to, status: "doing", handover, handovers: [...(task.handovers || []), handover], nudges }), `Đã bàn giao cho ${name}`);
         log(project.id, `đã bàn giao cứu bài "${task.title}" từ ${from} sang ${name}`);
         trackLate(project, task);
+        ping("assigned", project.id, task.id);
       },
       // Rút bài chưa duyệt: giữ lịch sử nộp, ghi thêm một sự kiện rút
       withdrawHandoff: async (project, task) => {
@@ -590,6 +598,7 @@ export function AppProvider({ children }) {
         log(project.id, decision === "approved" ? `đã duyệt "${task.title}"` : `yêu cầu sửa "${task.title}"`);
         if (decision === "approved") track(project.id, "approved", { tid: task.id });
         if (decision === "changes") track(project.id, "changes_requested", { tid: task.id });
+        ping("reviewed", project.id, task.id);
       },
 
       // Đề tài & tài liệu (giảng viên / nhóm trưởng đăng, có thể gửi cùng lúc cho nhiều nhóm)
