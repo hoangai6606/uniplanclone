@@ -86,6 +86,12 @@ async function onWebhook(req, res) {
 export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
+      // ?check=1: đăng ký lại webhook và trả kết quả Zalo tự gọi thử về máy chủ (không lộ token/khoá)
+      if (req.query?.check && zaloReady()) {
+        const set = await zaloCall("setWebhook", { url: HOOK(), secret_token: zaloSecret() });
+        const info = await zaloCall("getWebhookInfo");
+        return res.status(200).json({ hook: HOOK(), set: set.ok ? set.result?.verification || true : zaloWhy(set), info: info.ok ? info.result : zaloWhy(info) });
+      }
       const st = process.env.FIREBASE_SERVICE_ACCOUNT ? await ensure() : { ready: false, reason: "Thiếu FIREBASE_SERVICE_ACCOUNT" };
       return res.status(200).json(st);
     }
