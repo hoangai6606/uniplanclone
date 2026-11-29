@@ -80,9 +80,8 @@ export default function MissionBoard({ project, tasks, role, fresh = false }) {
             return (
               <li key={p.id} className={open ? "open" : p.mine ? "mine" : ""}>
                 <span><b>{p.title}</b><small>{open ? "Chưa có người nhận" : p.mine ? "Phần của bạn" : `${p.by} đã nhận`}{p.dueDate ? ` · hạn ${dm(p.dueDate)}` : ""}</small></span>
-                {open ? (leader || !mineAny
-                  ? <button className="btn btn-soft btn-small" disabled={!!busy} onClick={() => claim(p)}>{busy === p.id ? "…" : leader ? "Tôi làm" : "Nhận phần này"}</button>
-                  : <em>Trống</em>)
+                {open
+                  ? <button className={`btn ${mineAny && !leader ? "btn-outline" : "btn-soft"} btn-small`} disabled={!!busy} onClick={() => claim(p)}>{busy === p.id ? "…" : leader ? "Tôi làm" : mineAny ? "Nhận thêm" : "Nhận phần này"}</button>
                   : <em className="ok">✓</em>}
               </li>
             );
@@ -96,7 +95,7 @@ export default function MissionBoard({ project, tasks, role, fresh = false }) {
           <button className="btn btn-outline btn-small" onClick={() => share("copy")}>Chép lời mời</button>
         </div>
       )}
-      {!leader && s.open > 0 && mineAny && <p className="mb-tip">Bạn đã có phần. Các phần còn trống chờ bạn khác nhận – nhóm trưởng sẽ điều phối nếu thiếu người.</p>}
+      {!leader && s.open > 0 && mineAny && <p className="mb-tip">Bạn đã có phần. Nhóm ít người thì nhận thêm phần còn trống – hoặc để bạn khác nhận.</p>}
     </section>
   );
 }

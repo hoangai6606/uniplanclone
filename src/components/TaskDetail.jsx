@@ -2,6 +2,7 @@ import { replyState, handoverPackage } from "../lib/nudges.js";
 import { useEffect, useRef, useState } from "react";
 import { inputBlock, dueStatus, BLOCK_CONFIRM, LEADER_DECISIONS } from "../lib/blocking.js";
 import RescuePanel from "./RescuePanel.jsx";
+import AckBar from "./AckBar.jsx";
 import { EvidenceBlock } from "./Evidence.jsx";
 import { HandoverSheet } from "./RescueCenter.jsx";
 import { FileLink } from "./FileLink.jsx";
@@ -179,6 +180,8 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
         <span><StatusBadge task={task} /><PriorityBadge priority={task.priority} /></span>
         <small>Phụ trách: <b>{ownerName}</b> · Hạn gốc {formatDate(task.dueDate)}{!isDone(task) ? ` (${due.text})` : ""}{due.chip && <span className={`chip chip-block ${due.tone}`}>{due.chip}</span>}</small>
       </div>
+
+      {role !== "teacher" && <AckBar project={project} task={task} />}
 
       <ol className="td-flow" aria-label="Quy trình làm bài">
         {FLOW_STEPS.map((s, i) => <li key={s} className={i < current || task.status === "approved" ? "done" : i === current ? "now" : ""}>{s}</li>)}

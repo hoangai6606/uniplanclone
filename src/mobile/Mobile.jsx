@@ -12,6 +12,7 @@ import { isDone, isOverdue, roleOf, memberName } from "../lib/task.js";
 import { rescueState } from "../lib/rescueFlow.js";
 import PushPrompt from "../components/PushPrompt.jsx";
 import QuickStart from "../components/QuickStart.jsx";
+import FocusCard from "../components/FocusCard.jsx";
 import { todayStr, addDays, daysUntil } from "../lib/date.js";
 import { pickNextTask } from "../lib/taskFlow.js";
 import { PRIORITY } from "../lib/constants.js";
@@ -207,6 +208,7 @@ export function MToday() {
       {head}
       <section className="m-hello"><h2>Chào {first}! 👋</h2><p>{line}</p></section>
       <PushPrompt />
+      <FocusCard mobile />
 
       {t ? (
         <section className="m-continue" aria-label="Tiếp tục làm">

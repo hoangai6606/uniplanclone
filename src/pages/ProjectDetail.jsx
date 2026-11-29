@@ -30,6 +30,8 @@ import { GroupOverview } from "../components/GroupOverview.jsx";
 import { useMemberReach, ReachChip, ReachSummary } from "../components/MemberReach.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
 import MissionBoard from "../components/MissionBoard.jsx";
+import { PulseLine } from "../components/FocusCard.jsx";
+import Milestone from "../components/Milestone.jsx";
 import { missionUrl } from "../lib/mission.js";
 import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
 
@@ -502,6 +504,8 @@ export default function ProjectDetail({ id }) {
       <div className="tab-panel">
         {tab === "overview" && (
           <>
+            {role !== "teacher" && <Milestone project={project} tasks={tasks} />}
+            {role !== "teacher" && <PulseLine project={project} tasks={tasks} />}
             <MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />
             {role === "leader" && <SetupCheck project={project} tasks={tasks} />}
             <GroupOverview project={project} tasks={tasks} role={role} onTab={goTab} />
@@ -553,7 +557,7 @@ export default function ProjectDetail({ id }) {
     ];
     return (
       <MProject project={project} tasks={tasks} role={role} current={current} goTab={goTab} menu={menu}>
-        {current === "list" ? <><MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
+        {current === "list" ? <>{role !== "teacher" && <Milestone project={project} tasks={tasks} />}{role !== "teacher" && <PulseLine project={project} tasks={tasks} />}<MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
       </MProject>
     );
   }

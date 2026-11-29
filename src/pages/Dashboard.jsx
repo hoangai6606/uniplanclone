@@ -17,6 +17,7 @@ import { useViewMode } from "../lib/viewMode.js";
 import { navigate } from "../lib/router.js";
 import TeacherPage from "./TeacherPage.jsx";
 import QuickStart from "../components/QuickStart.jsx";
+import FocusCard from "../components/FocusCard.jsx";
 import { PendingJoins } from "./Projects.jsx";
 import { useShareMission } from "../components/MissionBoard.jsx";
 
@@ -232,6 +233,7 @@ export default function Dashboard() {
           <p>{leader ? "Theo dõi nhóm, điều phối kịp thời và giữ tiến độ đúng hạn." : "Cùng ONTA giữ tiến độ và hoàn thành bài nhóm đúng hạn nhé!"}</p>
         </section>
 
+        <FocusCard />
         {leader && <LeaderAlerts leaderProjects={leaderProjects} />}
 
         <TodayAttention />

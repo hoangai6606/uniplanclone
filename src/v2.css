@@ -1509,3 +1509,46 @@ button.ms-part:hover:not(:disabled) { border-color: #9db8f5; }
 .mb-req span b, .mb-req span small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mb-req span small { color: var(--muted); font-size: 12.5px; }
 @media (max-width: 560px) { .mb-req { flex-wrap: wrap; } .mb-req span { flex-basis: 100%; } }
+
+/* ---------- One-tap check-in (xác nhận nhận việc) ---------- */
+.ack { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 14px; background: #eef4ff; border: 1px solid #cddcfb; border-radius: 14px; }
+.ack.compact { margin: 0; }
+.ack-t { flex: 1; min-width: 200px; }
+.ack-t b, .ack-t small { display: block; }
+.ack-t small { margin-top: 2px; color: var(--muted); font-size: 13px; }
+.ack-a { display: flex; gap: 8px; flex-wrap: wrap; }
+.ack-f { display: grid; gap: 6px; flex-basis: 100%; }
+.ack-f label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.ack-f input { padding: 9px 11px; font: inherit; font-size: 14.5px; border: 1px solid var(--border); border-radius: 10px; }
+.ack-seen { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; }
+.ack-seen.ok { color: var(--green); background: var(--green-soft); }
+.ack-seen.help { color: var(--yellow); background: var(--yellow-soft); }
+.ack-seen.wait { color: var(--muted); background: #f3f5fb; }
+@media (max-width: 560px) { .ack-a { width: 100%; } .ack-a .btn { flex: 1; } }
+
+/* ---------- Daily Focus + nhịp nhóm ---------- */
+.fc { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 16px; background: #fff; border: 1px solid #cddcfb; border-left: 4px solid var(--primary); border-radius: 16px; box-shadow: var(--shadow); }
+.fc.m { margin: 0 16px 14px; }
+.fc-ic { display: grid; flex: 0 0 auto; place-items: center; width: 40px; height: 40px; color: var(--primary); background: var(--primary-soft); border-radius: 12px; }
+.fc.k-approve .fc-ic, .fc.k-review .fc-ic { color: var(--violet); background: var(--violet-soft); }
+.fc.k-changes .fc-ic { color: var(--red); background: var(--red-soft); }
+.fc-b { flex: 1; min-width: 0; }
+.fc-b > small { display: block; color: var(--primary); font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.fc-b > b { display: block; margin-top: 2px; font-size: 15.5px; }
+.fc-b > span { display: block; color: var(--muted); font-size: 13.5px; }
+.fc-b .ack { margin-top: 6px; padding: 0; background: none; border: 0; }
+.fc-a { display: flex; gap: 8px; flex: 0 0 auto; }
+@media (max-width: 560px) { .fc { flex-wrap: wrap; } .fc-a { width: 100%; } .fc-a .btn { flex: 1; } .fc-ic { display: none; } }
+.pulse { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 0 0 14px; padding: 10px 14px; color: var(--muted); background: #fff; border: 1px solid var(--border); border-radius: 12px; font-size: 14px; }
+.pulse b { color: var(--text); }
+
+/* ---------- Team Milestone ---------- */
+.mst { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 16px; background: linear-gradient(90deg, #ecf8f1, #f4fbf7); border: 1px solid #bfe6cf; border-radius: 16px; animation: rise .25s ease both; }
+.mst-ic { font-size: 28px; line-height: 1; }
+.mst > div:nth-child(2) { flex: 1; min-width: 0; }
+.mst b, .mst span { display: block; }
+.mst b { font-size: 16px; color: #14532d; }
+.mst span { color: #3f6b52; font-size: 13.5px; }
+.mst-a { display: flex; gap: 8px; }
+@media (max-width: 560px) { .mst { flex-wrap: wrap; } .mst-a { width: 100%; } .mst-a .btn { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .mst { animation: none; } }

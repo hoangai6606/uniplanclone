@@ -339,6 +339,9 @@ export function AppProvider({ children }) {
         await run(() => backend.claimTask(project.id, task.id, user), `Bạn đã nhận "${task.title}"`);
         jt("part_claim", { space: "education" });
         log(project.id, `đã nhận phần "${task.title}"`);
+        // Mốc chung: phần cuối cùng vừa có người nhận → ghi vào lịch sử nhóm cho cả nhóm thấy
+        const rest = (tasksRef.current[project.id] || []).filter(t => t.id !== task.id && !t.final && !t.deferred && t.assigneeId !== "all");
+        if (rest.length && rest.every(t => t.assigneeId)) log(project.id, `🤝 cả nhóm đã nhận đủ ${rest.length + 1} phần`);
         ping("claimed", project.id, task.id);
       },
       // One-tap check-in: xác nhận việc được giao (Đã nhận / Cần hỗ trợ) – nhóm trưởng thấy ai đã xác nhận
@@ -393,7 +396,7 @@ export function AppProvider({ children }) {
 
       // Công việc
       createTask: async (project, task) => {
-        const id = await run(() => backend.createTask(project.id, task), "Đã giao việc");
+        const id = await run(() => backend.createTask(project.id, { ...task, createdBy: user.id, ...(task.assigneeId ? { assignedAt: nowIso() } : {}) }), task.assigneeId ? "Đã giao việc" : "Đã thêm phần – thành viên tự nhận qua link mời");
         jt("task_create", { space: "education" });
         log(project.id, `đã giao "${task.title}" cho ${memberName(project, task.assigneeId)}`);
         track(project.id, "task_assigned", { tid: id });
@@ -406,6 +409,8 @@ export function AppProvider({ children }) {
           if (Object.keys(rest).length) await run(() => backend.updateTask(project.id, task.id, rest));
           return proposeInstead(project, task, assigneeId);
         }
+        // Đổi người làm → người mới phải xác nhận lại (One-tap check-in)
+        if (patch.assigneeId !== undefined && patch.assigneeId !== task.assigneeId && !patch.ack) patch = { ...patch, ack: null, assignedAt: nowIso(), ...(patch.assigneeId !== task.claimedBy ? { claimedBy: "", claimedAt: "" } : {}) };
         // Người làm tự cập nhật → ghi nhận "có động tĩnh" để không bị tính là im lặng
         const own = isAssignedTo(task, user.id) && roleOf(project, user.id) !== "teacher";
         await run(() => backend.updateTask(project.id, task.id, own ? { ...patch, lastUpdateAt: nowIso() } : patch), success);
