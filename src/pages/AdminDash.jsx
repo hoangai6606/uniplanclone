@@ -225,6 +225,8 @@ export function Dashboard(p) {
                 <tr><td>Bàn giao đúng hạn</td><td>{bk.onTime.value == null ? "Chưa đủ dữ liệu" : pctS(bk.onTime.value, 0)}</td></tr>
                 <tr><td>Bàn giao được duyệt</td><td>{approvedN}{handed.length ? ` / ${handed.length}` : ""}</td></tr>
                 <tr><td>Rescue hoàn tất</td><td>{bk.rescue.of ? `${bk.rescue.value} / ${bk.rescue.of}` : "0"}</td></tr>
+                <tr title={bk.collab.def}><td><b>Nhóm phối hợp thật (7 ngày)</b> – ≥ 2 người cùng làm</td><td><b>{bk.collab.value}</b></td></tr>
+                <tr title={bk.groupActivated.def}><td>Nhóm đã kích hoạt (từng có ≥ 2 người cùng làm)</td><td>{bk.groupActivated.value}{groups.length ? ` / ${groups.length}` : ""}</td></tr>
                 <tr><td>North Star (nhóm có ít nhất 1 bàn giao được duyệt)</td><td>{bk.north.value ?? "—"}</td></tr>
               </tbody></table></div>
           </div>

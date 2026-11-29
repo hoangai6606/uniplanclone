@@ -1,4 +1,7 @@
 {
+  "rewrites": [
+    { "source": "/m/:code", "destination": "/api/mission?code=:code" }
+  ],
   "crons": [
     { "path": "/api/daily-nudges", "schedule": "0 1 * * *" }
   ]

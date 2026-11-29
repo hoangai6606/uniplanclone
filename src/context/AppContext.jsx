@@ -305,17 +305,18 @@ export function AppProvider({ children }) {
         log(project.id, "đã khôi phục nhóm");
         if (backend.mode === "firebase") backend.callNudgeServer("group", { projectId: project.id, action: "restored" }).catch(() => {});
       },
-      joinByCode: async code => {
+      joinByCode: async (code, part = "") => {
         let res;
-        try { res = await run(() => backend.joinByCode(user, code)); } catch (e) { jt("group_fail", { meta: "join", err: String(e?.code || e?.message || "error").slice(0, 60) }); throw e; }
+        try { res = await run(() => backend.joinByCode(user, code, part)); } catch (e) { jt("group_fail", { meta: "join", err: String(e?.code || e?.message || "error").slice(0, 60) }); throw e; }
         if (res.pending) {
           jt("group_join_request", { space: "education" });
+          backend.pushJoinRequest?.(res.projectId); // báo nhóm trưởng ngay để duyệt sớm
           savePending(user.id, [...myPending(user.id).filter(x => x.projectId !== res.projectId), { projectId: res.projectId, code: res.code, at: nowIso() }]);
           notify("Đã gửi yêu cầu vào nhóm. Khi nhóm trưởng đồng ý, nhóm sẽ tự hiện trong danh sách của bạn.", "success");
           return res;
         }
         jt("group_join", { space: "education" });
-        notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
+        if (!part) notify(`Đã tham gia "${res.name}" với vai trò ${res.role === "teacher" ? "Giảng viên" : "Thành viên"}`, "success");
         log(res.projectId, res.role === "teacher" ? "đã tham gia với vai trò giảng viên" : "đã tham gia nhóm");
         if (res.role !== "teacher") track(res.projectId, "member_joined");
         return res;
@@ -324,6 +325,40 @@ export function AppProvider({ children }) {
         await run(() => backend.approveJoin(project.id, req), `Đã cho ${req.name} vào nhóm`);
         log(project.id, `đã duyệt ${req.name} vào nhóm${req.role === "teacher" ? " (giảng viên)" : ""}`);
         if (req.role !== "teacher") track(project.id, "member_joined");
+        // Người xin vào đã chọn sẵn phần trên link mời → phần còn trống thì giao luôn (đúng lựa chọn của họ)
+        const t = req.part && (tasksRef.current[project.id] || []).find(x => x.id === req.part);
+        if (t && !t.assigneeId && !t.final) {
+          const at = nowIso();
+          await run(() => backend.updateTask(project.id, t.id, { assigneeId: req.uid, claimedBy: req.uid, claimedAt: at, ack: { state: "ok", by: req.uid, at, via: "claim" } })).catch(() => {});
+          log(project.id, `giao "${t.title}" cho ${req.name} (phần bạn ấy chọn khi xin vào nhóm)`);
+          ping("assigned", project.id, t.id);
+        }
+      },
+      // Mission Card: thành viên tự nhận phần còn trống
+      claimPart: async (project, task) => {
+        await run(() => backend.claimTask(project.id, task.id, user), `Bạn đã nhận "${task.title}"`);
+        jt("part_claim", { space: "education" });
+        log(project.id, `đã nhận phần "${task.title}"`);
+        ping("claimed", project.id, task.id);
+      },
+      // One-tap check-in: xác nhận việc được giao (Đã nhận / Cần hỗ trợ) – nhóm trưởng thấy ai đã xác nhận
+      ackTask: async (project, task, state, note = "") => {
+        const at = nowIso();
+        const patch = { ack: { state, by: user.id, at, ...(note ? { note: String(note).slice(0, 300) } : {}) }, lastUpdateAt: at };
+        if (state === "help") Object.assign(patch, { status: "help", helpNote: String(note || "Cần hỗ trợ để bắt đầu").slice(0, 300) });
+        await run(() => backend.updateTask(project.id, task.id, patch), state === "help" ? "Đã báo nhóm trưởng bạn cần hỗ trợ" : "Đã xác nhận nhận việc");
+        jt("task_ack", { space: "education", meta: state });
+        log(project.id, state === "help" ? `cần hỗ trợ để làm "${task.title}"${note ? `: ${note}` : ""}` : `đã xác nhận nhận "${task.title}"`);
+        if (state === "help") ping("rescue", project.id, task.id);
+      },
+      // "Không thể nhận": trả phần về chỗ trống kèm lý do → nhóm trưởng được báo, phần hiện lại trên link mời
+      returnTask: async (project, task, reason) => {
+        const at = nowIso();
+        const returns = [...(task.returns || []), { by: user.id, at, reason: String(reason || "").slice(0, 200) }];
+        await run(() => backend.updateTask(project.id, task.id, { assigneeId: "", claimedBy: "", claimedAt: "", ack: null, returns, status: "todo", lastUpdateAt: at }), "Đã trả lại – nhóm trưởng sẽ điều phối");
+        jt("task_ack", { space: "education", meta: "cant" });
+        log(project.id, `không nhận được "${task.title}"${reason ? `: ${reason}` : ""}`);
+        ping("returned", project.id, task.id);
       },
       rejectJoin: async (project, req) => {
         await run(() => backend.rejectJoin(project.id, req.uid), `Đã từ chối ${req.name}`);

@@ -71,7 +71,13 @@ test("Phản hồi #2: kiểm tra kế hoạch sau khi tạo nhóm – nêu vấ
     { id: "t3", title: "Tổng hợp", assigneeId: "a", dueDate: "2026-12-20", expectedOutput: "Bài" }
   ];
   const kinds = setupIssues(project, tasks).map(i => i.kind);
-  for (const k of ["unassigned", "no_output", "dep_order", "no_review_time"]) assert.ok(kinds.includes(k), k);
+  for (const k of ["no_output", "dep_order", "no_review_time"]) assert.ok(kinds.includes(k), k);
+  // Phần chưa giao = đang chờ thành viên tự nhận (Mission Card): còn xa hạn thì không báo lỗi; còn ≤ 3 ngày mà chưa ai nhận thì báo
+  assert.ok(!kinds.includes("unassigned"));
+  const soon = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  assert.ok(setupIssues(project, [...tasks, { id: "t4", title: "Kết luận", assigneeId: "", dueDate: soon, expectedOutput: "x" }]).some(i => i.kind === "unassigned" && i.taskId === "t4"));
+  // Việc ghép bài cuối không phải phần để tự nhận → chưa giao là lỗi
+  assert.ok(setupIssues(project, [{ id: "f", title: "Ghép bài", assigneeId: "", final: true, dueDate: "2026-12-18", expectedOutput: "x" }]).some(i => i.kind === "unassigned" && i.taskId === "f"));
   // Nhóm chọn "Giữ kế hoạch" cho một vấn đề → không nhắc lại vấn đề đó
   const kept = setupIssues({ ...project, setupKeep: { "no_review_time:p": true } }, tasks).map(i => i.kind);
   assert.ok(!kept.includes("no_review_time"));

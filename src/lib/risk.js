@@ -65,10 +65,14 @@ export function analyzeProject(project, tasks, today = todayStr()) {
     const owner = memberName(project, t.assigneeId);
     const dueIn = daysBetween(today, t.dueDate);
 
-    if (!t.assigneeId) {
-      risks.push(risk(t, "medium", "UNASSIGNED", `"${t.title}" chưa có người phụ trách`,
-        "Công việc chưa được giao cho ai nên sẽ không ai chịu trách nhiệm bàn giao.", ["reassign"]));
-      mark(t.id, "medium");
+    // Phần đang chờ thành viên tự nhận qua link mời: còn xa hạn thì là bình thường (thẻ nhận phần hiển thị), sát hạn mới thành rủi ro
+    if (!t.assigneeId && (t.final || !t.dueDate || dueIn <= 3)) {
+      const lvl = t.dueDate && dueIn <= 1 ? "high" : "medium";
+      risks.push(risk(t, lvl, "UNASSIGNED", `"${t.title}" chưa có người phụ trách`,
+        t.final || !t.dueDate ? "Công việc chưa được giao cho ai nên sẽ không ai chịu trách nhiệm bàn giao." : `Còn ${Math.max(dueIn, 0)} ngày tới hạn mà chưa ai nhận phần này – giao cho một bạn hoặc nhắc nhóm nhận.`, ["reassign"]));
+      mark(t.id, lvl);
+    } else if (!t.assigneeId) {
+      // chờ nhận – không báo
     } else if (t.assigneeId !== ALL && !project.members?.[t.assigneeId]) {
       risks.push(risk(t, "high", "ORPHAN", `"${t.title}" thuộc về thành viên đã rời nhóm`,
         "Cần giao lại cho thành viên khác.", ["reassign"]));

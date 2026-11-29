@@ -7,7 +7,7 @@ import { bizKpis, BIZ_EVENTS } from "../lib/bizMetrics.js";
 import { Period } from "./AdminCenter.jsx";
 
 const DAY = 86400000;
-const NAME = { signup_completed: "Đăng ký", group_created: "Tạo nhóm", workspace_joined: "Tham gia nhóm", task_assigned: "Giao việc", task_handed_over: "Bàn giao", task_approved: "Duyệt", task_changes_requested: "Yêu cầu sửa", rescue_opened: "Mở Rescue", rescue_resolved: "Xử lý xong Rescue" };
+const NAME = { signup_completed: "Đăng ký", group_created: "Tạo nhóm", workspace_joined: "Tham gia nhóm", task_assigned: "Giao việc", task_handed_over: "Bàn giao", task_approved: "Duyệt", task_changes_requested: "Yêu cầu sửa", rescue_opened: "Mở Rescue", rescue_resolved: "Xử lý xong Rescue", task_block_reported: "Báo bị chặn", task_block_decided: "Quyết định khi bị chặn", update_requested: "Yêu cầu cập nhật", update_no_reply: "Chưa phản hồi cập nhật", task_claimed: "Tự nhận phần", task_acknowledged: "Xác nhận nhận việc", task_returned: "Trả lại việc" };
 export const SEGMENTS = [["real", "Người dùng thực"], ["internal", "Nội bộ & thử nghiệm"], ["all", "Tất cả"]];
 
 function show(k) {

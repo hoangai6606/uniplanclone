@@ -29,6 +29,8 @@ import { FileLink } from "../components/FileLink.jsx";
 import { GroupOverview } from "../components/GroupOverview.jsx";
 import { useMemberReach, ReachChip, ReachSummary } from "../components/MemberReach.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
+import MissionBoard from "../components/MissionBoard.jsx";
+import { missionUrl } from "../lib/mission.js";
 import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
 
 // Rescue 2.0 – điều phối của nhóm trưởng: việc có nguy cơ, nguyên nhân đã xác nhận, đề nghị hỗ trợ / chuyển giao, đang chờ quyết định
@@ -315,7 +317,7 @@ function JoinGuard({ project }) {
   const act = (k, fn) => async () => { setBusy(k); try { await fn(); } catch { /* đã báo lỗi */ } finally { setBusy(""); } };
   return (
     <Card style={{ marginBottom: 18 }} className="jg" title="Bảo vệ nhóm"
-      description="Biết mã mời chưa đủ để xem tài liệu. Chỉ người bạn đồng ý mới thành thành viên – máy chủ kiểm tra, không chỉ ẩn trên giao diện.">
+      description="Người có link / mã mời chỉ thấy tên nhóm, hạn và tên các phần việc (ai đã nhận) để chọn phần – không thấy tài liệu, bài làm, email. Máy chủ kiểm tra, không chỉ ẩn trên giao diện.">
       {reqs.length > 0 && (
         <div className="jg-reqs">
           <h4>Đang chờ bạn duyệt ({reqs.length})</h4>
@@ -356,7 +358,8 @@ function Settings({ project, role }) {
     if (ok && (label === "lời mời" || label === "mã")) jt("invite_sent", { space: "education", meta: label === "mã" ? "code" : "message" });
     notify(ok ? `Đã sao chép ${label}` : "Không sao chép được", ok ? "success" : "error");
   };
-  const inviteMessage = code => `Mời bạn vào nhóm "${project.name}" trên ONTA.\n1. Mở ${window.location.origin}\n2. Đăng nhập → bấm "Nhập mã nhóm"\n3. Nhập mã: ${code}`;
+  // Lời mời thành viên = link nhận phần (mở là thấy các phần, chọn phần mình làm); giảng viên vẫn dùng mã
+  const inviteMessage = (code, kind) => kind === "member" ? `Mời bạn vào nhóm "${project.name}" trên ONTA – mở link để chọn phần bạn làm: ${missionUrl(window.location.origin, code)}` : `Mời thầy/cô xem tiến độ nhóm "${project.name}" trên ONTA.\n1. Mở ${window.location.origin}\n2. Đăng nhập → bấm "Nhập mã nhóm"\n3. Nhập mã: ${code}`;
 
   return (
     <>
@@ -369,7 +372,7 @@ function Settings({ project, role }) {
               <p className="resource-description">{hint}</p>
               <div className="code-box">{code}</div>
               <div className="detail-actions" style={{ marginTop: 12 }}>
-                <button className="btn btn-primary btn-small" onClick={() => copy(inviteMessage(code), "lời mời")}>Sao chép lời mời</button>
+                <button className="btn btn-primary btn-small" onClick={() => copy(inviteMessage(code, kind), "lời mời")}>Sao chép lời mời</button>
                 <button className="btn btn-outline btn-small" onClick={() => copy(code, "mã")}>Chỉ sao chép mã</button>
                 <button className="btn btn-outline btn-small" onClick={() => { if (window.confirm("Tạo mã mới? Mã cũ sẽ không dùng được nữa.")) actions.regenerateCode(project, kind); }}>Đổi mã</button>
               </div>
@@ -499,6 +502,7 @@ export default function ProjectDetail({ id }) {
       <div className="tab-panel">
         {tab === "overview" && (
           <>
+            <MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />
             {role === "leader" && <SetupCheck project={project} tasks={tasks} />}
             <GroupOverview project={project} tasks={tasks} role={role} onTab={goTab} />
             <details className="room-more gp-extra"><summary><b>Dự báo về đích và bài nộp cuối</b><span>Tiến trình nhóm, việc sắp đến hạn, link bài nộp</span></summary><Overview project={project} tasks={tasks} role={role} /></details>
@@ -549,7 +553,7 @@ export default function ProjectDetail({ id }) {
     ];
     return (
       <MProject project={project} tasks={tasks} role={role} current={current} goTab={goTab} menu={menu}>
-        {current === "list" ? <>{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
+        {current === "list" ? <><MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
       </MProject>
     );
   }

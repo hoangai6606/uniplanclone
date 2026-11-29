@@ -18,7 +18,7 @@ import {
 } from "firebase/auth";
 import {
   getFirestore, collection, doc, query, where, orderBy, limit, onSnapshot, getDoc, setDoc,
-  updateDoc, deleteDoc, addDoc, writeBatch, arrayUnion, arrayRemove, deleteField, getDocs, startAfter
+  updateDoc, deleteDoc, addDoc, writeBatch, arrayUnion, arrayRemove, deleteField, getDocs, startAfter, runTransaction
 } from "firebase/firestore";
 
 /**
@@ -202,6 +202,7 @@ export const backend = {
   },
   /** Báo máy chủ có sự kiện – máy chủ tự kiểm tra rồi mới gửi. Không chặn người dùng nếu lỗi. */
   async pushPing(type, pid, tid) { try { return await callPush({ mode: "ping", type, pid, tid }); } catch { return null; } },
+  async pushJoinRequest(pid) { try { return await callPush({ mode: "joinreq", pid }); } catch { return null; } },
   // Gọi máy chủ nhắc việc (Vercel) kèm ID token để máy chủ xác minh quyền admin
   async callNudgeServer(mode, params = {}) {
     const token = await auth.currentUser?.getIdToken();
@@ -265,9 +266,11 @@ export const backend = {
       description: input.description || "",
       deadline: input.deadline,
       bufferDays: input.bufferDays ?? 2,
+      ...(input.kind ? { kind: input.kind } : {}),
+      ...(input.joinMode === "open" ? { joinMode: "open" } : {}),
       leaderId: user.id,
       memberIds: [user.id],
-      members: { [user.id]: { name: user.name, email: user.email, role: "leader" } },
+      members: { [user.id]: { name: user.name, email: user.email, role: "leader", joinedAt: ts } },
       inviteCode: memberCode,
       teacherCode,
       materials: [],
@@ -283,10 +286,11 @@ export const backend = {
     drafts.forEach((d, i) => {
       batch.set(taskRefs[i], {
         projectId: ref.id, title: d.title, description: d.description || "", expectedOutput: d.expectedOutput || "",
-        assigneeId: d.assigneeId || user.id, dueDate: d.dueDate, checkpointDate: d.checkpointDate || "",
+        assigneeId: d.assigneeId ?? user.id, dueDate: d.dueDate, checkpointDate: d.checkpointDate || "",
         priority: d.priority || "medium", status: "todo",
         dependsOn: (d.dependsOnIndex || []).map(j => taskRefs[j]?.id).filter(Boolean),
-        handoffs: [], reviews: [], helpNote: "", createdAt: ts, updatedAt: ts
+        ...(d.selfClaim ? { claimedBy: user.id, claimedAt: ts } : {}), ...(d.final ? { final: true } : {}), ...(Number.isInteger(d.key) ? { order: d.key } : {}),
+        handoffs: [], reviews: [], helpNote: "", createdBy: user.id, createdAt: ts, updatedAt: ts
       });
     });
     batch.set(doc(collection(fs, "projects", ref.id, "activity")), { at: ts, by: user.id, byName: user.name, text: "đã tạo nhóm" });
@@ -337,7 +341,34 @@ export const backend = {
     return code;
   },
 
-  async joinByCode(user, rawCode) {
+  // Mission Card: xem thẻ nhận phần qua máy chủ (người chưa vào nhóm không được đọc nhóm trực tiếp)
+  async missionPreview(rawCode) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    const r = await fetch(`/api/mission?code=${encodeURIComponent(code)}&json=1`).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!j.ok) throw new Error(j.error || "Không mở được lời mời – kiểm tra mạng rồi thử lại.");
+    return j.mission;
+  },
+  /** Tự nhận một phần đang trống. Giao dịch + quy tắc máy chủ: hai người bấm cùng lúc thì chỉ một người nhận được. */
+  async claimTask(projectId, taskId, user) {
+    const ref = doc(fs, "projects", projectId, "tasks", taskId);
+    const at = nowIso();
+    const TAKEN = "Phần này vừa có bạn khác nhận – chọn phần khác nhé.";
+    try {
+      await runTransaction(fs, async tx => {
+        const s = await tx.get(ref);
+        if (!s.exists()) throw new Error("Phần này không còn trong nhóm.");
+        const t = s.data();
+        if (t.assigneeId === user.id) throw new Error("Bạn đã nhận phần này rồi.");
+        if (t.assigneeId) throw new Error(TAKEN);
+        tx.update(ref, { assigneeId: user.id, claimedBy: user.id, claimedAt: at, ack: { state: "ok", by: user.id, at, via: "claim" }, lastUpdateAt: at, updatedAt: at });
+      });
+    } catch (e) {
+      if (e?.code === "permission-denied") throw new Error(TAKEN);
+      throw e?.code ? friendly(e) : e;
+    }
+  },
+  async joinByCode(user, rawCode, part = "") {
     const code = String(rawCode).trim().toUpperCase();
     const invite = await guard(getDoc(doc(fs, "invites", code)));
     if (!invite.exists()) throw new Error("Mã nhóm không đúng hoặc đã được đổi.");
@@ -358,7 +389,7 @@ export const backend = {
     const old = await getDoc(reqRef).catch(() => null);
     if (old?.exists()) throw new Error("Bạn đã gửi yêu cầu vào nhóm này, đang chờ nhóm trưởng duyệt.");
     try {
-      await setDoc(reqRef, { name: user.name, email: user.email, role, code, at: nowIso() });
+      await setDoc(reqRef, { name: user.name, email: user.email, role, code, at: nowIso(), ...(part && role === "member" ? { part: String(part).slice(0, 40) } : {}) });
     } catch (e) {
       if (e?.code === "permission-denied") throw new Error(JOIN_ERR.denied);
       throw friendly(e);

@@ -11,6 +11,7 @@ import { blockOf } from "../lib/blocking.js";
 import { isDone, isOverdue, roleOf, memberName } from "../lib/task.js";
 import { rescueState } from "../lib/rescueFlow.js";
 import PushPrompt from "../components/PushPrompt.jsx";
+import QuickStart from "../components/QuickStart.jsx";
 import { todayStr, addDays, daysUntil } from "../lib/date.js";
 import { pickNextTask } from "../lib/taskFlow.js";
 import { PRIORITY } from "../lib/constants.js";
@@ -179,15 +180,8 @@ export function MToday() {
     return (
       <div className="m-page">
         {head}
-        <section className="m-hello"><h2>Chào {first}! 👋</h2><p>Bắt đầu bài nhóm đầu tiên trên ONTA.</p></section>
-        <section className="m-card m-welcome">
-          <ol>
-            <li><b>Tạo nhóm</b> – bạn là nhóm trưởng, ONTA gợi ý sẵn việc theo loại bài.</li>
-            <li><b>Mời bạn</b> bằng mã 6 ký tự.</li>
-            <li><b>Giao việc – làm – bàn giao</b>, mọi hạn hiện ở Hôm nay.</li>
-          </ol>
-          <div className="m-empty-a"><button className="m-btn" onClick={() => openModal("project")}>＋ Tạo nhóm</button><button className="m-btn line" onClick={() => openModal("join")}>Nhập mã nhóm</button></div>
-        </section>
+        <section className="m-hello"><h2>Chào {first}! 👋</h2></section>
+        <PendingJoins /><section className="m-card m-qs"><QuickStart inline /></section>
       </div>
     );
   }

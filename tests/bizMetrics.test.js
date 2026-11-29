@@ -58,3 +58,17 @@ test("lọc nội bộ / thử nghiệm không xoá dữ liệu gốc", () => {
   const seg2 = segmenter({ users: snap.users, testGroups: ["project_p1"] });
   assert.ok(bySegment(events, "real", seg2.isInternalEvent).every(e => e.workspaceId !== "project_p1"));
 });
+
+test("Nhóm phối hợp thật: cần ≥ 2 người khác nhau cùng thao tác", () => {
+  const P = (id, tasks) => ({ project: { id, createdAt: "2026-11-01T00:00:00Z", leaderId: "L", members: { L: { role: "leader" }, M: { role: "member", joinedAt: "2026-11-02T00:00:00Z" } } }, tasks });
+  const solo = P("solo", [{ id: "t1", assigneeId: "M", createdAt: "2026-11-20T00:00:00Z" }]);
+  const duo = P("duo", [{ id: "t1", assigneeId: "M", createdAt: "2026-11-20T00:00:00Z", ack: { state: "ok", by: "M", at: "2026-11-21T00:00:00Z" } }]);
+  const claim = P("claim", [{ id: "t1", assigneeId: "M", claimedBy: "M", claimedAt: "2026-11-01T05:00:00Z", createdAt: "2026-11-01T00:00:00Z" }]);
+  const snap = { users: [], projects: [solo.project, duo.project, claim.project], tasks: { solo: solo.tasks, duo: duo.tasks, claim: claim.tasks } };
+  const { events } = deriveEvents(snap);
+  assert.ok(events.some(e => e.eventName === "task_acknowledged" && e.actorId === "M"));
+  assert.ok(events.some(e => e.eventName === "task_claimed" && e.actorId === "M"));
+  const k = Object.fromEntries(bizKpis(events, { from: "2026-11-01T00:00:00Z", to: "2026-11-22T00:00:00Z", now: Date.parse("2026-11-22T00:00:00Z") }).map(x => [x.id, x]));
+  assert.equal(k.collab.value, 1); // chỉ "duo" có 2 người trong 7 ngày cuối
+  assert.equal(k.groupActivated.value, 2); // duo + claim (L tạo việc, M tự nhận); solo chỉ có nhóm trưởng
+});

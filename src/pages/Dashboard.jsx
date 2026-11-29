@@ -16,6 +16,9 @@ import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFl
 import { useViewMode } from "../lib/viewMode.js";
 import { navigate } from "../lib/router.js";
 import TeacherPage from "./TeacherPage.jsx";
+import QuickStart from "../components/QuickStart.jsx";
+import { PendingJoins } from "./Projects.jsx";
+import { useShareMission } from "../components/MissionBoard.jsx";
 
 const RANK = { coord: 0, handover_wait: 1, cause_wait: 2, risk: 3, supported: 4, fixing: 5 };
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
@@ -113,10 +116,7 @@ function LeaderSide({ leaderProjects }) {
     ...leaderProjects.filter(x => x.deadline && daysUntil(x.deadline) >= 0).map(x => ({ id: `p${x.id}`, d: x.deadline, t: `Nộp bài: ${x.name}`, s: "Hạn của nhóm", go: () => navigate(`/projects/${x.id}`) })),
     ...tasks.filter(t => !isDone(t) && t.dueDate && daysUntil(t.dueDate) >= 0 && daysUntil(t.dueDate) <= 7).map(t => ({ id: t.id, d: t.dueDate, t: t.title, s: memberName(p, t.assigneeId), go: () => openModal("taskDetail", { projectId: p.id, taskId: t.id }) }))
   ].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 3);
-  const invite = async () => {
-    try { await navigator.clipboard.writeText(`Mời bạn vào nhóm "${p.name}" trên ONTA. Mở ${window.location.origin}/#/auth/education → nhập mã: ${p.inviteCode}`); notify(`Đã sao chép mã mời ${p.inviteCode}`, "success"); }
-    catch { notify(`Mã mời nhóm: ${p.inviteCode}`, "success"); }
-  };
+  const invite = useShareMission(p, tasks); // link nhận phần: mở là thấy các phần và chọn phần mình làm
   return (
     <aside className="hd-side">
       <section className="hd-card">
@@ -206,19 +206,8 @@ export default function Dashboard() {
 
   if (projects.length && projects.every(p => roleOf(p, user.id) === "teacher")) return <TeacherPage />;
   if (projectsLoaded && !projects.length && !myTasks.length) {
-    return (
-      <>
-        <PageHero art="team" eyebrow="Chào mừng đến ONTA" title="Cùng nhóm bắt đầu dự án đầu tiên" text="Tạo nhóm, mời bạn bè bằng mã 6 ký tự và giao việc có đầu ra rõ ràng. Người tạo nhóm là nhóm trưởng." />
-        <Card title="Bắt đầu với ONTA" description="Hành trình của một bài nhóm trên ONTA.">
-          <ol className="steps">
-            <li><b>Tạo nhóm và nhận đề bài</b> – mời thành viên, nhập yêu cầu và hạn nộp.</li>
-            <li><b>Phân công rõ trách nhiệm</b> – mỗi phần việc có người phụ trách, hạn và kết quả cần bàn giao.</li>
-            <li><b>Thực hiện, bàn giao và duyệt</b> – gặp khó khăn thì báo ngay trong nhiệm vụ để nhóm hỗ trợ.</li>
-          </ol>
-          <EmptyProjects />
-        </Card>
-      </>
-    );
+    // Người mới: không đưa vào trang trống – đưa vào 1 trong 3 mục đích thật (đề bài / tạo nhanh / được mời)
+    return <div className="qs-page"><PendingJoins /><QuickStart inline /></div>;
   }
 
   const offers = projects.flatMap(p => (tasksByProject[p.id] || []).filter(t => t.rescue?.proposal?.to === user.id && t.rescue.state === "handover_wait").map(t => ({ ...t, projectId: p.id, projectName: p.name })));

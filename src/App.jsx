@@ -14,6 +14,7 @@ import { activeAnnouncements } from "./lib/cms.js";
 import { setDateFormat } from "./lib/date.js";
 import { setTrackingEnabled } from "./lib/tracker.js";
 import PublicForm from "./pages/PublicForm.jsx";
+import MissionPage from "./pages/MissionPage.jsx";
 import { track as jt } from "./lib/tracker.js";
 import { isSpace, getSpace, setSpace } from "./lib/spaces.js";
 import { navigate } from "./lib/router.js";
@@ -170,6 +171,9 @@ export default function App() {
   // Biểu mẫu yêu cầu công khai (Work Plus): ai có link cũng gửi được, đăng nhập hay chưa
   const formId = match("/f/:id", path)?.id;
   if (formId) return (<><PublicForm id={formId} /><Toast /></>);
+  // Mission Card: link mời nhận phần – mở được khi chưa đăng nhập
+  const missionCode = match("/m/:code", path)?.code;
+  if (missionCode) return (<><MissionPage key={missionCode} code={missionCode.toUpperCase()} part={query.part || ""} /><Toast /></>);
   // Admin → CMS → Xem trước: trang chủ công khai hiện cả khi đang đăng nhập (đọc bản nháp trên máy admin)
   if (query.cmsPreview && (path === "/" || path === "/welcome")) return (<><Welcome /><Toast /></>);
 

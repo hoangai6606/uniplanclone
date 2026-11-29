@@ -14,7 +14,9 @@ export function setupIssues(project, tasks = []) {
   const out = [];
   const add = (id, kind, title, why, fix, taskId) => { if (!project.setupKeep?.[id]) out.push({ id, kind, title, why, fix, taskId }); };
   for (const t of live) {
-    if (!t.assigneeId) add(`unassigned:${t.id}`, "unassigned", `“${t.title}” chưa có người phụ trách`, "Việc không có người nhận thì không ai chịu trách nhiệm bàn giao.", "Chọn người nhận trước khi bắt đầu", t.id);
+    // Phần đang chờ thành viên tự nhận qua link mời (Mission Card) không phải lỗi – chỉ nhắc khi còn ≤ 3 ngày mà chưa ai nhận
+    const waitingClaim = !t.assigneeId && !t.final && t.dueDate && daysBetween(new Date().toISOString().slice(0, 10), t.dueDate) > 3;
+    if (!t.assigneeId && !waitingClaim) add(`unassigned:${t.id}`, "unassigned", `“${t.title}” chưa có người phụ trách`, "Việc không có người nhận thì không ai chịu trách nhiệm bàn giao.", "Chọn người nhận trước khi bắt đầu", t.id);
     if (!String(t.expectedOutput || "").trim()) add(`no_output:${t.id}`, "no_output", `“${t.title}” chưa có tiêu chí đầu ra`, "Thành viên không biết thế nào là xong; nhóm trưởng khó duyệt.", "Mô tả kết quả cần bàn giao (VD: “Bảng số liệu 30 người, có nguồn”)", t.id);
     for (const id of t.dependsOn || []) {
       const d = byId[id];

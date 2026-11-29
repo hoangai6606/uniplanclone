@@ -10,6 +10,7 @@ import { decidePayment } from "../lib/payment.js";
 import { eventFor, shouldSend, vnDay } from "../lib/push.js";
 import { decideJoin } from "../lib/joinGate.js";
 import { deriveEvents, SCHEMA_VERSION } from "../lib/bizMetrics.js";
+import { missionSummary } from "../lib/mission.js";
 import { can, roleOf, checkRoleChange, ROLES } from "../lib/adminRoles.js";
 import { canEditCms, canPublishCms, pageOf } from "../lib/cms.js";
 
@@ -309,9 +310,11 @@ export const backend = {
       description: input.description || "",
       deadline: input.deadline,
       bufferDays: input.bufferDays ?? 2,
+      ...(input.kind ? { kind: input.kind } : {}),
+      ...(input.joinMode === "open" ? { joinMode: "open" } : {}),
       leaderId: user.id,
       memberIds: [user.id],
-      members: { [user.id]: { name: user.name, email: user.email, role: "leader" } },
+      members: { [user.id]: { name: user.name, email: user.email, role: "leader", joinedAt: ts } },
       inviteCode: uniqueCode(),
       teacherCode: "",
       materials: [],
@@ -329,9 +332,10 @@ export const backend = {
     drafts.forEach((d, i) => {
       db.tasks[id][ids[i]] = {
         id: ids[i], projectId: id, title: d.title, description: d.description || "", expectedOutput: d.expectedOutput || "",
-        assigneeId: d.assigneeId || user.id, dueDate: d.dueDate, checkpointDate: d.checkpointDate || "",
+        assigneeId: d.assigneeId ?? user.id, dueDate: d.dueDate, checkpointDate: d.checkpointDate || "",
         priority: d.priority || "medium", status: "todo", dependsOn: (d.dependsOnIndex || []).map(j => ids[j]).filter(Boolean),
-        handoffs: [], reviews: [], helpNote: "", createdAt: ts, updatedAt: ts
+        ...(d.selfClaim ? { claimedBy: user.id, claimedAt: ts } : {}), ...(d.final ? { final: true } : {}), ...(Number.isInteger(d.key) ? { order: d.key } : {}),
+        handoffs: [], reviews: [], helpNote: "", createdBy: user.id, createdAt: ts, updatedAt: ts
       };
     });
     db.activity[id] = [{ id: uid("a"), at: ts, by: user.id, byName: user.name, text: "đã tạo nhóm" }];
@@ -368,7 +372,24 @@ export const backend = {
     return p[field];
   },
 
-  async joinByCode(user, rawCode) {
+  async missionPreview(rawCode) {
+    await delay();
+    const code = String(rawCode || "").trim().toUpperCase();
+    const inv = db.invites[code];
+    const p = inv && inv.role === "member" ? db.projects[inv.projectId] : null;
+    if (!p || p.inviteCode !== code) throw new Error("Link mời không đúng hoặc nhóm đã đổi mã");
+    return missionSummary(p, Object.values(db.tasks[p.id] || {}));
+  },
+  async claimTask(projectId, taskId, user) {
+    const t = db.tasks[projectId]?.[taskId];
+    if (!t) throw new Error("Phần này không còn trong nhóm.");
+    if (t.assigneeId === user.id) throw new Error("Bạn đã nhận phần này rồi.");
+    if (t.assigneeId) throw new Error("Phần này vừa có bạn khác nhận – chọn phần khác nhé.");
+    const at = nowIso();
+    Object.assign(t, { assigneeId: user.id, claimedBy: user.id, claimedAt: at, ack: { state: "ok", by: user.id, at, via: "claim" }, lastUpdateAt: at, updatedAt: at });
+    persist();
+  },
+  async joinByCode(user, rawCode, part = "") {
     await delay();
     const code = String(rawCode).trim().toUpperCase();
     const invite = db.invites[code];
@@ -378,7 +399,7 @@ export const backend = {
     const d = decideJoin(p, user.id, invite, reqs[user.id]);
     if (d.kind === "error") throw new Error(d.msg);
     if (d.kind === "request") {
-      reqs[user.id] = { name: user.name, email: user.email, role: invite.role, code, at: nowIso() };
+      reqs[user.id] = { name: user.name, email: user.email, role: invite.role, code, at: nowIso(), ...(part && invite.role === "member" ? { part: String(part).slice(0, 40) } : {}) };
       persist();
       return { projectId: p.id, pending: true, role: invite.role, code };
     }

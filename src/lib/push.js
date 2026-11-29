@@ -9,7 +9,7 @@
 export const PUSH_TYPES = [
   { id: "assigned", label: "Được giao nhiệm vụ mới", sub: "Khi có người giao việc hoặc bàn giao việc cho bạn", def: true },
   { id: "due", label: "Công việc sắp đến hạn", sub: "Lúc 8:00 nếu bạn có việc trễ, sắp hạn chưa nộp", def: true },
-  { id: "review", label: "Bàn giao và phê duyệt", sub: "Có bài chờ bạn duyệt, bài của bạn được duyệt / cần sửa, có đề nghị tiếp nhận việc", def: true },
+  { id: "review", label: "Bàn giao và phê duyệt", sub: "Có bài chờ bạn duyệt, bài của bạn được duyệt / cần sửa, có đề nghị tiếp nhận việc, thành viên nhận phần", def: true },
   { id: "urgent", label: "Yêu cầu hỗ trợ khẩn cấp", sub: "Thành viên báo gặp khó khăn (Cứu tiến độ)", def: true },
   { id: "digest", label: "Tổng hợp công việc hằng ngày", sub: "Nhóm trưởng: tóm tắt tình hình nhóm lúc 8:00", def: false }
 ];
@@ -17,7 +17,7 @@ export const DAILY_CAP = 10;
 export const QUIET_FROM = 22;
 export const QUIET_TO = 7;
 /** Loại sự kiện tức thời trình duyệt được phép báo cho máy chủ kiểm tra. */
-export const PING_TYPES = ["assigned", "submitted", "reviewed", "rescue", "handover_offer"];
+export const PING_TYPES = ["assigned", "submitted", "reviewed", "rescue", "handover_offer", "claimed", "returned"];
 
 const pushPrefs = prefs => prefs?.push || {};
 /** Người dùng có muốn nhận loại tin này không (mặc định theo PUSH_TYPES). */
@@ -77,10 +77,28 @@ export function eventFor({ ping, project, task, callerId }) {
     const pr = task.rescue?.proposal;
     if (task.rescue?.state !== "handover_wait" || !pr?.to) return { skip: "Không có đề nghị tiếp nhận" };
     ev = { to: pr.to, type: "review", key: `hvo:${tid}:${pr.at}`, title: "Đề nghị bạn tiếp nhận việc", body: `${nameOf(project, pr.by)} đề nghị bạn tiếp nhận ${t} · ${project.name}` };
+  } else if (ping === "claimed") {
+    if (!task.claimedBy || task.assigneeId !== task.claimedBy) return { skip: "Phần chưa có người tự nhận" };
+    ev = { to: project.leaderId, type: "review", key: `clm:${tid}:${task.claimedAt || ""}`, title: "Thành viên đã nhận phần", body: `${nameOf(project, task.claimedBy)} nhận ${t} · ${project.name}` };
+  } else if (ping === "returned") {
+    const r = last(task.returns);
+    if (!r || task.assigneeId) return { skip: "Phần không bị trả lại" };
+    ev = { to: project.leaderId, type: "urgent", key: `ret:${tid}:${r.at}`, title: "Có phần chưa có người làm", body: `${nameOf(project, r.by)} không nhận được ${t}${r.reason ? `: ${String(r.reason).slice(0, 80)}` : ""} · ${project.name}` };
   } else return { skip: "Loại sự kiện không hỗ trợ" };
   if (!isMember(project, ev.to)) return { skip: "Người nhận không còn trong nhóm" };
   if (ev.to === callerId) return { skip: "Không báo cho chính người thao tác" };
   return { ...base, ...ev };
+}
+
+/** Có người xin vào nhóm (chế độ duyệt) → báo nhóm trưởng ngay để duyệt sớm; kèm phần họ chọn trên link mời. */
+export function joinRequestEvent({ project, req, uid, task }) {
+  if (!project || !req || project.dissolvedAt) return { skip: "Không có yêu cầu" };
+  if ((project.memberIds || []).includes(uid)) return { skip: "Đã là thành viên" };
+  return {
+    to: project.leaderId, type: "review", key: `jrq:${project.id}:${uid}:${req.at}`, tag: `onta-jrq-${project.id}`,
+    title: "Có bạn xin vào nhóm", body: `${String(req.name || "Một bạn").slice(0, 60)} xin vào ${project.name}${task ? ` · muốn nhận “${task.title}”` : ""} – duyệt để bạn ấy bắt đầu`,
+    url: `/#/projects/${project.id}?tab=overview`
+  };
 }
 
 /**
