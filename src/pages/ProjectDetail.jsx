@@ -32,6 +32,7 @@ import { Glyph, RowMenu } from "../components/Glyph.jsx";
 import MissionBoard from "../components/MissionBoard.jsx";
 import { PulseLine } from "../components/FocusCard.jsx";
 import Milestone from "../components/Milestone.jsx";
+import ProPanel from "../components/ProPanel.jsx";
 import { missionUrl } from "../lib/mission.js";
 import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
 
@@ -491,6 +492,8 @@ export default function ProjectDetail({ id }) {
     role !== "teacher" && { id: "tools", label: "Công cụ" },
     { id: "contribution", label: "Đóng góp" }
   ].filter(Boolean);
+  // Nhóm có Pro: đưa "Hoàn thiện bài" ra thanh tab chính (không giấu trong nút Khác)
+  if (plan?.tier === "pro" && !plan.personal) { const i = tabs.findIndex(t => t.id === "studio"); if (i > 4) { const [st] = tabs.splice(i, 1); tabs.splice(4, 0, { ...st, label: "👑 Hoàn thiện bài", tag: "" }); } }
   const PILLS = 5; // 5 tab hiện sẵn, còn lại nằm trong nút Khác
   const goTab = t => navigate(`/projects/${id}?tab=${t}`, { replace: true });
   const ALIAS = { gantt: "tasks", settings: "members" };
@@ -507,6 +510,7 @@ export default function ProjectDetail({ id }) {
             {role !== "teacher" && <Milestone project={project} tasks={tasks} />}
             {role !== "teacher" && <PulseLine project={project} tasks={tasks} />}
             <MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />
+            {role !== "teacher" && <ProPanel project={project} tasks={tasks} role={role} plan={plan} />}
             {role === "leader" && <SetupCheck project={project} tasks={tasks} />}
             <GroupOverview project={project} tasks={tasks} role={role} onTab={goTab} />
             <details className="room-more gp-extra"><summary><b>Dự báo về đích và bài nộp cuối</b><span>Tiến trình nhóm, việc sắp đến hạn, link bài nộp</span></summary><Overview project={project} tasks={tasks} role={role} /></details>
@@ -557,7 +561,7 @@ export default function ProjectDetail({ id }) {
     ];
     return (
       <MProject project={project} tasks={tasks} role={role} current={current} goTab={goTab} menu={menu}>
-        {current === "list" ? <>{role !== "teacher" && <Milestone project={project} tasks={tasks} />}{role !== "teacher" && <PulseLine project={project} tasks={tasks} />}<MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
+        {current === "list" ? <>{role !== "teacher" && <Milestone project={project} tasks={tasks} />}{role !== "teacher" && <PulseLine project={project} tasks={tasks} />}<MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role !== "teacher" && <ProPanel project={project} tasks={tasks} role={role} plan={plan} />}{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
       </MProject>
     );
   }

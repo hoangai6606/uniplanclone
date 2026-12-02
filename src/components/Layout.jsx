@@ -11,7 +11,7 @@ import { isDone, roleOf, memberName } from "../lib/task.js";
 import { useSeen, markSeen } from "../lib/seen.js";
 import { eduNotices, organizeNotices, TIERS } from "../lib/notices.js";
 import { blockOf } from "../lib/blocking.js";
-import { SpaceSwitcher, useShowAdmin } from "../spaces/shared.jsx";
+import { SpaceSwitcher, useShowAdmin, useGroupPlan } from "../spaces/shared.jsx";
 import { nudgesFor } from "../lib/nudges.js";
 import { NudgeInbox } from "./Rescue.jsx";
 import { RenewNotice } from "./BillingBits.jsx";
@@ -151,6 +151,28 @@ function GroupNav({ path }) {
   return <nav className="e-subnav" aria-label="Nhóm học tập">{items.map(([to, label, n]) => <button key={to} className={path === to ? "on" : ""} onClick={() => navigate(to)}>{label}{n > 0 && <em>{n}</em>}</button>)}</nav>;
 }
 
+// Thẻ gói ở menu trái: nhóm đang xem (hoặc nhóm mình làm trưởng) đã có Pro thì nói rõ + mở công cụ Pro, chưa có thì mời nâng cấp
+function SidebarPlan({ projectId }) {
+  const plan = useGroupPlan("project", projectId);
+  const pro = plan?.tier === "pro" && !plan.personal;
+  const toTools = () => { navigate(`/projects/${projectId}`); setTimeout(() => document.querySelector(".prp")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); };
+  return pro ? (
+    <div className="e-pro on">
+      <i aria-hidden="true">👑</i>
+      <b>Nhóm đang dùng Pro</b>
+      <span>Kiểm tra đề bài, cứu nhiều phần, sửa theo góp ý, sẵn sàng nộp, sổ số liệu.</span>
+      <button data-track="sidebar_pro_tools" onClick={toTools}>Mở công cụ Pro →</button>
+    </div>
+  ) : (
+    <div className="e-pro">
+      <i aria-hidden="true">👑</i>
+      <b>Nâng cấp Pro</b>
+      <span>Thêm 5 công cụ: kiểm tra đề bài, cứu nhiều phần, sửa theo góp ý, sẵn sàng nộp, sổ số liệu.</span>
+      <button data-track="sidebar_upgrade" onClick={toTools}>Xem công cụ Pro →</button>
+    </div>
+  );
+}
+
 // Menu dọc bên trái: chọn không gian, 5 mục chính, thẻ gói Pro
 function Sidebar() {
   const { user, projects, myTasks, announcements } = useApp();
@@ -168,6 +190,9 @@ function Sidebar() {
   const nav = NAV.filter(n => (n.key !== "teacher" || isTeacher) && !(teacherOnly && ["/tasks", "/study"].includes(n.path))).map(n => ({ ...n, go: () => navigate(target(n.path)) }));
   const [subOpen, setSubOpen] = useState(false);
   const need = myTasks.filter(t => !isDone(t) && (["changes", "help"].includes(t.status) || (t.dueDate && t.dueDate < todayStr() && t.status !== "submitted"))).length;
+  // Thẻ gói theo nhóm đang mở; ngoài trang nhóm thì theo nhóm mình làm trưởng gần hạn nhất
+  const openPid = (path.match(/^\/(?:projects|bai-nhom)\/([^/?]+)/) || [])[1];
+  const planPid = (mine.find(p => p.id === openPid) || mine.find(p => p.leaderId === user.id))?.id;
   const active = p => (p === "/" ? path === "/" || path === "/app/education" : p === "/projects" ? GROUP_PATHS.some(x => path.startsWith(x)) : path.startsWith(p));
   return (
     <aside className="e-side">
@@ -188,14 +213,7 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      {!teacherOnly && projects.some(p => p.leaderId === user.id) && (
-        <div className="e-pro">
-          <i aria-hidden="true">👑</i>
-          <b>Nâng cấp Pro</b>
-          <span>Hoàn thiện bài nhóm, hỗ trợ bàn giao và ghép bản nộp chung.</span>
-          <button data-track="sidebar_upgrade" onClick={() => navigate("/bang-gia")}>Nâng cấp ngay →</button>
-        </div>
-      )}
+      {!teacherOnly && planPid && <SidebarPlan key={planPid} projectId={planPid} />}
       <button className={`e-theme ${path === "/account" ? "on" : ""}`} onClick={() => navigate("/account")}><Icon name="gear" /><b>Cài đặt</b></button>
       <BottomNav items={nav} active={active} />
     </aside>
