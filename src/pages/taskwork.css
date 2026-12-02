@@ -1,7 +1,5 @@
-/* ===== Trang làm phần việc (Việc của tôi → một việc): Plus đỏ · Pro xanh, nền trắng, viền xám nhẹ ===== */
-.tw{--acc:#2563eb;--acc-d:#1d4fd7;--acc-soft:#eaf1ff;--tw-line:var(--border,#e5e8f0);--tw-card:var(--card,#fff);--tw-ink:var(--text,#0f172a);--tw-mute:var(--muted,#64748b);color:var(--tw-ink);min-width:0}
-.tw.plus{--acc:#e0353f;--acc-d:#c62832;--acc-soft:#fdeced}
-.tw.pro{--acc:#1f63ee;--acc-d:#174fc4;--acc-soft:#e9f0ff}
+/* ===== Trang làm phần việc (Việc của tôi → một việc): một màu xanh chung của ONTA cho Plus và Pro, nền trắng, viền xám nhẹ ===== */
+.tw{--acc:var(--primary,#2563eb);--acc-d:var(--primary-dark,#1d4ed8);--acc-soft:var(--primary-soft,#e9f0ff);--tw-line:var(--border,#e5e8f0);--tw-card:var(--card,#fff);--tw-ink:var(--text,#0f172a);--tw-mute:var(--muted,#64748b);color:var(--tw-ink);min-width:0}
 .tw button{font:inherit}
 .tw button,.tw input,.tw textarea,.ta button{box-sizing:border-box}
 .tw .btn-primary{background:var(--acc);border-color:var(--acc)}
