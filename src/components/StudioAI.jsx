@@ -132,7 +132,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
                   {mode === "chat" && <div className="sa-text">{r.answer.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}</div>}
                   {r.note && <p className="sa-mute">{r.note}</p>}
                   <div className="sa-res-f">
-                    <small>{cur.demo ? "Ví dụ minh hoạ" : "AI gợi ý"} · {when(cur.at)} – kiểm tra lại trước khi dùng</small>
+                    <small>{cur.demo ? "Ví dụ minh hoạ" : cur.provider === "gemini" ? "AI gợi ý (Gemini)" : "AI gợi ý"} · {when(cur.at)} – kiểm tra lại trước khi dùng</small>
                     <span>
                       {canEdit && (mode === "outline" || mode === "write" || mode === "chat") && <button className="btn btn-outline btn-small" onClick={() => appendToDraft(resultText(mode, r), mode === "outline" ? "dàn ý" : "đoạn gợi ý")}>Thêm vào cuối bài</button>}
                       {mode !== "write" && mode !== "chat" && <button className="btn btn-outline btn-small" disabled={!!busy} onClick={() => run(mode)}>Làm lại</button>}
@@ -146,7 +146,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
             <input value={ask} onChange={e => setAsk(e.target.value)} maxLength={1500} placeholder="Hỏi ONTA AI về phần việc này…" aria-label="Hỏi ONTA AI" />
             <button className="btn btn-primary" disabled={!!busy || !ask.trim()} aria-label="Gửi câu hỏi">{busy === "chat" ? "…" : "➤"}</button>
           </form>
-          <small className="sa-foot">Nội dung phần bài được gửi tới AI để xử lý, không gửi tên hay email thành viên.{left !== null ? ` Nhóm còn ${left} lượt hôm nay.` : status?.limit ? ` Mỗi nhóm ${status.limit} lượt / ngày.` : ""}</small>
+          <small className="sa-foot">{status?.provider === "gemini" ? "Dùng AI miễn phí Google Gemini – Google có thể dùng nội dung gửi lên để cải thiện dịch vụ, đừng ghi thông tin cá nhân vào bài. " : ""}Nội dung phần bài được gửi tới AI để xử lý, không gửi tên hay email thành viên.{left !== null ? ` Nhóm còn ${left} lượt hôm nay.` : status?.limit ? ` Mỗi nhóm ${status.limit} lượt / ngày.` : ""}</small>
         </section>
 
         <aside className="sa-col sa-side" aria-label="Gợi ý từ ONTA AI">

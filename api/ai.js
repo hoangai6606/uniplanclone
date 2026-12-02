@@ -4,8 +4,11 @@
 //        mode: outline | sources | write | check | chat
 // Chỉ thành viên của nhóm có Pro còn hạn mới dùng được; giới hạn lượt mỗi nhóm / mỗi người mỗi ngày.
 // Kết quả lưu ở projects/{pid}/aiNotes/{taskId} để cả nhóm xem lại, không tốn lượt khi mở lại.
-// Biến môi trường (Vercel – KHÔNG dán vào chat / không commit): ANTHROPIC_API_KEY, FIREBASE_SERVICE_ACCOUNT, VITE_FIREBASE_API_KEY.
-//   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 40 lượt / nhóm / ngày), ONTA_AI_MODEL (mặc định claude-opus-5-5).
+// AI dùng (theo khoá có trên máy chủ): ANTHROPIC_API_KEY → Claude (trả phí); nếu không có thì GEMINI_API_KEY → Google Gemini
+//   (gói miễn phí, tạo khoá ở aistudio.google.com – không cần thẻ). Cần thêm FIREBASE_SERVICE_ACCOUNT, VITE_FIREBASE_API_KEY.
+// Biến môi trường đặt trong Vercel – KHÔNG dán vào chat / không commit.
+//   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 40 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
+//   GEMINI_MODEL (mặc định gemini-2.5-flash).
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
 import { billingWorkspaceId } from "../src/lib/plans.js";
@@ -78,9 +81,45 @@ async function callClaude(client, { mode, context, prompt }) {
   return { data: normalize(mode, parseJson(out.text), out.found), truncated: out.stop === "max_tokens" };
 }
 
+// Google Gemini (gói miễn phí). Tìm nguồn dùng Google Search grounding: link lấy từ kết quả tìm kiếm thật của Google.
+const host = u => { try { return new URL(u).hostname.replace(/^www./, ""); } catch { return ""; } };
+export async function callGemini({ mode, context, prompt }) {
+  const userText = `${context}
+
+${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(prompt || "").slice(0, 1500) || (mode === "write" ? "Viết nháp đoạn mở đầu cho phần này." : "Phần này nên cải thiện gì?")}` : ""}`.trim();
+  const search = mode === "sources";
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM[mode] + `
+Chỉ trả về một đối tượng JSON đúng cấu trúc: ${JSON.stringify(SCHEMAS[mode])}` }] },
+    contents: [{ role: "user", parts: [{ text: userText }] }],
+    generationConfig: { temperature: mode === "check" ? 0.2 : 0.6, maxOutputTokens: 8192, ...(search ? {} : { responseMimeType: "application/json" }) },
+    ...(search ? { tools: [{ google_search: {} }] } : {})
+  };
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j?.error?.message || `Gemini lỗi ${r.status}`), { gemini: r.status });
+  const c = j.candidates?.[0];
+  if (!c || ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"].includes(c.finishReason)) return { refused: true };
+  const text = (c.content?.parts || []).map(p => p.text || "").join("");
+  // Nguồn thật từ Google Search: tên miền + link (link chuyển hướng của Google, mở ra trang gốc)
+  const chunks = (c.groundingMetadata?.groundingChunks || []).map(g => g.web).filter(w => w?.uri);
+  let data = parseJson(text);
+  if (search) {
+    const byDomain = new Map(chunks.map(w => [String(w.title || "").replace(/^www./, ""), w]));
+    const items = (data?.items || []).map(x => { const w = byDomain.get(host(x.url)) || byDomain.get(String(x.title || "").toLowerCase()); return w ? { title: x.title || w.title, url: x.url && host(x.url) === w.title ? x.url : w.uri, why: x.why } : null; }).filter(Boolean);
+    const list = items.length ? items : chunks.slice(0, 6).map(w => ({ title: w.title, url: w.uri, why: "Nguồn Google tìm thấy cho phần này – mở để xem nội dung phù hợp." }));
+    data = { items: list, note: data?.note || "" };
+    return { data: normalize("sources", data, list.map(x => ({ url: x.url, title: x.title }))), truncated: c.finishReason === "MAX_TOKENS" };
+  }
+  return { data: normalize(mode, data), truncated: c.finishReason === "MAX_TOKENS" };
+}
+
+const provider = () => (process.env.ANTHROPIC_API_KEY ? "claude" : process.env.GEMINI_API_KEY ? "gemini" : null);
+
 export default async function handler(req, res) {
-  const ready = Boolean(process.env.ANTHROPIC_API_KEY && process.env.FIREBASE_SERVICE_ACCOUNT);
-  if (req.method === "GET") return res.status(200).json({ ready, limit: limit() });
+  const ready = Boolean(provider() && process.env.FIREBASE_SERVICE_ACCOUNT);
+  if (req.method === "GET") return res.status(200).json({ ready, limit: limit(), provider: provider() });
   if (req.method !== "POST") return res.status(405).json({ error: "Chỉ GET / POST" });
   if (!ready) return res.status(503).json({ error: "ONTA AI chưa được bật trên máy chủ (quản trị cần thêm khoá AI).", code: "not_ready" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
@@ -119,20 +158,19 @@ export default async function handler(req, res) {
     const reqs = reqSnap.docs.map(d => d.data()).filter(r => r.text);
     const context = buildContext({ project, task: tSnap.data(), parts, reqs, draft: dSnap.exists ? dSnap.data() : null });
 
-    const client = new Anthropic();
     let r;
-    try { r = await callClaude(client, { mode, context, prompt: body.prompt }); }
+    try { r = provider() === "claude" ? await callClaude(new Anthropic(), { mode, context, prompt: body.prompt }) : await callGemini({ mode, context, prompt: body.prompt }); }
     catch (e) {
       await uRef.set({ count: FieldValue.increment(-1), [`by.${uid}`]: FieldValue.increment(-1) }, { merge: true }).catch(() => {}); // lỗi phía AI: trả lại lượt
-      if (e instanceof Anthropic.AuthenticationError) return res.status(503).json({ error: "Khoá AI trên máy chủ không hợp lệ – báo quản trị ONTA.", code: "bad_key" });
-      if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError) return res.status(503).json({ error: "ONTA AI đang bận – thử lại sau ít phút." });
+      if (e instanceof Anthropic.AuthenticationError || [400, 401, 403].includes(e?.gemini) && /key/i.test(e.message)) return res.status(503).json({ error: "Khoá AI trên máy chủ không hợp lệ – báo quản trị ONTA.", code: "bad_key" });
+      if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || [429, 500, 503].includes(e?.gemini)) return res.status(503).json({ error: "ONTA AI miễn phí đang quá tải – thử lại sau ít phút." });
       throw e;
     }
     if (r.refused) return res.status(200).json({ ok: false, error: "ONTA AI không trả lời yêu cầu này. Hãy hỏi về nội dung phần bài." });
     if (!r.data) return res.status(502).json({ error: "ONTA AI trả kết quả không đọc được – thử lại." });
 
     const at = new Date().toISOString();
-    const note = { result: r.data, at, by: uid, ...(mode === "write" || mode === "chat" ? { prompt: String(body.prompt || "").slice(0, 500) } : {}) };
+    const note = { result: r.data, at, by: uid, provider: provider(), ...(mode === "write" || mode === "chat" ? { prompt: String(body.prompt || "").slice(0, 500) } : {}) };
     await pRef.collection("aiNotes").doc(taskId).set({ [mode]: note, updatedAt: at }, { merge: true });
     await db.collection("events").doc().set({ type: "ai_use", pid, uid, meta: mode, at }).catch(() => {});
     return res.status(200).json({ ok: true, mode, ...note, remaining: Math.max(0, limit() - used - 1), truncated: r.truncated || false });
