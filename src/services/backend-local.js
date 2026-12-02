@@ -7,6 +7,7 @@ import { buildShowcase, SHOWCASE_USER } from "./showcase.js";
 import { uid, inviteCode, nowIso } from "../lib/utils.js";
 import { untilMsOf, billingWorkspaceId } from "../lib/plans.js";
 import { decidePayment } from "../lib/payment.js";
+import { demoResult } from "../lib/aiStudio.js";
 import { eventFor, shouldSend, vnDay } from "../lib/push.js";
 import { decideJoin } from "../lib/joinGate.js";
 import { deriveEvents, SCHEMA_VERSION } from "../lib/bizMetrics.js";
@@ -719,6 +720,17 @@ export const backend = {
   async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
   // ---------- Thanh toán (demo): giả lập webhook SePay bằng đúng logic của máy chủ ----------
+  // ONTA AI ở bản demo: ví dụ minh hoạ (ghi rõ không phải AI thật), lưu như bản chính để xem được luồng
+  async aiStatus() { return { ready: true, demo: true, limit: 40 }; },
+  async aiRun({ pid, taskId, mode, prompt }) {
+    ensurePaid(); db.aiNotes ||= {};
+    const task = (db.tasks[pid] || {})[taskId]; const project = db.projects[pid];
+    if (!task || !project) throw new Error("Không tìm thấy phần bài");
+    const at = nowIso(); const note = { result: demoResult(mode, { task, project, draft: db.drafts?.[pid]?.[taskId] || null, prompt }), at, by: currentUser()?.id || "", demo: true, ...(prompt ? { prompt } : {}) };
+    db.aiNotes[pid] ||= {}; db.aiNotes[pid][taskId] = { ...(db.aiNotes[pid][taskId] || {}), [mode]: note, updatedAt: at }; persist();
+    return { ok: true, mode, ...note, remaining: 39 };
+  },
+  watchAiNotes(pid, cb) { return subscribe(() => clone((db.aiNotes || {})[pid] || {}), cb); },
   async reportOrder(id, note) { if (db.orders[id]) { db.orders[id].reportedAt = nowIso(); db.orders[id].reportNote = String(note || "").slice(0, 300); persist(); } },
   async reconcileOrder(id) { return { ok: true, status: db.orders[id]?.status || "missing" }; },
   async createOrder(order) { ensureAdmin(); const id = uid("o"); db.orders[id] = { ...clone(order), id, createdAt: nowIso() }; persist(); return id; },

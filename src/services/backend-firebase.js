@@ -653,6 +653,16 @@ export const backend = {
   watchDraft(pid, taskId, cb, onError) {
     return onSnapshot(doc(fs, "projects", pid, "drafts", taskId), snap => cb(snap.exists() ? snap.data() : null), onError || (() => cb(null)));
   },
+  // ONTA AI (Pro): máy chủ kiểm tra Pro + lượt rồi gọi Claude; kết quả lưu ở aiNotes để cả nhóm xem lại
+  async aiStatus() { try { const r = await fetch("/api/ai"); return r.ok ? r.json() : { ready: false }; } catch { return { ready: false }; } },
+  async aiRun(body) {
+    const token = await auth.currentUser?.getIdToken();
+    const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    let j = {}; try { j = await r.json(); } catch { /* không phải JSON */ }
+    if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || `ONTA AI lỗi ${r.status}`), { code: j.code, status: r.status });
+    return j;
+  },
+  watchAiNotes(pid, cb) { return onSnapshot(collection(fs, "projects", pid, "aiNotes"), snap => cb(Object.fromEntries(snap.docs.map(d => [d.id, d.data()]))), () => cb({})); },
   watchDrafts(pid, cb, onError) {
     return onSnapshot(collection(fs, "projects", pid, "drafts"), snap => cb(Object.fromEntries(snap.docs.map(d => [d.id, d.data()]))), onError || (() => cb({})));
   },

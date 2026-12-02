@@ -1,5 +1,5 @@
 // PRO – Project Studio (Phòng hoàn thiện đồ án): kiểm tra sẵn sàng nộp, dàn ý báo cáo, xuất hồ sơ đồ án ra Word.
-// Bản thử nghiệm chưa dùng AI – dựa trên việc, bài nộp, yêu cầu đề bài và đóng góp ONTA đang có.
+// Khu ONTA AI (StudioAI) hỗ trợ từng phần; kiểm tra sẵn sàng nộp dựa trên việc, bài nộp, yêu cầu đề bài và đóng góp.
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
@@ -11,6 +11,7 @@ import { readinessChecks, readinessOutcome } from "../lib/paid.js";
 import { memberStats } from "../lib/contribution.js";
 import { REQ_STATUS } from "./PaidTools.jsx";
 import { isFixTask, mergeParts, finalIssues } from "../lib/delivery.js";
+import StudioAI from "./StudioAI.jsx";
 
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const LV_ICON = { ok: "✓", warn: "!", bad: "✕" };
@@ -97,10 +98,14 @@ export function ProjectStudio({ project, tasks, role }) {
   return (
     <div className="pt-card">
       <div className="pt-head">
-        <div><span className="tier-b pro">Pro</span><h3>Sẵn sàng nộp</h3><p>Kiểm tra đã đủ chưa, xem bảng lỗi cuối, sắp thứ tự các phần rồi ghép thành bản báo cáo chung.</p></div>
+        <div><span className="tier-b pro">Pro</span><h3>Sẵn sàng nộp</h3><p>Kiểm tra, hoàn thiện nội dung với ONTA AI và ghép thành bản báo cáo chung.</p></div>
         <div className="ps-actions"><button className="btn btn-outline btn-small" onClick={copyOutline}>📋 Sao chép dàn ý</button><button className="btn btn-primary btn-small" onClick={exportDoc}>Ghép bài ra Word</button></div>
       </div>
 
+      <StudioAI project={project} sections={sections} drafts={drafts} role={role} />
+
+      <details className="ps-more" open={pending > 0 && oc.tone === "bad"}>
+      <summary><b>Kiểm tra sẵn sàng nộp của cả bài</b><span className={`ps-pill ${oc.tone}`}>{oc.status}</span><small>{pending ? `${pending} vấn đề cần xử lý` : "Các mục tự động đều đạt"} · bảng lỗi cuối · dàn ý & thứ tự ghép</small></summary>
       <div className={`ps-ready ${oc.tone}`}>
         <div className="ps-score"><b>{oc.checked}</b><small>tiêu chí kiểm tra được</small></div>
         <div><b>Trạng thái đề xuất: {oc.status}</b><span>{pending ? `Còn ${pending} vấn đề cần xử lý – bấm từng mục để xem chi tiết.` : "Các mục ONTA kiểm tra tự động đều đạt."} {oc.checked} là số tiêu chí đạt, không phải điểm chất lượng bài.</span></div>
@@ -152,7 +157,8 @@ export function ProjectStudio({ project, tasks, role }) {
         ))}
         {!sections.length && <div className="pt-empty">Nhóm chưa có phần việc nào.</div>}
       </div>
-      <p className="pt-foot">Bản thử nghiệm, chưa dùng AI: ghép nguyên văn phần viết trong Bàn làm bài, đánh số lại trích dẫn. Bài ở link ngoài cần dán tay vào Word. Bài gốc không bị đổi.</p>
+      </details>
+      <p className="pt-foot">Ghép bài ra Word: ghép nguyên văn phần viết trong ONTA, đánh số lại trích dẫn; bài ở link ngoài cần dán tay. Kiểm tra sẵn sàng nộp là kiểm tra tự động theo dữ liệu nhóm; ONTA AI chỉ gợi ý, không tự sửa bài.</p>
     </div>
   );
 }
