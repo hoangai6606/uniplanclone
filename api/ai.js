@@ -45,7 +45,7 @@ const STATUS_VI = { todo: "chưa bắt đầu", doing: "đang làm", submitted: 
 
 // Một lượt gọi Claude. Có định dạng JSON cấu trúc; nếu máy chủ từ chối tham số thì gọi lại không có định dạng và tự tách JSON.
 async function callClaude(client, { mode, context, prompt }) {
-  const userText = `${context}\n\n${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(prompt || "").slice(0, 1500) || (mode === "write" ? "Viết nháp đoạn mở đầu cho phần này." : "Phần này nên cải thiện gì?")}` : ""}`.trim();
+  const userText = `${context}\n\n${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(prompt || "").slice(0, 1500) || (mode === "write" ? "Viết nháp đoạn mở đầu cho phần này." : "Phần này nên cải thiện gì?")}` : mode === "sources" && String(prompt || "").trim() ? `CHỦ ĐỀ SINH VIÊN MUỐN TÌM NGUỒN: ${String(prompt).slice(0, 500)}` : ""}`.trim();
   const tools = mode === "sources" ? [{ type: "web_search_20260209", name: "web_search", max_uses: 4 }] : undefined;
   const base = {
     model: process.env.ONTA_AI_MODEL || "claude-opus-5-5",
@@ -87,7 +87,7 @@ const host = u => { try { return new URL(u).hostname.replace(/^www./, ""); } cat
 export async function callGemini({ mode, context, prompt }) {
   const userText = `${context}
 
-${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(prompt || "").slice(0, 1500) || (mode === "write" ? "Viết nháp đoạn mở đầu cho phần này." : "Phần này nên cải thiện gì?")}` : ""}`.trim();
+${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(prompt || "").slice(0, 1500) || (mode === "write" ? "Viết nháp đoạn mở đầu cho phần này." : "Phần này nên cải thiện gì?")}` : mode === "sources" && String(prompt || "").trim() ? `CHỦ ĐỀ SINH VIÊN MUỐN TÌM NGUỒN: ${String(prompt).slice(0, 500)}` : ""}`.trim();
   const search = mode === "sources";
   // Tên model: ưu tiên biến môi trường, rồi bản Flash mới nhất; model bị Google ngừng (404) thì thử tên kế tiếp
   // Mỗi model có hạn mức miễn phí riêng: model hết lượt (429), bận (500/503) hoặc đã ngừng (404) → thử model kế tiếp
@@ -196,7 +196,7 @@ export default async function handler(req, res) {
     if (!r.data) return res.status(502).json({ error: "ONTA AI trả kết quả không đọc được – thử lại." });
 
     const at = new Date().toISOString();
-    const note = { result: r.data, at, by: uid, provider: provider(), ...(mode === "write" || mode === "chat" ? { prompt: String(body.prompt || "").slice(0, 500) } : {}) };
+    const note = { result: r.data, at, by: uid, provider: provider(), ...(mode === "write" || mode === "chat" || (mode === "sources" && body.prompt) ? { prompt: String(body.prompt || "").slice(0, 500) } : {}) };
     await pRef.collection("aiNotes").doc(taskId).set({ [mode]: note, updatedAt: at }, { merge: true });
     await db.collection("events").doc().set({ type: "ai_use", pid, uid, meta: mode, at }).catch(() => {});
     return res.status(200).json({ ok: true, mode, ...note, scope: pro ? "group" : "user", remaining: Math.max(0, max - used - 1), truncated: r.truncated || false });

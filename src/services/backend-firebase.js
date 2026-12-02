@@ -667,6 +667,13 @@ export const backend = {
     return onSnapshot(collection(fs, "projects", pid, "drafts"), snap => cb(Object.fromEntries(snap.docs.map(d => [d.id, d.data()]))), onError || (() => cb({})));
   },
   async saveDraft(pid, taskId, patch) { await guard(setDoc(doc(fs, "projects", pid, "drafts", taskId), { ...patch, updatedAt: nowIso() }, { merge: true })); },
+  // Bản làm bài chung (Pro): bình luận theo phần + lịch sử phiên bản (bản chụp nội dung)
+  watchDocComments(pid, cb) { return onSnapshot(collection(fs, "projects", pid, "docComments"), snap => cb(snap.docs.map(withId).sort((a, b) => String(a.at).localeCompare(String(b.at)))), () => cb([])); },
+  async addDocComment(pid, c) { const ref = await guard(addDoc(collection(fs, "projects", pid, "docComments"), { ...c, at: nowIso() })); return ref.id; },
+  async updateDocComment(pid, id, patch) { await guard(updateDoc(doc(fs, "projects", pid, "docComments", id), patch)); },
+  async deleteDocComment(pid, id) { await guard(deleteDoc(doc(fs, "projects", pid, "docComments", id))); },
+  watchDraftVersions(pid, taskId, cb) { return onSnapshot(query(collection(fs, "projects", pid, "draftVersions"), where("taskId", "==", taskId)), snap => cb(snap.docs.map(withId).sort((a, b) => String(b.at).localeCompare(String(a.at)))), () => cb([])); },
+  async addDraftVersion(pid, v) { await guard(addDoc(collection(fs, "projects", pid, "draftVersions"), { ...v, at: nowIso() })); },
   // Plus – Thư viện học tập: projects/{pid}/library/{docId}
   watchLibrary(pid, cb, onError) {
     return onSnapshot(collection(fs, "projects", pid, "library"), snap => cb(snap.docs.map(withId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), onError || (() => cb([])));

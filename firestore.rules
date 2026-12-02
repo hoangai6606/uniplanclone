@@ -429,6 +429,22 @@ service cloud.firestore {
         allow read: if isMember(pid);
         allow write: if false;
       }
+      // Bản làm bài chung (Pro): bình luận theo phần – người viết sửa/xoá của mình, ai trong nhóm cũng đánh dấu "đã xử lý" được
+      match /docComments/{cid} {
+        allow read: if isMember(pid);
+        allow create: if isMember(pid) && request.resource.data.by == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+        allow update: if isMember(pid) && (resource.data.by == request.auth.uid || isLeader(pid) || onlyChanged([resolved, resolvedBy, resolvedAt]))
+          && request.resource.data.by == resource.data.by;
+        allow delete: if isMember(pid) && (resource.data.by == request.auth.uid || isLeader(pid));
+      }
+      // Lịch sử phiên bản: bản chụp nội dung, chỉ thêm (không sửa); khôi phục = ghi lại vào drafts theo quyền của drafts
+      match /draftVersions/{vid} {
+        allow read: if isMember(pid);
+        allow create: if isMember(pid) && roleIn(pid) != teacher && request.resource.data.by == request.auth.uid && request.resource.data.taskId is string;
+        allow update: if false;
+        allow delete: if isLeader(pid);
+      }
       match /drafts/{taskId} {
         allow read: if isMember(pid);
         // Tài liệu chung (Free): nhóm trưởng và Biên tập sửa mọi phần; người được giao sửa phần mình; Chỉ xem không sửa
