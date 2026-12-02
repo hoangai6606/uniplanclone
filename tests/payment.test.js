@@ -67,3 +67,18 @@ test("đơn Work: gói ghi loại workspace để thành viên đọc được",
   const d = decidePayment({ tx: { id: 9, transferType: "in", code: "ONTAABCD2345", transferAmount: 29000 }, order, current: null, now: Date.UTC(2026, 10, 15) });
   assert.equal(d.billing.kind, "workspace");
 });
+
+test("mã thanh toán: SePay cắt cụt mã / ngân hàng chèn dấu cách vẫn khớp đơn", async () => {
+  const { codesFromTx, txHasCode } = await import("../src/lib/payment.js");
+  // SePay cấu hình 6 ký tự → code bị cắt; nội dung vẫn có đủ mã
+  const cut = { code: "ONTANLXKSG", content: "ONTANLXKSGMV FT25335123456" };
+  assert.equal(codesFromTx(cut)[0], "ONTANLXKSGMV");
+  assert.ok(codesFromTx(cut).includes("ONTANLXKSG"));
+  assert.ok(txHasCode({ content: "MBVCB.123 onta nlxk-sgmv chuyen tien" }, "ONTANLXKSGMV"));
+  assert.ok(!txHasCode({ content: "ONTAAAAAAAAA" }, "ONTANLXKSGMV"));
+  const order = { id: "o1", code: "ONTANLXKSGMV", kind: "project", targetId: "p1", tier: "pro", months: 1, amount: 79000, status: "pending" };
+  const d = decidePayment({ tx: { id: 1, transferType: "in", transferAmount: 79000, ...cut }, order, current: null });
+  assert.equal(d.action, "activate");
+  assert.equal(d.code, "ONTANLXKSGMV");
+  assert.equal(d.billing.tier, "pro");
+});

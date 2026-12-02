@@ -26,11 +26,33 @@ export function newPaymentCode(rand = Math.random) {
 }
 export const amountOf = (tier, months) => (PRICES[tier] || 0) * months;
 
-/** Tìm mã thanh toán trong giao dịch: ưu tiên trường `code` SePay đã tách, nếu trống thì tìm trong nội dung. */
+/**
+ * Mọi mã có thể có trong giao dịch, theo thứ tự ưu tiên. Không tin hẳn vào trường `code` SePay tự tách
+ * (cấu hình độ dài sai thì SePay cắt cụt mã), ngân hàng cũng hay chèn dấu cách / gạch ngang vào nội dung.
+ */
+export function codesFromTx(tx = {}) {
+  const out = [];
+  const add = c => { if (c && !out.includes(c)) out.push(c); };
+  const sepay = tx.code ? String(tx.code).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+  if (new RegExp(`^${CODE_PREFIX}[A-Z0-9]{8}$`).test(sepay)) add(sepay);
+  const texts = [tx.content, tx.description].map(x => String(x || "").toUpperCase());
+  for (const s of texts) for (const m of s.matchAll(new RegExp(`(?<![A-Z0-9])${CODE_PREFIX}[A-Z0-9]{8}(?![A-Z0-9])`, "g"))) add(m[0]); // mã đứng riêng, đủ 8 ký tự
+  for (const s of texts) for (const m of s.replace(/[^A-Z0-9]/g, "").matchAll(new RegExp(`${CODE_PREFIX}[A-Z0-9]{8}`, "g"))) add(m[0]); // "ONTA NLXK-SGMV" → "ONTANLXKSGMV"
+  for (const s of texts) for (const m of s.matchAll(new RegExp(`${CODE_PREFIX}[A-Z0-9]{6,8}`, "g"))) add(m[0]);
+  add(sepay);
+  return out;
+}
+
+/** Mã thanh toán chính của giao dịch (mã đầu tiên tìm được). */
 export function codeFromTx(tx) {
-  if (tx.code) return String(tx.code).toUpperCase();
-  const m = String(tx.content || tx.description || "").toUpperCase().match(new RegExp(`${CODE_PREFIX}[A-Z0-9]{6,8}`));
-  return m ? m[0] : "";
+  return codesFromTx(tx)[0] || "";
+}
+
+/** Nội dung giao dịch có chứa mã đơn không (bỏ dấu cách, gạch ngang, chữ thường). */
+export function txHasCode(tx, code) {
+  const c = String(code || "").toUpperCase();
+  if (!c) return false;
+  return codesFromTx(tx).includes(c) || [tx.content, tx.description, tx.code].some(x => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "").includes(c));
 }
 
 const isoDay = ms => new Date(ms + 7 * 3600000).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
@@ -49,7 +71,7 @@ export function extendUntil(current, months, now = Date.now()) {
  */
 export function decidePayment({ tx, order, current, now = Date.now() }) {
   if (tx.transferType !== "in") return { action: "ignore", reason: "Giao dịch tiền ra" };
-  const code = codeFromTx(tx);
+  const code = order?.code && txHasCode(tx, order.code) ? order.code : codeFromTx(tx);
   if (!code) return { action: "ignore", reason: "Không có mã thanh toán ONTA" };
   if (!order) return { action: "unmatched", reason: `Không tìm thấy đơn ${code}`, code };
   if (order.status === "paid") return { action: "duplicate", reason: "Đơn đã được thanh toán trước đó", code };

@@ -782,6 +782,8 @@ export const backend = {
   },
   // ---------- Thanh toán SePay: đơn do nhóm trưởng tạo, webhook máy chủ đổi trạng thái ----------
   async createOrder(order) { const ref = await guard(addDoc(collection(fs, "orders"), { ...order, createdAt: nowIso() })); return ref.id; },
+  // Tự kiểm tra lại: máy chủ khớp giao dịch đã nhận (nội dung có mã đơn) mà trước đó chưa khớp được
+  async reconcileOrder(id) { const r = await fetch(`/api/sepay-webhook?reconcile=${encodeURIComponent(id)}`, { method: "POST" }); return r.ok ? r.json() : { ok: false }; },
   watchOrder(id, cb, onError) { return onSnapshot(doc(fs, "orders", id), snap => cb(snap.exists() ? { id: snap.id, ...snap.data() } : null), onError || (() => cb(null))); },
   async listMyOrders(userId) { const snap = await guard(getDocs(query(collection(fs, "orders"), where("by", "==", userId), limit(50)))); return snap.docs.map(withId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); },
   async adminActivateOrder(admin, order, note) {

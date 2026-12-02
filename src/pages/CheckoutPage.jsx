@@ -59,6 +59,50 @@ function GroupCard({ g, on, onPick }) {
   );
 }
 
+// Đang chờ tiền vào: tự kiểm tra lại với máy chủ (khớp giao dịch đã nhận mà chưa khớp đơn), có nút kiểm tra lại,
+// chờ lâu thì nói rõ phải làm gì – không để vòng quay mãi.
+function PayWait({ order, backend, notify, user }) {
+  const [checking, setChecking] = useState(false);
+  const [reported, setReported] = useState(false);
+  const report = async () => {
+    try {
+      await backend.sendFeedback({ type: "payment", text: `Đã chuyển khoản nhưng gói chưa bật. Mã đơn ${order.code} · ${order.amount}đ · gói ${order.tier} ${order.months} tháng · ${order.groupName} · đơn ${order.id}`, path: "/thanh-toan", uid: user.id, email: user.email || "" });
+      setReported(true); notify("Đã báo quản trị ONTA – gói sẽ được bật ngay khi đối soát xong giao dịch.", "success");
+    } catch { notify("Chưa gửi được, thử lại sau ít phút.", "error"); }
+  };
+  const [tries, setTries] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const since = Date.parse(order.createdAt || "") || now;
+  const mins = Math.floor((now - since) / 60000);
+  const check = async manual => {
+    if (!backend.reconcileOrder) return;
+    if (manual) setChecking(true);
+    try {
+      const r = await backend.reconcileOrder(order.id);
+      if (manual && r?.status === "pending") notify("Chưa thấy tiền vào với nội dung " + order.code + ". Ngân hàng có thể chậm vài phút – ONTA vẫn tự kiểm tra.", "info");
+    } catch { if (manual) notify("Chưa kiểm tra được – thử lại sau ít phút.", "error"); }
+    finally { setTries(n => n + 1); if (manual) setChecking(false); }
+  };
+  useEffect(() => {
+    const t = setInterval(() => { setNow(Date.now()); check(false); }, 20000);
+    return () => clearInterval(t);
+  }, [order.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <p className="ck-wait"><span className="ck-spin" /> Đang chờ tiền vào… trang tự cập nhật, thường trong 1 phút.</p>
+      <div className="ck-row">
+        <button className="ck-btn" disabled={checking} onClick={() => check(true)}>{checking ? "Đang kiểm tra…" : "Tôi đã chuyển khoản – kiểm tra lại"}</button>
+      </div>
+      {(mins >= 5 || tries >= 2 && mins >= 3) && (
+        <div className="ck-help">
+          <p>Đã chuyển hơn {Math.max(mins, 3)} phút mà gói chưa bật? Tiền của bạn không mất – bấm nút dưới, ONTA nhận được mã <b>{order.code}</b> và bật gói cho bạn sau khi đối soát.</p>
+          {reported ? <b>✓ Đã báo quản trị ONTA</b> : <button className="ck-btn ghost" onClick={report}>Báo ONTA bật gói giúp tôi</button>}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Step({ n, title, children }) {
   return <section className="ck-step"><h2><span>{n}</span>{title}</h2>{children}</section>;
 }
@@ -102,7 +146,8 @@ export default function CheckoutPage({ query = {} }) {
     try {
       const o = { code: newPaymentCode(), kind: group.kind, targetId: group.id, groupName: group.kind === "user" ? `Cá nhân – ${user.name || user.email || ""}`.trim() : group.name, tier, months, amount: amountOf(tier, months), status: "pending", by: user.id };
       const id = await backend.createOrder(o);
-      setOrder({ ...o, id }); setOrderId(id);
+      setOrder({ ...o, id, createdAt: new Date().toISOString() }); setOrderId(id);
+      try { const h = window.location.hash; if (!/[?&]order=/.test(h)) window.history.replaceState(null, "", h + (h.includes("?") ? "&" : "?") + "order=" + id); } catch { /* bỏ qua */ } // tải lại trang vẫn giữ đơn
       jt("checkout_qr", { meta: `${tier}-${months}` });
     } catch (e) { notify(e?.message || "Không tạo được đơn thanh toán.", "error"); }
     finally { setBusy(false); }
@@ -145,7 +190,7 @@ export default function CheckoutPage({ query = {} }) {
         <p className="ck-warn">Ghi <b>đúng nội dung {order.code}</b> và chuyển <b>đủ số tiền</b> – ONTA dựa vào hai thông tin này để bật gói tự động.</p>
         {order.status === "underpaid"
           ? <p className="ck-err">Đã nhận tiền nhưng chưa đủ ({order.note}). Liên hệ quản trị ONTA để được hỗ trợ – không chuyển lại toàn bộ.</p>
-          : <p className="ck-wait"><span className="ck-spin" /> Đang chờ tiền vào… trang tự cập nhật, thường trong 1 phút.</p>}
+          : <PayWait order={order} backend={backend} notify={notify} user={user} />}
         <div className="ck-row">
           {demo && <button className="ck-btn ghost" onClick={() => backend.demoSimulatePay(order.id)}>Giả lập đã chuyển khoản (chỉ bản demo)</button>}
           <button className="ck-btn ghost" onClick={() => { setOrder(null); setOrderId(""); }}>Đổi lựa chọn</button>

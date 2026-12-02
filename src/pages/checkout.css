@@ -117,3 +117,5 @@
   .ck-total { flex-wrap: wrap; } .ck-total strong { font-size: 26px; }
   .ck-dl { grid-template-columns: 1fr; gap: 2px 0; } .ck-dl dd { margin-bottom: 8px; }
 }
+.ck-help { display: grid; gap: 10px; justify-items: start; margin: 0; padding: 10px 14px; border-radius: 12px; background: #f1f5ff; color: #2a3f86; line-height: 1.5; }
+.ck-help p { margin: 0; }

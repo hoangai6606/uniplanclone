@@ -719,6 +719,7 @@ export const backend = {
   async logEvent(e) { ensureAdmin(); db.events.push({ ...clone(e), id: uid("ev") }); if (db.events.length > 5000) db.events.splice(0, db.events.length - 5000); persist(); },
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
   // ---------- Thanh toán (demo): giả lập webhook SePay bằng đúng logic của máy chủ ----------
+  async reconcileOrder(id) { return { ok: true, status: db.orders[id]?.status || "missing" }; },
   async createOrder(order) { ensureAdmin(); const id = uid("o"); db.orders[id] = { ...clone(order), id, createdAt: nowIso() }; persist(); return id; },
   watchOrder(id, cb) { ensureAdmin(); return subscribe(() => clone(db.orders[id] || null), cb); },
   async demoSimulatePay(orderId, amount) {
