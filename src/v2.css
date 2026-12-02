@@ -1775,3 +1775,5 @@ button.ms-part:hover:not(:disabled) { border-color: #9db8f5; }
 [data-theme="dark"] .ps2-items{color:#c5cde3}
 @media (max-width:1100px){.ps2{grid-template-columns:1fr}}
 @media (max-width:720px){.ps2 .sa{padding:16px}.ps2 .sa-ai-h h3{font-size:18px}.ps2 .sa-bot{width:48px;height:48px}.ps2 .sa-modes button{flex:1 1 calc(50% - 12px);justify-content:center;padding:10px 12px;font-size:14px}.ps2 .sa-out{padding:14px}.ps2 .sa-ol{padding-left:22px}.ps2-checks>li{grid-template-columns:30px minmax(0,1fr)}.ps2-act{grid-column:2;text-align:left}.sa-menu{min-width:0;right:0}}
+.prp-renew{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#fff7e0;color:#7a5200;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+[data-theme="dark"] .prp-renew{background:#3a2f12;color:#f3d48a}

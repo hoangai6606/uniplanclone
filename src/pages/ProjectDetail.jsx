@@ -510,7 +510,7 @@ export default function ProjectDetail({ id }) {
             {role !== "teacher" && <Milestone project={project} tasks={tasks} />}
             {role !== "teacher" && <PulseLine project={project} tasks={tasks} />}
             <MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />
-            {role !== "teacher" && <ProPanel project={project} tasks={tasks} role={role} plan={plan} />}
+            {role !== "teacher" && <ProPanel project={project} role={role} plan={plan} />}
             {role === "leader" && <SetupCheck project={project} tasks={tasks} />}
             <GroupOverview project={project} tasks={tasks} role={role} onTab={goTab} />
             <details className="room-more gp-extra"><summary><b>Dự báo về đích và bài nộp cuối</b><span>Tiến trình nhóm, việc sắp đến hạn, link bài nộp</span></summary><Overview project={project} tasks={tasks} role={role} /></details>
@@ -561,7 +561,7 @@ export default function ProjectDetail({ id }) {
     ];
     return (
       <MProject project={project} tasks={tasks} role={role} current={current} goTab={goTab} menu={menu}>
-        {current === "list" ? <>{role !== "teacher" && <Milestone project={project} tasks={tasks} />}{role !== "teacher" && <PulseLine project={project} tasks={tasks} />}<MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role !== "teacher" && <ProPanel project={project} tasks={tasks} role={role} plan={plan} />}{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
+        {current === "list" ? <>{role !== "teacher" && <Milestone project={project} tasks={tasks} />}{role !== "teacher" && <PulseLine project={project} tasks={tasks} />}<MissionBoard project={project} tasks={tasks} role={role} fresh={Boolean(query.invite)} />{role !== "teacher" && <ProPanel project={project} role={role} plan={plan} />}{role === "leader" && <SetupCheck project={project} tasks={tasks} />}<MProjectTasks project={project} tasks={tasks} role={role} /></> : panel}
       </MProject>
     );
   }
