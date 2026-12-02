@@ -1,8 +1,19 @@
 {
   "rewrites": [
-    { "source": "/m/:code", "destination": "/api/mission?code=:code" }
+    {
+      "source": "/m/:code",
+      "destination": "/api/mission?code=:code"
+    }
   ],
   "crons": [
-    { "path": "/api/daily-nudges", "schedule": "0 1 * * *" }
-  ]
+    {
+      "path": "/api/daily-nudges",
+      "schedule": "0 1 * * *"
+    }
+  ],
+  "functions": {
+    "api/ai.js": {
+      "maxDuration": 60
+    }
+  }
 }

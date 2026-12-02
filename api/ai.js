@@ -8,7 +8,7 @@
 //   (gói miễn phí, tạo khoá ở aistudio.google.com – không cần thẻ). Cần thêm FIREBASE_SERVICE_ACCOUNT, VITE_FIREBASE_API_KEY.
 // Biến môi trường đặt trong Vercel – KHÔNG dán vào chat / không commit.
 //   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 40 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
-//   GEMINI_MODEL (mặc định gemini-flash-latest).
+//   GEMINI_MODEL (mặc định gemini-3.5-flash-lite).
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, AI_PLUS_LIMIT, AI_CONSENT_V, PRO_ONLY_MODES, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
 import { billingWorkspaceId } from "../src/lib/plans.js";
@@ -91,7 +91,8 @@ ${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(p
   const search = mode === "sources";
   // Tên model: ưu tiên biến môi trường, rồi bản Flash mới nhất; model bị Google ngừng (404) thì thử tên kế tiếp
   // Mỗi model có hạn mức miễn phí riêng: model hết lượt (429), bận (500/503) hoặc đã ngừng (404) → thử model kế tiếp
-  const models = [...new Set([process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean))];
+  // Google (12/2026): gemini-2.5-* đã ngừng cho người dùng mới, khuyên dùng gemini-3.5-flash-lite (nhanh, có gói miễn phí).
+  const models = [...new Set([process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean))];
   const body = {
     systemInstruction: { parts: [{ text: SYSTEM[mode] + `
 Chỉ trả về một đối tượng JSON đúng cấu trúc: ${JSON.stringify(SCHEMAS[mode])}` }] },
@@ -99,10 +100,15 @@ Chỉ trả về một đối tượng JSON đúng cấu trúc: ${JSON.stringify
     generationConfig: { temperature: mode === "check" ? 0.2 : 0.6, maxOutputTokens: 8192, ...(search ? {} : { responseMimeType: "application/json" }) },
     ...(search ? { tools: [{ google_search: {} }] } : {})
   };
-  let r, j = {};
+  let r = { ok: false, status: 503 }, j = {};
+  const started = Date.now();
   for (const model of models) {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY }, body: JSON.stringify(body) });
-    j = await r.json().catch(() => ({}));
+    const budget = 45000 - (Date.now() - started); // tổng thời gian chờ tối đa ~45 giây, không để người dùng chờ mãi
+    if (budget < 5000) break;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.min(budget, 25000)) });
+      j = await r.json().catch(() => ({}));
+    } catch (e) { r = { ok: false, status: 503 }; j = { error: { message: e?.name === "TimeoutError" ? "Quá thời gian chờ" : String(e?.message || e) } }; }
     if (r.ok || ![404, 429, 500, 503].includes(r.status)) break;
     console.error(`Gemini ${model} → ${r.status}:`, String(j?.error?.message || "").slice(0, 300)); // xem trong Vercel Logs
   }
