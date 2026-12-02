@@ -42,3 +42,10 @@ test("Dự phòng không AI: dàn ý / tự kiểm tra / hỏi đáp theo quy t�
   assert.equal(ruleResult("sources", { project, task }), null);
   assert.ok(FALLBACK_CODES.includes(errCode({ status: 503 })));
 });
+
+test("Dự phòng: câu hỏi nội dung bài → nói rõ cần AI, không trả lời lạc đề", async () => {
+  const { ruleResult } = await import("../src/lib/aiRules.js");
+  const task = { id: "t", title: "Phân tích đối thủ", status: "todo" };
+  const a = ruleResult("chat", { project: { name: "X", members: {} }, task, sections: [task], drafts: {}, prompt: "đối thủ ảnh hưởng thế nào tới thị trường" });
+  assert.match(a.answer, /cần ONTA AI/);
+});

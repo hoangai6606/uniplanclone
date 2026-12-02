@@ -8,7 +8,7 @@
 //   (gói miễn phí, tạo khoá ở aistudio.google.com – không cần thẻ). Cần thêm FIREBASE_SERVICE_ACCOUNT, VITE_FIREBASE_API_KEY.
 // Biến môi trường đặt trong Vercel – KHÔNG dán vào chat / không commit.
 //   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 40 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
-//   GEMINI_MODEL (mặc định gemini-2.5-flash).
+//   GEMINI_MODEL (mặc định gemini-flash-latest).
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, AI_PLUS_LIMIT, AI_CONSENT_V, PRO_ONLY_MODES, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
 import { billingWorkspaceId } from "../src/lib/plans.js";
@@ -89,7 +89,9 @@ export async function callGemini({ mode, context, prompt }) {
 
 ${mode === "write" || mode === "chat" ? `YÊU CẦU CỦA SINH VIÊN: ${String(prompt || "").slice(0, 1500) || (mode === "write" ? "Viết nháp đoạn mở đầu cho phần này." : "Phần này nên cải thiện gì?")}` : ""}`.trim();
   const search = mode === "sources";
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  // Tên model: ưu tiên biến môi trường, rồi bản Flash mới nhất; model bị Google ngừng (404) thì thử tên kế tiếp
+  // Mỗi model có hạn mức miễn phí riêng: model hết lượt (429), bận (500/503) hoặc đã ngừng (404) → thử model kế tiếp
+  const models = [...new Set([process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean))];
   const body = {
     systemInstruction: { parts: [{ text: SYSTEM[mode] + `
 Chỉ trả về một đối tượng JSON đúng cấu trúc: ${JSON.stringify(SCHEMAS[mode])}` }] },
@@ -97,8 +99,13 @@ Chỉ trả về một đối tượng JSON đúng cấu trúc: ${JSON.stringify
     generationConfig: { temperature: mode === "check" ? 0.2 : 0.6, maxOutputTokens: 8192, ...(search ? {} : { responseMimeType: "application/json" }) },
     ...(search ? { tools: [{ google_search: {} }] } : {})
   };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
+  let r, j = {};
+  for (const model of models) {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY }, body: JSON.stringify(body) });
+    j = await r.json().catch(() => ({}));
+    if (r.ok || ![404, 429, 500, 503].includes(r.status)) break;
+    console.error(`Gemini ${model} → ${r.status}:`, String(j?.error?.message || "").slice(0, 300)); // xem trong Vercel Logs
+  }
   if (!r.ok) throw Object.assign(new Error(j?.error?.message || `Gemini lỗi ${r.status}`), { gemini: r.status });
   const c = j.candidates?.[0];
   if (!c || ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"].includes(c.finishReason)) return { refused: true };
@@ -188,6 +195,7 @@ export default async function handler(req, res) {
     await db.collection("events").doc().set({ type: "ai_use", pid, uid, meta: mode, at }).catch(() => {});
     return res.status(200).json({ ok: true, mode, ...note, scope: pro ? "group" : "user", remaining: Math.max(0, max - used - 1), truncated: r.truncated || false });
   } catch (e) {
-    return res.status(500).json({ error: "ONTA AI gặp lỗi – thử lại sau.", detail: String(e?.message || e).slice(0, 160) });
+    console.error("ONTA AI lỗi:", e?.gemini || "", String(e?.message || e).slice(0, 500));
+    return res.status(500).json({ error: `ONTA AI gặp lỗi – thử lại sau. (${String(e?.message || e).slice(0, 140)})` });
   }
 }

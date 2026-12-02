@@ -22,6 +22,8 @@ export function ruleResult(mode, { project, task, draft, reqs = [], sections = [
   }
   if (mode === "chat") {
     const a = answer(prompt || "", { project, sections: sections.map(t => ({ title: t.title, taskId: t.id, task: t })), drafts, me: userId, requirements: reqs, nameOf: id => memberName(project, id) });
+    // Câu hỏi về nội dung bài (không phải tiến độ nhóm): quy tắc không trả lời được – nói thẳng, không trả lời lạc đề
+    if (a.kind === "unknown") return { answer: "Câu này cần ONTA AI đọc nội dung bài nên chưa trả lời được lúc này – thử lại sau ít phút.\nTrong lúc chờ, ONTA trả lời ngay được các câu về bài nhóm: “Phần nào chưa xong?”, “Ai đang trễ hạn?”, “Hạn nộp là khi nào?”, “Phần của tôi là gì?”." };
     return { answer: a.text };
   }
   return null;
