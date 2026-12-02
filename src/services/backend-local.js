@@ -721,7 +721,7 @@ export const backend = {
   async adminListEvents(sinceIso) { ensureAdmin(); await delay(); return clone(db.events.filter(e => e.at >= sinceIso)); },
   // ---------- Thanh toán (demo): giả lập webhook SePay bằng đúng logic của máy chủ ----------
   // ONTA AI ở bản demo: ví dụ minh hoạ (ghi rõ không phải AI thật), lưu như bản chính để xem được luồng
-  async aiStatus() { return { ready: true, demo: true, limit: 40 }; },
+  async aiStatus() { return { ready: true, demo: true, limit: 20, plusLimit: 5 }; },
   async aiRun({ pid, taskId, mode, prompt }) {
     ensurePaid(); db.aiNotes ||= {};
     const task = (db.tasks[pid] || {})[taskId]; const project = db.projects[pid];

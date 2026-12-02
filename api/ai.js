@@ -7,7 +7,7 @@
 // AI dùng (theo khoá có trên máy chủ): ANTHROPIC_API_KEY → Claude (trả phí); nếu không có thì GEMINI_API_KEY → Google Gemini
 //   (gói miễn phí, tạo khoá ở aistudio.google.com – không cần thẻ). Cần thêm FIREBASE_SERVICE_ACCOUNT, VITE_FIREBASE_API_KEY.
 // Biến môi trường đặt trong Vercel – KHÔNG dán vào chat / không commit.
-//   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 40 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
+//   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 20 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
 //   GEMINI_MODEL (mặc định gemini-3.5-flash-lite).
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, AI_PLUS_LIMIT, AI_CONSENT_V, PRO_ONLY_MODES, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";

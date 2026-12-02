@@ -1704,3 +1704,74 @@ button.ms-part:hover:not(:disabled) { border-color: #9db8f5; }
 .ps-outline-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .ps-outline-h .ac-link{margin-left:auto}
 [data-theme="dark"] .ps-passed{background:#173a2c;color:#5fd49a}
+/* ===== Sẵn sàng nộp v2 (theo thiết kế): trái ONTA AI · phải Các phần / Kiểm tra / Thứ tự ghép ===== */
+.ps2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:18px;align-items:start}
+.ps2 .sa{display:grid;gap:16px;padding:22px 24px;border:1px solid var(--border,#e6e9f2);border-radius:18px;background:var(--card,#fff);min-width:0}
+.ps2 .sa-ai-h{gap:16px;align-items:center}
+.ps2 .sa-bot{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#eef3ff}
+.ps2 .sa-ai-h h3{margin:0;font-size:22px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ps2 .sa-beta{font-size:13px;padding:3px 10px}
+.ps2 .sa-sub{margin:4px 0 0;font-size:14.5px}
+.ps2 .sa-modes{gap:10px}
+.ps2 .sa-modes button{padding:10px 16px;font-size:14.5px;gap:7px;border-radius:999px;white-space:nowrap}
+.ps2 .sa-out{min-height:260px;padding:20px 22px;border-radius:16px;background:#f6f8fd}
+.ps2 .sa-res-h{align-items:center;justify-content:flex-start}
+.ps2 .sa-res-h b{flex:1;font-size:18px}
+.sa-spark{color:#2453d6;font-size:20px;line-height:1}
+.ps2 .sa-start{gap:10px}
+.ps2 .sa-start .sa-res-h{width:100%}
+.ps2 .sa-ol{padding-left:40px;gap:10px;font-size:15px}
+.ps2 .sa-ol ul{font-size:14.5px;line-height:1.55}
+.ps2 .sa-ask{position:relative;align-items:center;gap:10px;padding:6px 6px 6px 8px;border:1px solid var(--border,#dfe4ef);border-radius:16px;background:var(--card,#fff)}
+.ps2 .sa-ask input{border:0;padding:10px 6px;font-size:15px;background:transparent}
+.ps2 .sa-ask input:focus{outline:none}
+.ps2 .sa-ask:focus-within{border-color:#2453d6;box-shadow:0 0 0 3px rgba(36,83,214,.12)}
+.sa-plus{flex:none;width:40px;height:40px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--card,#fff);font-size:22px;line-height:1;color:inherit;cursor:pointer}
+.sa-send{flex:none;width:58px;height:48px;border:0;border-radius:14px;display:grid;place-items:center;background:#2453d6;color:#fff;cursor:pointer}
+.sa-send:disabled{opacity:.5;cursor:default}
+.sa-menu{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;display:grid;min-width:260px;padding:6px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--card,#fff);box-shadow:0 12px 30px rgba(15,23,42,.12)}
+.sa-menu button{padding:9px 12px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;text-align:left;color:inherit;cursor:pointer}
+.sa-menu button:hover{background:#eef3ff}
+.ps2-side{display:grid;gap:16px;min-width:0}
+.ps2-card{padding:18px;border:1px solid var(--border,#e6e9f2);border-radius:18px;background:var(--card,#fff);display:grid;gap:12px;min-width:0}
+.ps2-h{display:flex;gap:12px;align-items:flex-start}
+.ps2-ic{flex:none;color:#2453d6;margin-top:2px}
+.ps2-h h4{margin:0;font-size:18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ps2-h p{margin:2px 0 0;color:var(--muted,#64748b);font-size:13.5px}
+.ps2-badge{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#fdecea;color:#c0262d}
+.ps2-badge.ok{background:#e7f6ec;color:#16803c}
+.ps2-parts{list-style:none;margin:0;padding:0;border:1px solid var(--border,#eef0f5);border-radius:14px;overflow:hidden}
+.ps2-parts button{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-bottom:1px solid var(--border,#f1f3f8);background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.ps2-parts li:last-child button{border-bottom:0}
+.ps2-parts button.on{background:#eef3ff}
+.ps2-parts button>span{flex:1;min-width:0;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.ps2-chev{font-size:20px;color:#475569;font-weight:400}
+.ps2-checks{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ps2-checks>li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+.ps2-checks>li>i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:900;font-size:14px}
+.ps2-checks .lv-ok>i{background:#16a34a}.ps2-checks .lv-warn>i{background:#f5b31a}.ps2-checks .lv-bad>i{background:#dc2626}
+.ps2-ct{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.ps2-ct:disabled{cursor:default;opacity:1}
+.ps2-ct b,.ps2-ct small{display:block}.ps2-ct b{font-size:14.5px}.ps2-ct small{color:var(--muted,#64748b);font-size:12.5px;margin-top:1px}
+.ps2-act{border:0;background:none;padding:2px 0;font:inherit;font-size:13.5px;font-weight:700;color:#2453d6;cursor:pointer;white-space:nowrap;text-align:right}
+.ps2-items{grid-column:2/-1;margin:2px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:#334155}
+.ps2-human{border-top:1px solid var(--border,#eef0f5);padding-top:10px;display:grid;gap:8px}
+.ps2-human summary{cursor:pointer;font-weight:700;font-size:14px}
+.ps2-human summary small{font-weight:500;color:var(--muted,#64748b)}
+.ps2-order{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ps2-order li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#f6f8fd}
+.ps2-order li.drag{opacity:.5}
+.ps2-order li[draggable=true]{cursor:grab}
+.ps2-grip{color:#64748b;font-size:18px;line-height:1}
+.ps2-order .ps-pick{width:20px;height:20px;accent-color:#2453d6}
+.ps2-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e6ebf5;font-weight:800;font-size:14px}
+.ps2-t{flex:1;min-width:0}.ps2-t b,.ps2-t small{display:block}.ps2-t b{font-size:14.5px;overflow-wrap:anywhere}.ps2-t small{color:var(--muted,#64748b);font-size:12.5px}
+.ps2-t a{color:#2453d6}
+.ps2-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ps2-empty{margin:0;color:var(--muted,#64748b);font-size:13.5px}
+[data-theme="dark"] .ps2 .sa-out,[data-theme="dark"] .ps2-order li{background:#1d2747}
+[data-theme="dark"] .ps2-parts button.on,[data-theme="dark"] .ps2 .sa-bot,[data-theme="dark"] .sa-menu button:hover{background:#22305a}
+[data-theme="dark"] .ps2-n{background:#2a3658}
+[data-theme="dark"] .ps2-items{color:#c5cde3}
+@media (max-width:1100px){.ps2{grid-template-columns:1fr}}
+@media (max-width:720px){.ps2 .sa{padding:16px}.ps2 .sa-ai-h h3{font-size:18px}.ps2 .sa-bot{width:48px;height:48px}.ps2 .sa-modes button{flex:1 1 calc(50% - 12px);justify-content:center;padding:10px 12px;font-size:14px}.ps2 .sa-out{padding:14px}.ps2 .sa-ol{padding-left:22px}.ps2-checks>li{grid-template-columns:30px minmax(0,1fr)}.ps2-act{grid-column:2;text-align:left}.sa-menu{min-width:0;right:0}}

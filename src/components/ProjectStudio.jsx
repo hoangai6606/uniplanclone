@@ -1,4 +1,4 @@
-// PRO – Project Studio (Phòng hoàn thiện đồ án): kiểm tra sẵn sàng nộp, dàn ý báo cáo, xuất hồ sơ đồ án ra Word.
+// PRO – Sẵn sàng nộp (theo thiết kế): trái ONTA AI hỗ trợ phần đang chọn; phải Các phần của bài · Kiểm tra trước khi nộp · Thứ tự ghép bài ra Word.
 // Khu ONTA AI (StudioAI) hỗ trợ từng phần; kiểm tra sẵn sàng nộp dựa trên việc, bài nộp, yêu cầu đề bài và đóng góp.
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
@@ -10,7 +10,8 @@ import { readinessChecks, readinessOutcome } from "../lib/paid.js";
 import { memberStats } from "../lib/contribution.js";
 import { REQ_STATUS } from "./PaidTools.jsx";
 import { isFixTask, mergeParts, finalIssues } from "../lib/delivery.js";
-import StudioAI from "./StudioAI.jsx";
+import StudioAI, { firstPart, PART_ST } from "./StudioAI.jsx";
+const Ico = ({ d }) => <svg className="ps2-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const LV_ICON = { ok: "✓", warn: "!", bad: "✕" };
@@ -94,51 +95,92 @@ export function ProjectStudio({ project, tasks, role }) {
   const oc = readinessOutcome(r, project.humanChecks);
   const toggleHuman = h => actions.updateProject(project, { humanChecks: { ...(project.humanChecks || {}), [h.id]: h.done ? null : { by: user.id, at: new Date().toISOString() } } }, `${h.done ? "bỏ xác nhận" : "xác nhận"} "${h.label}"`, "Đã lưu");
 
+  const [sel, setSel] = useState("");
+  const pickDefault = firstPart(sections, user.id);
+  useEffect(() => { if (!sections.some(t => t.id === sel) && pickDefault) setSel(pickDefault.id); }, [sections, sel, pickDefault]);
+  const [drag, setDrag] = useState(null);
+  const dropOn = id => {
+    if (!drag || drag === id) return;
+    const ids = sections.map(t => t.id).filter(x => x !== drag);
+    ids.splice(ids.indexOf(id) + (sections.findIndex(t => t.id === drag) < sections.findIndex(t => t.id === id) ? 1 : 0), 0, drag);
+    setOrder(ids);
+    try { localStorage.setItem(key, JSON.stringify(ids)); } catch { /* bỏ qua */ }
+  };
+  const ACT = {
+    approved: isLeader && ["Mở Bàn giao để duyệt", "handoffs"],
+    evidence: ["Bổ sung bài nộp", "handoffs"],
+    requirements: [reqs.length ? "Mở Kiểm tra yêu cầu" : "Nhập đề bài để đối chiếu", "requirements"],
+    fixes: ["Mở Bàn giao", "handoffs"],
+    time: ["Mở Cứu tiến độ", "rescue"],
+    contribution: ["Xem Đóng góp", "contribution"]
+  };
+  const todo = pending + oc.humanLeft;
+  const docState = t => (drafts[t.id]?.text ? "có nội dung trong ONTA" : link(t) ? "bài ở link ngoài" : "chưa có bài");
+
   return (
-    <div className="pt-card">
-      <div className="pt-head">
-        <div><span className="tier-b pro">Pro</span><h3>Sẵn sàng nộp</h3><p>Kiểm tra, hoàn thiện nội dung với ONTA AI và ghép thành bản báo cáo chung.</p></div>
-        <div className="ps-actions"><button className="btn btn-outline btn-small" onClick={copyOutline}>📋 Sao chép dàn ý</button><button className="btn btn-primary btn-small" onClick={exportDoc}>Ghép bài ra Word</button></div>
-      </div>
+    <div className="ps2">
+      <StudioAI project={project} sections={sections} drafts={drafts} role={role} reqs={reqs} sel={sel} />
 
-      <StudioAI project={project} sections={sections} drafts={drafts} role={role} reqs={reqs} />
+      <aside className="ps2-side">
+        <section className="ps2-card" aria-label="Các phần của bài">
+          <div className="ps2-h"><Ico d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5" /><div><h4>Các phần của bài ({sections.length})</h4><p>Chọn phần để xem, làm việc hoặc nhờ AI hỗ trợ.</p></div></div>
+          <ul className="ps2-parts">
+            {sections.map((t, i) => {
+              const [tone, txt] = PART_ST[t.status] || PART_ST.todo;
+              return (
+                <li key={t.id}><button className={t.id === sel ? "on" : ""} aria-pressed={t.id === sel} onClick={() => setSel(t.id)}>
+                  <i className={`sa-dot ${t.status === "approved" ? "done" : t.id === sel ? "cur" : ""}`} aria-hidden="true">{t.status === "approved" ? "✓" : ""}</i>
+                  <span>Phần {i + 1} – {t.title}</span>
+                  <em className={`sa-st ${tone}`}>{txt}</em>
+                  <b className="ps2-chev" aria-hidden="true">›</b>
+                </button></li>
+              );
+            })}
+          </ul>
+          {!sections.length && <p className="ps2-empty">Nhóm chưa có phần việc nào.</p>}
+        </section>
 
-      <details className="ps-more" open={pending > 0 && oc.tone === "bad"}>
-      <summary><b>Kiểm tra sẵn sàng nộp của cả bài</b><span className={`ps-pill ${oc.tone}`}>{oc.status}</span><small>{pending ? `${pending} vấn đề cần xử lý` : "Các mục tự động đều đạt"} · {oc.humanLeft ? `${oc.humanLeft} mục cần người xác nhận` : "đã xác nhận đủ"} · thứ tự ghép bài</small></summary>
-      {r.checks.some(c => c.level === "ok") && <p className="ps-passed">✓ Đã đạt: {r.checks.filter(c => c.level === "ok").map(c => c.title).join(" · ")}</p>}
-      <div className="ps-checks">
-        {r.checks.filter(c => c.level !== "ok").map(c => (
-          <div key={c.id} className={`ps-check lv-${c.level}`}>
-            <button onClick={() => setOpen(open === c.id ? null : c.id)} disabled={!c.items.length}>
-              <i>{LV_ICON[c.level]}</i><span><b>{c.title}</b><small>{c.detail}</small></span>{c.items.length > 0 && <em>{open === c.id ? "−" : "+"}</em>}
-            </button>
-            {open === c.id && <ul>{c.items.slice(0, 8).map(x => <li key={x}>{x}</li>)}{c.items.length > 8 && <li>… và {c.items.length - 8} mục nữa</li>}</ul>}
-            {c.id === "requirements" && c.level !== "ok" && <button className="ac-link ps-go" onClick={() => goTab("requirements")}>{reqs.length ? "Mở Kiểm tra yêu cầu →" : "Nhập đề bài để đối chiếu →"}</button>}
-            {c.id === "approved" && c.level !== "ok" && isLeader && <button className="ac-link ps-go" onClick={() => goTab("handoffs")}>Mở Bàn giao để duyệt →</button>}
-            {c.id === "time" && c.level !== "ok" && <button className="ac-link ps-go" onClick={() => goTab("rescue")}>Mở Cứu tiến độ →</button>}
+        <section className="ps2-card" aria-label="Kiểm tra trước khi nộp">
+          <div className="ps2-h"><Ico d="M4 4h16v16H4zM8 12l3 3 5-6" /><div><h4>Kiểm tra trước khi nộp {todo > 0 ? <span className="ps2-badge">Còn {todo} mục cần xử lý</span> : <span className="ps2-badge ok">Đã sẵn sàng</span>}</h4><p>Đối chiếu nhanh các tiêu chí quan trọng để đảm bảo bài đã sẵn sàng.</p></div></div>
+          <ul className="ps2-checks">
+            {r.checks.map(c => {
+              const act = c.level !== "ok" && ACT[c.id];
+              return (
+                <li key={c.id} className={`lv-${c.level}`}>
+                  <i aria-hidden="true">{LV_ICON[c.level]}</i>
+                  <button className="ps2-ct" onClick={() => setOpen(open === c.id ? null : c.id)} disabled={!c.items.length} aria-expanded={open === c.id}><b>{c.title}</b><small>{c.detail}</small></button>
+                  {act && <button className="ps2-act" onClick={() => goTab(act[1])}>{act[0]} →</button>}
+                  {open === c.id && <ul className="ps2-items">{c.items.slice(0, 8).map(x => <li key={x}>{x}</li>)}{c.items.length > 8 && <li>… và {c.items.length - 8} mục nữa</li>}</ul>}
+                </li>
+              );
+            })}
+          </ul>
+          <details className="ps2-human" open={oc.humanLeft > 0 && isLeader}>
+            <summary>Cần người xác nhận <small>({oc.human.length - oc.humanLeft}/{oc.human.length}) – ONTA không tự kiểm tra được{isLeader ? "" : ", nhóm trưởng đánh dấu"}</small></summary>
+            {oc.human.map(h => <label key={h.id} className={`ps-hc ${h.done ? "done" : ""}`}><input type="checkbox" checked={h.done} disabled={!isLeader} onChange={() => toggleHuman(h)} /><span>{h.label}{h.done && project.humanChecks?.[h.id]?.at ? <small> · {new Date(project.humanChecks[h.id].at).toLocaleDateString("vi-VN")}</small> : null}</span></label>)}
+          </details>
+        </section>
+
+        <section className="ps2-card" aria-label="Thứ tự ghép bài ra Word">
+          <div className="ps2-h"><Ico d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5" /><div><h4>Thứ tự ghép bài ra Word</h4><p>{isLeader ? "Chọn phần nào vào bản ghép và sắp thứ tự." : "Thứ tự do nhóm trưởng sắp xếp."}</p></div></div>
+          <ul className="ps2-order">
+            {sections.map((t, i) => (
+              <li key={t.id} className={drag === t.id ? "drag" : ""} draggable={isLeader} onDragStart={e => { setDrag(t.id); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDrag(null)} onDragOver={e => { if (drag) e.preventDefault(); }} onDrop={e => { e.preventDefault(); dropOn(t.id); setDrag(null); }}>
+                {isLeader && <span className="ps2-grip" title="Kéo để đổi thứ tự" aria-hidden="true">⠿</span>}
+                <input type="checkbox" className="ps-pick" checked={!skip.includes(t.id)} disabled={!isLeader} onChange={() => setSkip(s => (s.includes(t.id) ? s.filter(x => x !== t.id) : [...s, t.id]))} aria-label={`Đưa ${t.title} vào bản ghép`} />
+                <span className="ps2-n">{i + 1}</span>
+                <span className="ps2-t"><b>{t.title}</b><small>{name(t.assigneeId)} · {link(t) ? <a href={link(t)} target="_blank" rel="noreferrer">{docState(t)} ↗</a> : docState(t)}</small></span>
+                {isLeader && <span className="ps-move"><button disabled={i === 0} onClick={() => move(t.id, -1)} aria-label={`Đưa ${t.title} lên`}>↑</button><button disabled={i === sections.length - 1} onClick={() => move(t.id, 1)} aria-label={`Đưa ${t.title} xuống`}>↓</button></span>}
+              </li>
+            ))}
+          </ul>
+          <div className="ps2-foot">
+            <button className="btn btn-primary btn-small" onClick={exportDoc} disabled={!chosen.length}>Ghép bài ra Word ({chosen.length})</button>
+            <button className="btn btn-outline btn-small" onClick={copyOutline}>Sao chép dàn ý</button>
+            {issues.rows.length > 0 && <button className="ac-link" onClick={copyIssues}>Sao chép bảng lỗi ({issues.rows.length})</button>}
           </div>
-        ))}
-      </div>
-
-      <section className="ps-human">
-        <b>Cần người xác nhận <small>– ONTA không tự kiểm tra được{isLeader ? "" : "; nhóm trưởng đánh dấu sau khi cả nhóm đọc lại"}</small></b>
-        {oc.human.map(h => <label key={h.id} className={`ps-hc ${h.done ? "done" : ""}`}><input type="checkbox" checked={h.done} disabled={!isLeader} onChange={() => toggleHuman(h)} /><span>{h.label}{h.done && project.humanChecks?.[h.id]?.at ? <small> · đã xác nhận {new Date(project.humanChecks[h.id].at).toLocaleDateString("vi-VN")}</small> : null}</span></label>)}
-      </section>
-
-      <div className="ps-outline">
-        <div className="ps-outline-h"><b>Thứ tự ghép bài ra Word</b><span>{isLeader ? "Chọn phần đưa vào bản ghép và sắp thứ tự – phần viết trong ONTA được ghép nguyên văn." : "Thứ tự do nhóm trưởng sắp xếp."}</span>{issues.rows.length > 0 && <button className="ac-link" onClick={copyIssues}>Sao chép bảng lỗi</button>}</div>
-        {sections.map((t, i) => (
-          <div key={t.id} className="ps-sec">
-            {isLeader && <input type="checkbox" className="ps-pick" checked={!skip.includes(t.id)} onChange={() => setSkip(s => (s.includes(t.id) ? s.filter(x => x !== t.id) : [...s, t.id]))} aria-label={`Đưa ${t.title} vào bản ghép`} />}
-            <span className="rq-n">{i + 1}</span>
-            <span className="ps-sec-t"><b>{t.title}</b><small>{name(t.assigneeId)} · {drafts[t.id]?.text ? "có nội dung trong ONTA" : link(t) ? "bài ở link ngoài" : "chưa có bài"}</small></span>
-            {link(t) && <a className="ps-link" href={link(t)} target="_blank" rel="noreferrer">Bài nộp ↗</a>}
-            {isLeader && <span className="ps-move"><button disabled={i === 0} onClick={() => move(t.id, -1)} aria-label="Đưa lên">↑</button><button disabled={i === sections.length - 1} onClick={() => move(t.id, 1)} aria-label="Đưa xuống">↓</button></span>}
-          </div>
-        ))}
-        {!sections.length && <div className="pt-empty">Nhóm chưa có phần việc nào.</div>}
-      </div>
-      </details>
+        </section>
+      </aside>
     </div>
   );
 }
