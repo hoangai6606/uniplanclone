@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
 import { navigate } from "../lib/router.js";
-import { StatusBadge } from "./ui.jsx";
 import { memberName } from "../lib/task.js";
 import { daysUntil, formatShort } from "../lib/date.js";
 import { copyText, downloadFile } from "../lib/utils.js";
@@ -105,18 +104,10 @@ export function ProjectStudio({ project, tasks, role }) {
       <StudioAI project={project} sections={sections} drafts={drafts} role={role} reqs={reqs} />
 
       <details className="ps-more" open={pending > 0 && oc.tone === "bad"}>
-      <summary><b>Kiểm tra sẵn sàng nộp của cả bài</b><span className={`ps-pill ${oc.tone}`}>{oc.status}</span><small>{pending ? `${pending} vấn đề cần xử lý` : "Các mục tự động đều đạt"} · bảng lỗi cuối · dàn ý & thứ tự ghép</small></summary>
-      <div className={`ps-ready ${oc.tone}`}>
-        <div className="ps-score"><b>{oc.checked}</b><small>tiêu chí kiểm tra được</small></div>
-        <div><b>Trạng thái đề xuất: {oc.status}</b><span>{pending ? `Còn ${pending} vấn đề cần xử lý – bấm từng mục để xem chi tiết.` : "Các mục ONTA kiểm tra tự động đều đạt."} {oc.checked} là số tiêu chí đạt, không phải điểm chất lượng bài.</span></div>
-      </div>
-      <div className="ps-groups">
-        <span className="ok">✓ Đạt các kiểm tra tự động: {oc.auto.length}</span>
-        <span className={pending ? "bad" : "ok"}>! Còn vấn đề cần xử lý: {pending}</span>
-        <span className="warn">? Cần người xác nhận: {oc.humanLeft}/{oc.human.length}</span>
-      </div>
+      <summary><b>Kiểm tra sẵn sàng nộp của cả bài</b><span className={`ps-pill ${oc.tone}`}>{oc.status}</span><small>{pending ? `${pending} vấn đề cần xử lý` : "Các mục tự động đều đạt"} · {oc.humanLeft ? `${oc.humanLeft} mục cần người xác nhận` : "đã xác nhận đủ"} · thứ tự ghép bài</small></summary>
+      {r.checks.some(c => c.level === "ok") && <p className="ps-passed">✓ Đã đạt: {r.checks.filter(c => c.level === "ok").map(c => c.title).join(" · ")}</p>}
       <div className="ps-checks">
-        {r.checks.map(c => (
+        {r.checks.filter(c => c.level !== "ok").map(c => (
           <div key={c.id} className={`ps-check lv-${c.level}`}>
             <button onClick={() => setOpen(open === c.id ? null : c.id)} disabled={!c.items.length}>
               <i>{LV_ICON[c.level]}</i><span><b>{c.title}</b><small>{c.detail}</small></span>{c.items.length > 0 && <em>{open === c.id ? "−" : "+"}</em>}
@@ -130,27 +121,17 @@ export function ProjectStudio({ project, tasks, role }) {
       </div>
 
       <section className="ps-human">
-        <b>Cần người xác nhận – ONTA không tự kiểm tra được những mục này</b>
-        {oc.human.map(h => <label key={h.id} className={`cc-check ${h.done ? "done" : ""}`}><input type="checkbox" checked={h.done} disabled={!isLeader} onChange={() => toggleHuman(h)} /> {h.label}{h.done && project.humanChecks?.[h.id]?.at ? <small> · đã xác nhận {new Date(project.humanChecks[h.id].at).toLocaleDateString("vi-VN")}</small> : null}</label>)}
-        {!isLeader && <small>Nhóm trưởng đánh dấu sau khi cả nhóm đã đọc lại.</small>}
-      </section>
-
-      <section className="ps-issues">
-        <div><b>Bảng lỗi cuối</b><span>{issues.evidence} · {issues.approved}</span>{issues.rows.length > 0 && <button className="ac-link" onClick={copyIssues}>Sao chép</button>}</div>
-        {issues.rows.length
-          ? <div className="ps-issue-t"><table><thead><tr><th>Loại</th><th>Ở đâu</th><th>Ghi chú</th></tr></thead><tbody>{issues.rows.map((x, i) => <tr key={i}><td>{x.kind}</td><td>{x.where}</td><td>{x.note}</td></tr>)}</tbody></table></div>
-          : <p>Không thấy lỗi nào ONTA kiểm tra được. Bài vẫn cần người đọc lại toàn bộ.</p>}
-        <small>Chỉ liệt kê điều ONTA kiểm tra được, không phải điểm số của bài.</small>
+        <b>Cần người xác nhận <small>– ONTA không tự kiểm tra được{isLeader ? "" : "; nhóm trưởng đánh dấu sau khi cả nhóm đọc lại"}</small></b>
+        {oc.human.map(h => <label key={h.id} className={`ps-hc ${h.done ? "done" : ""}`}><input type="checkbox" checked={h.done} disabled={!isLeader} onChange={() => toggleHuman(h)} /><span>{h.label}{h.done && project.humanChecks?.[h.id]?.at ? <small> · đã xác nhận {new Date(project.humanChecks[h.id].at).toLocaleDateString("vi-VN")}</small> : null}</span></label>)}
       </section>
 
       <div className="ps-outline">
-        <div className="ps-outline-h"><b>Dàn ý báo cáo</b><span>{isLeader ? "Chọn phần đưa vào bản ghép và sắp thứ tự. Phần viết trong Bàn làm bài được ghép nguyên văn." : "Thứ tự do nhóm trưởng sắp xếp."}</span></div>
+        <div className="ps-outline-h"><b>Thứ tự ghép bài ra Word</b><span>{isLeader ? "Chọn phần đưa vào bản ghép và sắp thứ tự – phần viết trong ONTA được ghép nguyên văn." : "Thứ tự do nhóm trưởng sắp xếp."}</span>{issues.rows.length > 0 && <button className="ac-link" onClick={copyIssues}>Sao chép bảng lỗi</button>}</div>
         {sections.map((t, i) => (
           <div key={t.id} className="ps-sec">
             {isLeader && <input type="checkbox" className="ps-pick" checked={!skip.includes(t.id)} onChange={() => setSkip(s => (s.includes(t.id) ? s.filter(x => x !== t.id) : [...s, t.id]))} aria-label={`Đưa ${t.title} vào bản ghép`} />}
             <span className="rq-n">{i + 1}</span>
             <span className="ps-sec-t"><b>{t.title}</b><small>{name(t.assigneeId)} · {drafts[t.id]?.text ? "có nội dung trong ONTA" : link(t) ? "bài ở link ngoài" : "chưa có bài"}</small></span>
-            <StatusBadge task={t} />
             {link(t) && <a className="ps-link" href={link(t)} target="_blank" rel="noreferrer">Bài nộp ↗</a>}
             {isLeader && <span className="ps-move"><button disabled={i === 0} onClick={() => move(t.id, -1)} aria-label="Đưa lên">↑</button><button disabled={i === sections.length - 1} onClick={() => move(t.id, 1)} aria-label="Đưa xuống">↓</button></span>}
           </div>
@@ -158,7 +139,6 @@ export function ProjectStudio({ project, tasks, role }) {
         {!sections.length && <div className="pt-empty">Nhóm chưa có phần việc nào.</div>}
       </div>
       </details>
-      <p className="pt-foot">Ghép bài ra Word: ghép nguyên văn phần viết trong ONTA, đánh số lại trích dẫn; bài ở link ngoài cần dán tay. Kiểm tra sẵn sàng nộp là kiểm tra tự động theo dữ liệu nhóm; ONTA AI chỉ gợi ý, không tự sửa bài.</p>
     </div>
   );
 }

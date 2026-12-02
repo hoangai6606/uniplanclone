@@ -1694,3 +1694,13 @@ button.ms-part:hover:not(:disabled) { border-color: #9db8f5; }
 .as-ai-res .btn{justify-self:start}
 .as-ai-text p{margin:0 0 4px;line-height:1.55}
 [data-theme="dark"] .as-ai-res{background:#1d2747}
+.ps-passed{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#e7f6ec;color:#16803c;font-size:13.5px;font-weight:600}
+.ps-human{display:grid;gap:6px}
+.ps-human>b small{font-weight:500;color:var(--muted,#64748b)}
+.ps-hc{display:flex !important;align-items:flex-start;gap:10px;justify-content:flex-start !important;text-align:left !important;font-size:14px;cursor:pointer}
+.ps-hc input{flex:none;width:18px;height:18px;margin:2px 0 0}
+.ps-hc span{flex:1;min-width:0}
+.ps-hc.done span{color:#16803c}
+.ps-outline-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.ps-outline-h .ac-link{margin-left:auto}
+[data-theme="dark"] .ps-passed{background:#173a2c;color:#5fd49a}
