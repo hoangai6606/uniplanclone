@@ -9,6 +9,7 @@ import { splitRequirements } from "../lib/paid.js";
 import { suggestOutline, outlineText, draftFrame, summarize, selfCheck, coverage, handoverBrief, answer, ASK_EXAMPLES, words } from "../lib/assistant.js";
 import { memberName } from "../lib/task.js";
 import { copyText } from "../lib/utils.js";
+import { AiDeskTab } from "./AiHelpers.jsx";
 
 const BADGE = <span className="as-badge" title="Trợ lý ONTA chạy bằng quy tắc trên dữ liệu nhóm bạn đã nhập – chưa dùng AI, không tạo nguồn mới.">Trợ lý ONTA · chạy bằng quy tắc</span>;
 
@@ -23,7 +24,7 @@ export function useRequirements(projectId) {
 export function PlusPanel({ project, task, title, text, draft, insert, onClose }) {
   const { backend, user, notify } = useApp();
   const reqs = useRequirements(project.id);
-  const [tab, setTab] = useState("outline");
+  const [tab, setTab] = useState("ai");
   const sources = draft?.sources || [];
   const outline = useMemo(() => suggestOutline({ docTitle: project.doc?.title || project.name, sectionTitle: title, requirements: reqs }), [project.doc?.title, project.name, title, reqs]);
   const frame = useMemo(() => draftFrame({ points: outline.points, sources }), [outline, sources]);
@@ -37,11 +38,13 @@ export function PlusPanel({ project, task, title, text, draft, insert, onClose }
     await saveSources([...sources, { ...src, title: src.title.trim(), origin: src.origin.trim(), excerpt: src.excerpt.trim(), url: src.url.trim(), at: new Date().toISOString(), by: user.id }]);
     setSrc({ title: "", origin: "", excerpt: "", url: "" });
   };
-  const TABS = [["outline", "Gợi ý dàn ý"], ["sources", `Nguồn (${sources.length})`], ["frame", "Khung bản nháp"], ["summary", "Tóm tắt"], ["check", `Tự kiểm tra ${check.score}/${check.total}`]];
+  const TABS = [["ai", "✦ ONTA AI"], ["outline", "Gợi ý dàn ý"], ["sources", `Nguồn (${sources.length})`], ["frame", "Khung bản nháp"], ["summary", "Tóm tắt"], ["check", `Tự kiểm tra ${check.score}/${check.total}`]];
   return (
     <div className="as-panel" onClick={e => e.stopPropagation()}>
       <div className="as-h"><b>✦ Trợ lý Plus</b>{BADGE}<button className="as-x" onClick={onClose} aria-label="Đóng">×</button></div>
       <div className="as-tabs" role="tablist">{TABS.map(([id, t]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{t}</button>)}</div>
+
+      {tab === "ai" && <AiDeskTab project={project} task={task} draft={draft} reqs={reqs} insert={insert} />}
 
       {tab === "outline" && (
         <div className="as-body">

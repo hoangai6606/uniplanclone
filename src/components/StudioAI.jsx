@@ -6,6 +6,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { copyText } from "../lib/utils.js";
 import { AI_MODES, resultText, suggestionsOf } from "../lib/aiStudio.js";
 import { track as jt } from "../lib/tracker.js";
+import { useAiStatus, useAiConsent, ConsentCard, ruleResult, FALLBACK_CODES, errCode } from "./AiHelpers.jsx";
 
 const ST = { approved: ["ok", "Đã duyệt"], submitted: ["info", "Chờ duyệt"], changes: ["bad", "Cần sửa"], doing: ["doing", "Đang làm"], help: ["bad", "Cần hỗ trợ"], todo: ["idle", "Chưa nộp"] };
 const when = iso => (iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "");
@@ -14,7 +15,7 @@ const WRITE_CHIPS = ["Viết nháp đoạn mở đầu", "Viết tiếp đoạn 
 const ICON = { outline: "M4 6h16M4 12h10M4 18h7", sources: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4", write: "M4 20h4L19 9l-4-4L4 16v4z", check: "M5 12l4 4L19 6" };
 const Ico = ({ d }) => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
-export default function StudioAI({ project, sections, drafts, role }) {
+export default function StudioAI({ project, sections, drafts, role, reqs = [] }) {
   const { backend, user, notify, forecasts } = useApp();
   const open = t => t.status !== "approved" && !t.final; // ưu tiên phần nội dung, không phải việc ghép bài cuối
   const mineFirst = sections.find(t => t.assigneeId === user.id && open(t)) || sections.find(open) || sections[0];
@@ -22,18 +23,19 @@ export default function StudioAI({ project, sections, drafts, role }) {
   useEffect(() => { if (!sections.some(t => t.id === sel) && mineFirst) setSel(mineFirst.id); }, [sections, sel, mineFirst]);
   const [mode, setMode] = useState("outline");
   const [notes, setNotes] = useState({});
-  const [status, setStatus] = useState(null);
+  const status = useAiStatus();
+  const consent = useAiConsent(status);
+  const [local, setLocal] = useState({}); // kết quả theo quy tắc khi AI không dùng được: { [taskId]: { [mode]: note } }
   const [busy, setBusy] = useState("");
   const [ask, setAsk] = useState("");
   const [instr, setInstr] = useState("");
   const [left, setLeft] = useState(null);
   useEffect(() => backend.watchAiNotes?.(project.id, setNotes), [backend, project.id]);
-  useEffect(() => { backend.aiStatus?.().then(setStatus, () => setStatus({ ready: false })); }, [backend]);
 
   const idx = sections.findIndex(t => t.id === sel);
   const task = sections[idx];
   const label = task ? `Phần ${idx + 1}` : "";
-  const note = notes[sel] || {};
+  const note = { ...(notes[sel] || {}), ...(local[sel] || {}) };
   const draft = drafts[sel] || null;
   const canEdit = role === "leader" || [user.id, "all"].includes(task?.assigneeId);
   const check = note.check?.result || null;
@@ -41,17 +43,28 @@ export default function StudioAI({ project, sections, drafts, role }) {
   const prog = check ? check.completeness : Math.round((forecasts[project.id]?.tasks?.[sel]?.progress || (task?.status === "approved" ? 1 : 0)) * 100);
   const ready = status?.ready;
 
+  const fallback = (m, prompt, why) => {
+    const res = ruleResult(m, { project, task, draft, reqs, sections, drafts, userId: user.id, prompt });
+    if (!res) { notify(`${why} ${m === "sources" ? "Tìm nguồn" : "Hỗ trợ viết"} cần AI – thử lại sau.`, "error"); return; }
+    setLocal(l => ({ ...l, [task.id]: { ...(l[task.id] || {}), [m]: { result: res, at: new Date().toISOString(), rule: true, ...(prompt ? { prompt } : {}) } } }));
+    if (m === "chat") setAsk("");
+  };
   const run = async (m, prompt = "") => {
     if (!task || busy) return;
-    if (!ready) { notify("ONTA AI chưa được bật trên máy chủ – báo quản trị ONTA thêm khoá AI.", "error"); return; }
+    if (!ready) { fallback(m, prompt, "ONTA AI chưa bật."); return; }
+    if (consent.need) { notify("Bấm “Tôi đồng ý” ở khung ONTA AI trước khi dùng.", "info"); return; }
     setBusy(m);
     try {
       const r = await backend.aiRun({ pid: project.id, taskId: task.id, mode: m, prompt });
       setLeft(r.remaining ?? null);
+      setLocal(l => { const x = { ...(l[task.id] || {}) }; delete x[m]; return { ...l, [task.id]: x }; });
       jt("ai_use", { meta: m });
       if (m === "chat") setAsk("");
       if (r.truncated) notify("Kết quả dài nên bị cắt bớt – hỏi cụ thể hơn để có câu trả lời đầy đủ.", "info");
-    } catch (e) { notify(e?.message || "ONTA AI gặp lỗi – thử lại sau.", "error"); }
+    } catch (e) {
+      if (FALLBACK_CODES.includes(errCode(e))) { notify(`${e.message} ONTA trả lời tạm bằng quy tắc.`, "info"); fallback(m, prompt, e.message); }
+      else notify(e?.message || "ONTA AI gặp lỗi – thử lại sau.", "error");
+    }
     finally { setBusy(""); }
   };
   const copy = async (text, what = "kết quả") => { const ok = await copyText(text); notify(ok ? `Đã sao chép ${what}` : "Không sao chép được", ok ? "success" : "error"); };
@@ -73,8 +86,8 @@ export default function StudioAI({ project, sections, drafts, role }) {
 
   return (
     <div className="sa">
-      {status && !ready && <p className="sa-banner warn">ONTA AI chưa được bật trên máy chủ. {role === "leader" ? "Báo quản trị ONTA thêm khoá AI để nhóm dùng được." : "Nhóm trưởng báo quản trị ONTA để bật."}</p>}
-      {status?.demo && <p className="sa-banner">Bản demo: kết quả là <b>ví dụ minh hoạ</b> để xem luồng, không phải AI thật. Bản chính dùng AI Claude đọc đúng nội dung phần bài của nhóm.</p>}
+      {status && !ready && <p className="sa-banner warn">ONTA AI chưa được bật trên máy chủ – trong lúc chờ, các nút bên dưới trả lời <b>theo quy tắc trên dữ liệu nhóm</b> (dàn ý mẫu, tự kiểm tra, hỏi đáp về bài nhóm). Tìm nguồn và Hỗ trợ viết cần AI.</p>}
+      {status?.demo && <p className="sa-banner">Bản demo: kết quả là <b>ví dụ minh hoạ</b> để xem luồng, không phải AI thật. Bản chính dùng AI đọc đúng nội dung phần bài của nhóm.</p>}
       <div className="sa-grid">
         <section className="sa-col sa-parts" aria-label="Các phần của bài">
           <h4>Các phần của bài ({sections.length})</h4>
@@ -93,7 +106,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
         </section>
 
         <section className="sa-col sa-ai" aria-label="ONTA AI">
-          <div className="sa-ai-h"><span className="sa-bot" aria-hidden="true">🤖</span><h4>ONTA AI – Hỗ trợ hoàn thiện {label}</h4></div>
+          <div className="sa-ai-h"><span className="sa-bot" aria-hidden="true">🤖</span><h4>ONTA AI – Hỗ trợ hoàn thiện {label}</h4><span className="sa-beta">Beta</span></div>
           <p className="sa-sub">{task?.title}{draft?.text ? ` · đã viết ${draft.text.trim().split(/\s+/).length} chữ` : " · chưa có nội dung trong ONTA"}</p>
           <div className="sa-modes" role="tablist">
             {AI_MODES.map(m => <button key={m.id} role="tab" aria-selected={mode === m.id} className={mode === m.id ? "on" : ""} onClick={() => setMode(m.id)}><Ico d={ICON[m.id]} />{m.label}</button>)}
@@ -109,6 +122,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
             </div>
           )}
 
+          {consent.need && <ConsentCard onAccept={consent.accept} />}
           <div className="sa-out" aria-live="polite">
             {busy && busy === mode ? <div className="sa-wait"><span className="ck-spin" /> ONTA AI đang {mode === "sources" ? "tìm nguồn trên mạng" : mode === "check" ? "đọc và kiểm tra phần bài" : mode === "write" ? "viết" : mode === "chat" ? "trả lời" : "lập dàn ý"}… (10–40 giây)</div>
               : !r ? (
@@ -132,7 +146,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
                   {mode === "chat" && <div className="sa-text">{r.answer.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}</div>}
                   {r.note && <p className="sa-mute">{r.note}</p>}
                   <div className="sa-res-f">
-                    <small>{cur.demo ? "Ví dụ minh hoạ" : cur.provider === "gemini" ? "AI gợi ý (Gemini)" : "AI gợi ý"} · {when(cur.at)} – kiểm tra lại trước khi dùng</small>
+                    <small>{cur.rule ? "ONTA trả lời theo quy tắc trên dữ liệu nhóm – không phải AI" : cur.demo ? "Ví dụ minh hoạ" : cur.provider === "gemini" ? "AI gợi ý (Gemini)" : "AI gợi ý"} · {when(cur.at)}{cur.rule ? "" : " – kiểm tra lại trước khi dùng"}</small>
                     <span>
                       {canEdit && (mode === "outline" || mode === "write" || mode === "chat") && <button className="btn btn-outline btn-small" onClick={() => appendToDraft(resultText(mode, r), mode === "outline" ? "dàn ý" : "đoạn gợi ý")}>Thêm vào cuối bài</button>}
                       {mode !== "write" && mode !== "chat" && <button className="btn btn-outline btn-small" disabled={!!busy} onClick={() => run(mode)}>Làm lại</button>}
@@ -146,7 +160,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
             <input value={ask} onChange={e => setAsk(e.target.value)} maxLength={1500} placeholder="Hỏi ONTA AI về phần việc này…" aria-label="Hỏi ONTA AI" />
             <button className="btn btn-primary" disabled={!!busy || !ask.trim()} aria-label="Gửi câu hỏi">{busy === "chat" ? "…" : "➤"}</button>
           </form>
-          <small className="sa-foot">{status?.provider === "gemini" ? "Dùng AI miễn phí Google Gemini – Google có thể dùng nội dung gửi lên để cải thiện dịch vụ, đừng ghi thông tin cá nhân vào bài. " : ""}Nội dung phần bài được gửi tới AI để xử lý, không gửi tên hay email thành viên.{left !== null ? ` Nhóm còn ${left} lượt hôm nay.` : status?.limit ? ` Mỗi nhóm ${status.limit} lượt / ngày.` : ""}</small>
+          <small className="sa-foot">{status?.provider === "gemini" ? "Dùng AI miễn phí Google Gemini – Google có thể dùng nội dung gửi lên để cải thiện dịch vụ, đừng ghi thông tin cá nhân vào bài. " : ""}Nội dung phần bài được gửi tới AI để xử lý, không gửi tên hay email thành viên.{left !== null ? ` Còn ${left} lượt AI hôm nay.` : status?.limit ? ` Pro: ${status.limit} lượt / ngày cho cả nhóm · Plus: ${status.plusLimit || 5} lượt / ngày mỗi người.` : ""}</small>
         </section>
 
         <aside className="sa-col sa-side" aria-label="Gợi ý từ ONTA AI">
@@ -162,7 +176,7 @@ export default function StudioAI({ project, sections, drafts, role }) {
           <div className="sa-card">
             <h4>Tiến độ hoàn thiện {label.toLowerCase()}</h4>
             <div className="sa-prog"><span><i style={{ width: `${prog}%` }} /></span><b>{prog}%</b></div>
-            <small className="sa-mute">{check ? "Theo ONTA AI kiểm tra nội dung" : "Theo tiến độ người làm cập nhật"}</small>
+            <small className="sa-mute">{check ? (note.check?.rule ? "Theo ONTA tự kiểm tra (quy tắc)" : "Theo ONTA AI kiểm tra nội dung") : "Theo tiến độ người làm cập nhật"}</small>
           </div>
         </aside>
       </div>

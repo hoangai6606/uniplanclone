@@ -8,8 +8,14 @@ export const AI_MODES = [
   { id: "write", label: "Hỗ trợ viết", icon: "edit", hint: "Viết nháp / viết tiếp / sửa đoạn theo yêu cầu – chỗ cần số liệu sẽ đánh dấu [cần nguồn]" },
   { id: "check", label: "Kiểm tra nội dung", icon: "check", hint: "Đọc phần bài, chỉ ra chỗ thiếu, chỗ yếu, chỗ lệch đề và cách sửa" }
 ];
-export const AI_DAILY_LIMIT = 40; // lượt AI mỗi nhóm mỗi ngày (đổi bằng biến môi trường ONTA_AI_DAILY_LIMIT)
-export const AI_USER_LIMIT = 20; // lượt AI mỗi người mỗi ngày
+// Giới hạn nội bộ (bản Beta, giữ trong hạn mức miễn phí): Pro 20 lượt/ngày dùng chung cả nhóm (mỗi người tối đa 10),
+// Plus cá nhân 5 lượt/ngày. Đổi bằng ONTA_AI_DAILY_LIMIT (nhóm Pro) / ONTA_AI_PLUS_LIMIT (Plus).
+export const AI_DAILY_LIMIT = 20;
+export const AI_USER_LIMIT = 10;
+export const AI_PLUS_LIMIT = 5;
+// Đồng ý gửi nội dung tới AI miễn phí (Gemini): đổi phiên bản khi điều khoản thay đổi để hỏi lại
+export const AI_CONSENT_V = "2026-12-01";
+export const PRO_ONLY_MODES = ["sources"]; // tìm web: chỉ nhóm Pro
 export const MAX_DRAFT = 14000; // ký tự nội dung phần bài gửi AI
 
 const clip = (s, n) => String(s ?? "").replace(/\s+\n/g, "\n").trim().slice(0, n);

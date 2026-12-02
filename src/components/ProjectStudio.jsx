@@ -102,7 +102,7 @@ export function ProjectStudio({ project, tasks, role }) {
         <div className="ps-actions"><button className="btn btn-outline btn-small" onClick={copyOutline}>📋 Sao chép dàn ý</button><button className="btn btn-primary btn-small" onClick={exportDoc}>Ghép bài ra Word</button></div>
       </div>
 
-      <StudioAI project={project} sections={sections} drafts={drafts} role={role} />
+      <StudioAI project={project} sections={sections} drafts={drafts} role={role} reqs={reqs} />
 
       <details className="ps-more" open={pending > 0 && oc.tone === "bad"}>
       <summary><b>Kiểm tra sẵn sàng nộp của cả bài</b><span className={`ps-pill ${oc.tone}`}>{oc.status}</span><small>{pending ? `${pending} vấn đề cần xử lý` : "Các mục tự động đều đạt"} · bảng lỗi cuối · dàn ý & thứ tự ghép</small></summary>

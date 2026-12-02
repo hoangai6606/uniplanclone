@@ -10,7 +10,7 @@
 //   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 40 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
 //   GEMINI_MODEL (mặc định gemini-2.5-flash).
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
+import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, AI_PLUS_LIMIT, AI_CONSENT_V, PRO_ONLY_MODES, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
 import { billingWorkspaceId } from "../src/lib/plans.js";
 
 let cache;
@@ -40,6 +40,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MODES = [...AI_MODES.map(m => m.id), "chat"];
 const vnDay = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const limit = () => Math.max(1, Number(process.env.ONTA_AI_DAILY_LIMIT) || AI_DAILY_LIMIT);
+const plusLimit = () => Math.max(1, Number(process.env.ONTA_AI_PLUS_LIMIT) || AI_PLUS_LIMIT);
 const STATUS_VI = { todo: "chưa bắt đầu", doing: "đang làm", submitted: "đã nộp, chờ duyệt", changes: "cần sửa", approved: "đã duyệt", help: "cần hỗ trợ" };
 
 // Một lượt gọi Claude. Có định dạng JSON cấu trúc; nếu máy chủ từ chối tham số thì gọi lại không có định dạng và tự tách JSON.
@@ -119,7 +120,7 @@ const provider = () => (process.env.ANTHROPIC_API_KEY ? "claude" : process.env.G
 
 export default async function handler(req, res) {
   const ready = Boolean(provider() && process.env.FIREBASE_SERVICE_ACCOUNT);
-  if (req.method === "GET") return res.status(200).json({ ready, limit: limit(), provider: provider() });
+  if (req.method === "GET") return res.status(200).json({ ready, limit: limit(), plusLimit: plusLimit(), provider: provider(), consentV: AI_CONSENT_V });
   if (req.method !== "POST") return res.status(405).json({ error: "Chỉ GET / POST" });
   if (!ready) return res.status(503).json({ error: "ONTA AI chưa được bật trên máy chủ (quản trị cần thêm khoá AI).", code: "not_ready" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
@@ -136,21 +137,33 @@ export default async function handler(req, res) {
     const project = pSnap.data();
     if (!(project.memberIds || []).includes(uid)) return res.status(403).json({ error: "Bạn không ở trong nhóm này" });
     if (project.members?.[uid]?.role === "teacher") return res.status(403).json({ error: "ONTA AI dành cho thành viên làm bài" });
+    // Quyền: nhóm có Pro (20 lượt/ngày dùng chung) hoặc người dùng có Plus cá nhân (5 lượt/ngày)
     const bill = bSnap.data();
-    if (!(bill?.tier === "pro" && (bill.untilMs || 0) > Date.now())) return res.status(402).json({ error: "ONTA AI thuộc gói Pro của nhóm – nhóm trưởng nâng cấp để cả nhóm dùng.", code: "need_pro" });
+    const pro = bill?.tier === "pro" && (bill.untilMs || 0) > Date.now();
+    let plus = false;
+    if (!pro) { const me = (await db.collection("billing").doc(`user_${uid}`).get()).data(); plus = ["plus", "pro"].includes(me?.tier) && (me.untilMs || 0) > Date.now(); }
+    if (!pro && !plus) return res.status(402).json({ error: "ONTA AI dành cho Plus (cá nhân) và Pro (cả nhóm). Nâng cấp để dùng.", code: "need_plan" });
+    if (!pro && PRO_ONLY_MODES.includes(mode)) return res.status(402).json({ error: "Tìm nguồn trên mạng thuộc gói Pro của nhóm.", code: "need_pro" });
 
-    // Giới hạn lượt: mỗi nhóm / mỗi người mỗi ngày (giữ chi phí trong tầm kiểm soát)
+    // AI miễn phí (Gemini): chỉ gửi nội dung khi người dùng đã đồng ý (lưu trong hồ sơ)
+    if (provider() === "gemini") {
+      const prefs = (await db.collection("users").doc(uid).get()).data()?.preferences || {};
+      if (prefs.aiConsent?.v !== AI_CONSENT_V) return res.status(412).json({ error: "Cần đồng ý gửi nội dung phần bài tới AI trước khi dùng.", code: "consent" });
+    }
+
+    // Giới hạn lượt / ngày (giữ trong hạn mức miễn phí; không tự chuyển sang trả phí)
     const day = vnDay();
-    const uRef = db.collection("aiUsage").doc(`${pid}_${day}`);
+    const max = pro ? limit() : plusLimit();
+    const uRef = db.collection("aiUsage").doc(pro ? `${pid}_${day}` : `user_${uid}_${day}`);
     let used = 0;
     const okQuota = await db.runTransaction(async t => {
       const u = (await t.get(uRef)).data() || {};
       used = u.count || 0;
-      if (used >= limit() || (u.by?.[uid] || 0) >= AI_USER_LIMIT) return false;
-      t.set(uRef, { pid, day, count: FieldValue.increment(1), [`by.${uid}`]: FieldValue.increment(1), [`modes.${mode}`]: FieldValue.increment(1), at: new Date().toISOString() }, { merge: true });
+      if (used >= max || (pro && (u.by?.[uid] || 0) >= AI_USER_LIMIT)) return false;
+      t.set(uRef, { scope: pro ? "group" : "user", pid, uid: pro ? null : uid, day, count: FieldValue.increment(1), [`by.${uid}`]: FieldValue.increment(1), [`modes.${mode}`]: FieldValue.increment(1), at: new Date().toISOString() }, { merge: true });
       return true;
     });
-    if (!okQuota) return res.status(429).json({ error: `Nhóm đã dùng hết lượt ONTA AI hôm nay (${limit()} lượt / nhóm, ${AI_USER_LIMIT} lượt / người). Mai dùng tiếp nhé.`, code: "quota" });
+    if (!okQuota) return res.status(429).json({ error: pro ? `Nhóm đã dùng hết lượt ONTA AI hôm nay (${max} lượt / nhóm, tối đa ${AI_USER_LIMIT} lượt / người). Các công cụ kiểm tra của ONTA vẫn dùng được.` : `Bạn đã dùng hết ${max} lượt ONTA AI hôm nay (Plus). Các công cụ kiểm tra của ONTA vẫn dùng được.`, code: "quota" });
 
     const tasksSnap = await pRef.collection("tasks").get();
     const parts = tasksSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => !t.deferred).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(t => ({ title: t.title, status: STATUS_VI[t.status] || t.status }));
@@ -173,7 +186,7 @@ export default async function handler(req, res) {
     const note = { result: r.data, at, by: uid, provider: provider(), ...(mode === "write" || mode === "chat" ? { prompt: String(body.prompt || "").slice(0, 500) } : {}) };
     await pRef.collection("aiNotes").doc(taskId).set({ [mode]: note, updatedAt: at }, { merge: true });
     await db.collection("events").doc().set({ type: "ai_use", pid, uid, meta: mode, at }).catch(() => {});
-    return res.status(200).json({ ok: true, mode, ...note, remaining: Math.max(0, limit() - used - 1), truncated: r.truncated || false });
+    return res.status(200).json({ ok: true, mode, ...note, scope: pro ? "group" : "user", remaining: Math.max(0, max - used - 1), truncated: r.truncated || false });
   } catch (e) {
     return res.status(500).json({ error: "ONTA AI gặp lỗi – thử lại sau.", detail: String(e?.message || e).slice(0, 160) });
   }

@@ -28,3 +28,17 @@ test("JSON lẫn chữ vẫn đọc được; schema đủ các chế độ; dem
   assert.match(demoResult("outline", { task: { title: "Phần 3" } }).note, /minh hoạ/);
   assert.match(demoResult("chat", { prompt: "?" }).answer, /minh hoạ/);
 });
+
+test("Dự phòng không AI: dàn ý / tự kiểm tra / hỏi đáp theo quy tắc, ghi rõ không phải AI", async () => {
+  const { ruleResult, FALLBACK_CODES, errCode } = await import("../src/lib/aiRules.js");
+  const project = { id: "p", name: "Khởi nghiệp số", members: { u1: { name: "Lan" } } };
+  const task = { id: "t1", title: "Phân tích thị trường", status: "doing", assigneeId: "u1", dueDate: "2026-12-10" };
+  const o = ruleResult("outline", { project, task });
+  assert.ok(o.items.length >= 2); assert.match(o.note, /không phải AI/);
+  const c = ruleResult("check", { project, task, draft: { text: "Ngắn." } });
+  assert.ok(c.completeness < 100); assert.match(c.summary, /không phải AI/); assert.ok(c.issues.length);
+  const a = ruleResult("chat", { project, task, sections: [task], drafts: {}, userId: "u1", prompt: "Phần nào chưa xong?" });
+  assert.ok(a.answer.length > 5);
+  assert.equal(ruleResult("sources", { project, task }), null);
+  assert.ok(FALLBACK_CODES.includes(errCode({ status: 503 })));
+});
