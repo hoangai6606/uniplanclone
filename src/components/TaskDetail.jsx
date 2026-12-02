@@ -68,7 +68,7 @@ export function HandoffTimeline({ project, task }) {
 export default function TaskDetail({ project, task, onClose, checkin = false, stuck = false }) {
   const { user, actions, tasksByProject, openModal, closeModal, forecasts, backend, notify } = useApp();
   const plan = useGroupPlan("project", project.id);
-  const openDesk = () => { closeModal(); navigate(`/bai-nhom/${project.id}?task=${task.id}&desk=1`); };
+  const openDesk = () => { closeModal(); navigate(`/viec/${project.id}/${task.id}`); };
   // Tài liệu chung: việc này là một phần trong tài liệu của nhóm
   const inDoc = (project.doc?.sections || []).some(s => s.taskId === task.id);
   const openDoc = () => { closeModal(); navigate(`/bai-nhom/${project.id}?sec=${task.id}`); };
@@ -199,7 +199,7 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
       {inDoc && role !== "teacher" && (
         <button className="td-desk" onClick={openDoc}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở phần bài trong tài liệu chung" : "Xem phần này trong tài liệu chung"}</b><span>Viết trực tiếp trong tài liệu của nhóm, xong bấm “Gửi duyệt phần này”</span></button>
       )}
-      {!inDoc && role !== "teacher" && (canWork || isLeader || latestDraft) && canUse("work_desk", plan) && (
+      {role !== "teacher" && (canWork || isLeader || latestDraft) && (
         <button className="td-desk" onClick={openDesk}><b>{canWork && !isDone(task) && task.status !== "submitted" ? "Mở Bàn làm bài" : "Xem bài trong Bàn làm bài"}</b><span>Viết phần bài, lưu nguồn, tự kiểm tra rồi nộp</span></button>
       )}
 

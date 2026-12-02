@@ -28,6 +28,7 @@ import TeacherPage from "./pages/TeacherPage.jsx";
 import DocsPage from "./pages/DocsPage.jsx";
 import StudyPage from "./pages/StudyPage.jsx";
 import GroupWork from "./pages/GroupWork.jsx";
+import TaskWork from "./pages/TaskWork.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 import { Responsive, MToday, MTasks, MGroups, MCalendar, MDocs, MStudy, MMore, MStats, MTemplates } from "./mobile/Mobile.jsx";
@@ -153,6 +154,8 @@ function resolve(path, user) {
   if (path === "/teacher") return { title: "Teacher View", subtitle: "Tổng quan tiến độ và bài nộp của các nhóm.", el: <TeacherPage /> };
   const m = match("/projects/:id", path);
   if (m) return { bare: true, el: <ProjectDetail id={m.id} /> };
+  const v = match("/viec/:pid/:tid", path);
+  if (v) return { bare: true, el: <TaskWork pid={v.pid} tid={v.tid} /> };
   const w = match("/bai-nhom/:id", path);
   if (w) return { bare: true, el: <GroupWork id={w.id} /> };
   return { title: "Không tìm thấy trang", subtitle: "", el: <Dashboard /> };

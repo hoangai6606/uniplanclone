@@ -10,7 +10,7 @@
 //   Tuỳ chọn: ONTA_AI_DAILY_LIMIT (mặc định 20 lượt / nhóm / ngày), ONTA_AI_MODEL (Claude, mặc định claude-opus-5-5),
 //   GEMINI_MODEL (mặc định gemini-3.5-flash-lite).
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, AI_PLUS_LIMIT, AI_CONSENT_V, PRO_ONLY_MODES, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
+import { AI_MODES, AI_DAILY_LIMIT, AI_USER_LIMIT, AI_PLUS_LIMIT, AI_CONSENT_V, PRO_ONLY_MODES, EXTRA_MODES, buildContext, SCHEMAS, SYSTEM, EFFORT, parseJson, normalize } from "../src/lib/aiStudio.js";
 import { billingWorkspaceId } from "../src/lib/plans.js";
 
 let cache;
@@ -37,7 +37,7 @@ async function uidFromToken(req) {
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const MODES = [...AI_MODES.map(m => m.id), "chat"];
+const MODES = [...AI_MODES.map(m => m.id), ...EXTRA_MODES];
 const vnDay = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const limit = () => Math.max(1, Number(process.env.ONTA_AI_DAILY_LIMIT) || AI_DAILY_LIMIT);
 const plusLimit = () => Math.max(1, Number(process.env.ONTA_AI_PLUS_LIMIT) || AI_PLUS_LIMIT);
@@ -156,7 +156,7 @@ export default async function handler(req, res) {
     let plus = false;
     if (!pro) { const me = (await db.collection("billing").doc(`user_${uid}`).get()).data(); plus = ["plus", "pro"].includes(me?.tier) && (me.untilMs || 0) > Date.now(); }
     if (!pro && !plus) return res.status(402).json({ error: "ONTA AI dành cho Plus (cá nhân) và Pro (cả nhóm). Nâng cấp để dùng.", code: "need_plan" });
-    if (!pro && PRO_ONLY_MODES.includes(mode)) return res.status(402).json({ error: "Tìm nguồn trên mạng thuộc gói Pro của nhóm.", code: "need_pro" });
+    if (!pro && PRO_ONLY_MODES.includes(mode)) return res.status(402).json({ error: mode === "crosscheck" ? "Đối chiếu với bài chung thuộc gói Pro của nhóm." : "Tìm nguồn trên mạng thuộc gói Pro của nhóm.", code: "need_pro" });
 
     // AI miễn phí (Gemini): chỉ gửi nội dung khi người dùng đã đồng ý (lưu trong hồ sơ)
     if (provider() === "gemini") {
@@ -182,7 +182,15 @@ export default async function handler(req, res) {
     const parts = tasksSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => !t.deferred).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(t => ({ title: t.title, status: STATUS_VI[t.status] || t.status }));
     const reqSnap = await pRef.collection("requirements").limit(40).get().catch(() => ({ docs: [] }));
     const reqs = reqSnap.docs.map(d => d.data()).filter(r => r.text);
-    const context = buildContext({ project, task: tSnap.data(), parts, reqs, draft: dSnap.exists ? dSnap.data() : null });
+    // Đối chiếu (Pro): thêm nội dung rút gọn của các phần khác và Sổ số liệu chung của nhóm
+    let others = [], facts = [];
+    if (mode === "crosscheck") {
+      const [dAll, fAll] = await Promise.all([pRef.collection("drafts").get(), pRef.collection("facts").limit(40).get().catch(() => ({ docs: [] }))]);
+      const title = Object.fromEntries(tasksSnap.docs.map(d => [d.id, d.data().title]));
+      others = dAll.docs.filter(d => d.id !== taskId && title[d.id] && d.data().text).map(d => ({ title: title[d.id], text: d.data().text }));
+      facts = fAll.docs.map(d => d.data()).filter(f => f.name);
+    }
+    const context = buildContext({ project, task: tSnap.data(), parts, reqs, draft: dSnap.exists ? dSnap.data() : null, others, facts });
 
     let r;
     try { r = provider() === "claude" ? await callClaude(new Anthropic(), { mode, context, prompt: body.prompt }) : await callGemini({ mode, context, prompt: body.prompt }); }

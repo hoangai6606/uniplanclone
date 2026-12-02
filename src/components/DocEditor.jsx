@@ -53,7 +53,7 @@ const I = ({ d }) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
  * @param onSelect(text) đoạn đang chọn (cho AI / bình luận) · @param zoom phần trăm
  * ref: insertHtml(html, {replace}), selectedText(), scrollToHeading(i), findText(s), html(), focus()
  */
-const DocEditor = forwardRef(function DocEditor({ value, readOnly, onChange, onSelect, zoom = 100, placeholder, notify }, ref) {
+const DocEditor = forwardRef(function DocEditor({ value, readOnly, onChange, onSelect, zoom = 100, placeholder, notify, compact = false }, ref) {
   const box = useRef(null);
   const range = useRef(null);
   const shown = useRef(null);
@@ -139,6 +139,47 @@ const DocEditor = forwardRef(function DocEditor({ value, readOnly, onChange, onS
     selectedText: () => { const s = window.getSelection(); return s.rangeCount && inBox(s.anchorNode) && !s.isCollapsed ? s.toString().trim() : ""; },
     html: () => box.current?.innerHTML || "",
     focus: () => restore(),
+    // Chèn khối (VD tiêu đề một mục dàn ý) ngay trước tiêu đề thứ `before`, hoặc cuối bài; đặt con trỏ vào đoạn trống vừa chèn
+    placeBlock: (html, before = -1) => {
+      if (readOnly || !box.current) return false;
+      const el = box.current;
+      if (/^\s*(<p>\s*(<br\s*\/?>)?\s*<\/p>)?\s*$/i.test(el.innerHTML)) el.innerHTML = "";
+      const tpl = document.createElement("template");
+      tpl.innerHTML = cleanHtml(html);
+      const nodes = [...tpl.content.childNodes];
+      const h = before >= 0 ? el.querySelectorAll("h1,h2,h3,h4")[before] : null;
+      let top = h;
+      while (top && top.parentNode !== el) top = top.parentNode;
+      if (top) top.before(tpl.content); else el.append(tpl.content);
+      const target = nodes.filter(n => n.nodeType === 1).pop();
+      if (target) {
+        const r = document.createRange(); r.selectNodeContents(target); r.collapse(true);
+        el.focus(); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        target.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        const head = nodes.find(n => n.nodeType === 1 && /^H[1-4]$/.test(n.tagName));
+        if (head) { head.classList.add("de-flash"); setTimeout(() => head.classList.remove("de-flash"), 1400); }
+      }
+      save(); emit();
+      return true;
+    },
+    // Đặt con trỏ vào cuối nội dung dưới tiêu đề thứ i (để viết tiếp đúng mục)
+    focusHeading: i => {
+      const el = box.current;
+      const h = el?.querySelectorAll("h1,h2,h3,h4")[i];
+      if (!h) return false;
+      let top = h;
+      while (top.parentNode !== el) top = top.parentNode;
+      let last = top;
+      for (let n = top.nextElementSibling; n && !/^H[1-4]$/.test(n.tagName); n = n.nextElementSibling) last = n;
+      h.scrollIntoView({ behavior: "smooth", block: "start" });
+      h.classList.add("de-flash"); setTimeout(() => h.classList.remove("de-flash"), 1400);
+      if (!readOnly) {
+        if (last === top) { const p = document.createElement("p"); p.innerHTML = "<br>"; top.after(p); last = p; emit(); }
+        const r = document.createRange(); r.selectNodeContents(last); r.collapse(false);
+        el.focus({ preventScroll: true }); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); save();
+      }
+      return true;
+    },
     scrollToHeading: i => { const h = box.current?.querySelectorAll("h1,h2,h3,h4")[i]; if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.classList.add("de-flash"); setTimeout(() => h.classList.remove("de-flash"), 1400); } },
     findText: str => {
       const q = String(str || "").trim().slice(0, 60);
@@ -209,8 +250,8 @@ const DocEditor = forwardRef(function DocEditor({ value, readOnly, onChange, onS
         {tb("redo", "Làm lại (Ctrl+Y)", false, () => exec("redo"))}
         <span className="de-sep" />
         <select className="de-sel" value={state.block} disabled={readOnly} aria-label="Kiểu đoạn" onChange={e => exec("formatBlock", `<${e.target.value}>`)}>{BLOCKS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-        <select className="de-sel de-font" value={FONTS.includes(state.font) ? state.font : ""} disabled={readOnly} aria-label="Phông chữ" onChange={e => exec("fontName", e.target.value)}><option value="" disabled>{state.font || "Phông chữ"}</option>{FONTS.map(f => <option key={f} value={f}>{f}</option>)}</select>
-        <select className="de-sel de-size" value={SIZES.includes(Number(state.size)) ? state.size : ""} disabled={readOnly} aria-label="Cỡ chữ" onChange={e => setSize(e.target.value)}><option value="" disabled>{state.size || "Cỡ"}</option>{SIZES.map(s => <option key={s} value={String(s)}>{s}</option>)}</select>
+        {!compact && <select className="de-sel de-font" value={FONTS.includes(state.font) ? state.font : ""} disabled={readOnly} aria-label="Phông chữ" onChange={e => exec("fontName", e.target.value)}><option value="" disabled>{state.font || "Phông chữ"}</option>{FONTS.map(f => <option key={f} value={f}>{f}</option>)}</select>}
+        {!compact && <select className="de-sel de-size" value={SIZES.includes(Number(state.size)) ? state.size : ""} disabled={readOnly} aria-label="Cỡ chữ" onChange={e => setSize(e.target.value)}><option value="" disabled>{state.size || "Cỡ"}</option>{SIZES.map(s => <option key={s} value={String(s)}>{s}</option>)}</select>}
         <span className="de-sep" />
         {tb("bold", "Đậm (Ctrl+B)", state.bold, () => exec("bold"))}
         {tb("italic", "Nghiêng (Ctrl+I)", state.italic, () => exec("italic"))}
@@ -220,6 +261,7 @@ const DocEditor = forwardRef(function DocEditor({ value, readOnly, onChange, onS
           {pop === "align" && <div className="de-pop de-menu">{[["justifyLeft", "Căn trái"], ["justifyCenter", "Căn giữa"], ["justifyRight", "Căn phải"], ["justifyFull", "Căn đều hai bên"]].map(([c, t]) => <button type="button" key={c} onMouseDown={e => e.preventDefault()} onClick={() => { exec(c); setPop(""); }}>{t}</button>)}</div>}
         </span>
         {tb("list", "Danh sách gạch đầu dòng", false, () => exec("insertUnorderedList"))}
+        {compact && tb("olist", "Danh sách đánh số", false, () => exec("insertOrderedList"), "M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1")}
         <span className="de-sep" />
         <span className="de-pop-w">{tb("link", "Chèn liên kết", pop === "link", () => toggle("link"))}
           {pop === "link" && <form className="de-pop de-form" onSubmit={addLink}><label>Địa chỉ liên kết<input autoFocus value={link} onChange={e => setLink(e.target.value)} placeholder="https://…" /></label><div><button className="btn btn-primary btn-small">Chèn</button><button type="button" className="btn btn-outline btn-small" onClick={() => { exec("unlink"); setPop(""); }}>Bỏ liên kết</button></div></form>}

@@ -65,7 +65,8 @@ function NextUp({ myTasks, today }) {
   const { task: t, why, rest } = next;
   const pct = Math.round((forecasts?.[t.projectId]?.tasks?.[t.id]?.progress || 0) * 100);
   const late = t.dueDate && t.dueDate < today && !blockOf(t.id)?.blocked;
-  const open = extra => openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra });
+  // Tiếp tục thực hiện → trang làm phần việc; Gặp khó khăn → hồ sơ Rescue trong chi tiết việc
+  const open = extra => (extra ? openModal("taskDetail", { projectId: t.projectId, taskId: t.id, ...extra }) : t.kind === "group" ? navigate(`/viec/${t.projectId}/${t.id}`) : openModal("taskDetail", { projectId: t.projectId, taskId: t.id }));
   return (
     <section className={`nx ${t.status === "changes" || late ? "hot" : ""}`} aria-label="Việc nên làm tiếp">
       <div className="nx-body">
@@ -116,7 +117,7 @@ function weekRange(today) {
 
 function TaskTable({ list, forecasts, courseOf, selected, toggle, toggleAll }) {
   const { actions, openModal, projects, user } = useApp();
-  const open = t => t.kind === "group" && openModal("taskDetail", { projectId: t.projectId, taskId: t.id });
+  const open = t => t.kind === "group" && navigate(`/viec/${t.projectId}/${t.id}`);
   const all = list.every(t => selected.has(key(t)));
   return (
     <div className="wk-wrap">

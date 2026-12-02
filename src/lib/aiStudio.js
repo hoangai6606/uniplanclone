@@ -15,14 +15,16 @@ export const AI_USER_LIMIT = 10;
 export const AI_PLUS_LIMIT = 5;
 // Đồng ý gửi nội dung tới AI miễn phí (Gemini): đổi phiên bản khi điều khoản thay đổi để hỏi lại
 export const AI_CONSENT_V = "2026-12-01";
-export const PRO_ONLY_MODES = ["sources"]; // tìm web: chỉ nhóm Pro
+export const PRO_ONLY_MODES = ["sources", "crosscheck"]; // tìm web, đối chiếu các phần: chỉ nhóm Pro
+// Chế độ thêm (không hiện thành nút riêng): crosscheck = đối chiếu phần đang làm với các phần khác và số liệu chung (Pro)
+export const EXTRA_MODES = ["chat", "crosscheck"];
 export const MAX_DRAFT = 14000; // ký tự nội dung phần bài gửi AI
 
 const clip = (s, n) => String(s ?? "").replace(/\s+\n/g, "\n").trim().slice(0, n);
 const arr = (x, n) => (Array.isArray(x) ? x.slice(0, n) : []);
 
 /** Ngữ cảnh gửi AI: đề tài, các phần của bài (không có tên người), yêu cầu đề bài, phần đang làm và nội dung đã viết. */
-export function buildContext({ project = {}, task = {}, parts = [], reqs = [], draft = null }) {
+export function buildContext({ project = {}, task = {}, parts = [], reqs = [], draft = null, others = [], facts = [] }) {
   const lines = [
     `Đề tài / tên nhóm: ${clip(project.name, 200)}`,
     project.course ? `Môn học: ${clip(project.course, 120)}` : "",
@@ -34,6 +36,9 @@ export function buildContext({ project = {}, task = {}, parts = [], reqs = [], d
     task.expectedOutput ? `Đầu ra mong đợi của phần: ${clip(task.expectedOutput, 400)}` : "",
     task.description ? `Mô tả phần: ${clip(task.description, 800)}` : "",
     (draft?.sources || []).length ? `Nguồn nhóm đã lưu cho phần này:\n${draft.sources.slice(0, 15).map((s, i) => `[${i + 1}] ${clip(s.title, 160)}${s.origin ? ` – ${clip(s.origin, 80)}` : ""}${s.url ? ` (${clip(s.url, 200)})` : ""}`).join("\n")}` : "",
+    (task.outline || []).length ? `Dàn ý nhóm trưởng giao cho phần này:\n${task.outline.slice(0, 12).map((x, i) => `${i + 1}. ${clip(x.title, 160)}${x.hint ? ` – ${clip(x.hint, 200)}` : ""}`).join("\n")}` : "",
+    facts.length ? `SỐ LIỆU / THUẬT NGỮ NHÓM ĐÃ THỐNG NHẤT:\n${facts.slice(0, 30).map(f => `- ${clip(f.name, 120)}: ${clip(f.value, 160)}${f.source ? ` (nguồn: ${clip(f.source, 120)})` : ""}`).join("\n")}` : "",
+    others.length ? `NỘI DUNG CÁC PHẦN KHÁC (rút gọn):\n${others.slice(0, 8).map(o => `### ${clip(o.title, 160)}\n${clip(o.text, 1600)}`).join("\n\n")}` : "",
     draft?.text ? `NỘI DUNG ĐÃ VIẾT CỦA PHẦN NÀY:\n"""\n${clip(draft.text, MAX_DRAFT)}\n"""` : "Phần này chưa có nội dung viết trong ONTA."
   ];
   return lines.filter(Boolean).join("\n\n");
@@ -46,7 +51,8 @@ export const SCHEMAS = {
   sources: obj({ items: { type: "array", items: obj({ title: STR, url: STR, why: STR }) }, note: STR }),
   write: obj({ text: STR, note: STR }),
   check: obj({ completeness: { type: "integer" }, summary: STR, issues: { type: "array", items: obj({ kind: { type: "string", enum: ["missing", "weak", "offtopic", "source", "format"] }, title: STR, detail: STR, fix: STR }) }, strengths: { type: "array", items: STR } }),
-  chat: obj({ answer: STR })
+  chat: obj({ answer: STR }),
+  crosscheck: obj({ summary: STR, items: { type: "array", items: obj({ status: { type: "string", enum: ["ok", "warn", "unknown"] }, title: STR, detail: STR, where: STR }) } })
 };
 
 const BASE = "Bạn là ONTA AI, trợ lý giúp một nhóm sinh viên Việt Nam hoàn thiện bài làm nhóm. Trả lời bằng tiếng Việt, rõ ràng, ngắn gọn, dùng đúng thuật ngữ của môn học. "
@@ -58,9 +64,10 @@ export const SYSTEM = {
   sources: BASE + " Nhiệm vụ: dùng công cụ tìm kiếm web để tìm 3–6 nguồn đáng tin cậy (cơ quan nhà nước, tổ chức quốc tế, báo cáo ngành, tạp chí, báo lớn) phù hợp với PHẦN ĐANG LÀM. Chỉ đưa nguồn có trong kết quả tìm kiếm, giữ nguyên đường link. why: 1–2 câu nói nguồn dùng cho ý nào. note: lưu ý ngắn về cách trích dẫn.",
   write: BASE + " Nhiệm vụ: hỗ trợ viết cho PHẦN ĐANG LÀM theo yêu cầu của người dùng (viết nháp đoạn, viết tiếp, diễn đạt lại, rút gọn). Văn phong học thuật, đoạn văn hoàn chỉnh, không dùng markdown. Dùng trích dẫn [1], [2]… chỉ khi khớp nguồn nhóm đã lưu; số liệu chưa có nguồn ghi [cần nguồn]. note: 1–2 câu nói người viết cần kiểm tra / bổ sung gì.",
   check: BASE + " Nhiệm vụ: đọc NỘI DUNG ĐÃ VIẾT của phần và đánh giá so với đề tài, đầu ra mong đợi và yêu cầu đề bài. completeness: mức hoàn thiện ước tính 0–100 (phần chưa viết = 0). issues: 2–6 vấn đề quan trọng nhất (missing = thiếu ý, weak = lập luận yếu, offtopic = lệch đề, source = thiếu nguồn / số liệu, format = trình bày), mỗi vấn đề có cách sửa cụ thể. strengths: 0–3 điểm tốt. summary: 1–2 câu tổng quát.",
+  crosscheck: BASE + " Nhiệm vụ: đối chiếu NỘI DUNG ĐÃ VIẾT của phần đang làm với SỐ LIỆU / THUẬT NGỮ NHÓM ĐÃ THỐNG NHẤT và NỘI DUNG CÁC PHẦN KHÁC. Tìm 2–6 điểm cần đối chiếu: số liệu khác nhau cho cùng một chỉ tiêu, năm số liệu khác nhau, thuật ngữ / tên gọi không thống nhất, ý mâu thuẫn, phần này lặp lại phần khác. Không kết luận số nào sai: nêu rõ hai giá trị, năm, nguồn (nếu có) để người viết tự kiểm tra. status: ok = đã thống nhất (có bằng chứng trong bài), warn = cần xác minh, unknown = chưa đủ dữ liệu để so. where: phần / đoạn liên quan. summary: 1–2 câu.",
   chat: BASE + " Nhiệm vụ: trả lời câu hỏi của sinh viên về PHẦN ĐANG LÀM trong 2–8 câu, có thể kèm gạch đầu dòng bằng ký tự “- ”. Nếu câu hỏi không liên quan tới bài, trả lời ngắn và gợi ý quay lại phần bài."
 };
-export const EFFORT = { outline: "low", sources: "low", write: "medium", check: "medium", chat: "low" };
+export const EFFORT = { outline: "low", sources: "low", write: "medium", check: "medium", chat: "low", crosscheck: "medium" };
 
 /** Tìm JSON trong văn bản (khi không dùng được định dạng cấu trúc). */
 export function parseJson(text) {
@@ -89,6 +96,7 @@ export function normalize(mode, o, found = []) {
     return { completeness: Math.max(0, Math.min(100, Math.round(Number(o.completeness) || 0))), summary: clip(o.summary, 500), issues: arr(o.issues, 8).map(x => ({ kind: KIND.includes(x.kind) ? x.kind : "weak", title: clip(x.title, 160), detail: clip(x.detail, 500), fix: clip(x.fix, 500) })).filter(x => x.title), strengths: arr(o.strengths, 4).map(s => clip(s, 300)).filter(Boolean) };
   }
   if (mode === "chat") return { answer: clip(o.answer, 3000) };
+  if (mode === "crosscheck") return { summary: clip(o.summary, 500), items: arr(o.items, 8).map(x => ({ status: ["ok", "warn", "unknown"].includes(x.status) ? x.status : "unknown", title: clip(x.title, 160), detail: clip(x.detail, 500), where: clip(x.where, 160) })).filter(x => x.title) };
   return null;
 }
 
@@ -100,6 +108,7 @@ export function resultText(mode, r) {
   if (mode === "write") return r.text;
   if (mode === "check") return [`Mức hoàn thiện ước tính: ${r.completeness}%`, r.summary, ...r.issues.map(x => `- ${x.title}: ${x.detail} → ${x.fix}`)].join("\n");
   if (mode === "chat") return r.answer;
+  if (mode === "crosscheck") return [r.summary, ...r.items.map(x => `- ${x.title}: ${x.detail}${x.where ? ` (${x.where})` : ""}`)].join("\n");
   return "";
 }
 
@@ -128,5 +137,9 @@ export function demoResult(mode, { task = {}, project = {}, draft = null, prompt
     { kind: "source", title: "Còn thiếu số liệu thị trường", detail: "Chưa có số liệu quy mô và tốc độ tăng trưởng.", fix: "Bổ sung số liệu 3–5 năm gần đây, ghi nguồn." },
     { kind: "missing", title: "Thiếu phân tích khách hàng", detail: "Chưa nói rõ nhóm khách hàng mục tiêu.", fix: "Thêm đặc điểm, nhu cầu, hành vi của khách hàng mục tiêu." }
   ], strengths: ["Bố cục rõ ràng"] };
+  if (mode === "crosscheck") return { summary: "Ví dụ minh hoạ: ONTA AI so phần này với số liệu chung và các phần khác của bài.", items: [
+    { status: "ok", title: "Thuật ngữ “khách hàng mục tiêu” thống nhất", detail: "Phần này dùng đúng tên gọi nhóm đã chốt.", where: t },
+    { status: "warn", title: "Năm số liệu khác nhau", detail: "Phần này dùng số liệu 2024, phần khác dùng 2025 cho cùng chỉ tiêu – kiểm tra lại nguồn.", where: "Các phần khác" }
+  ] };
   return { answer: `Ví dụ minh hoạ – bản demo không gọi AI thật. Với câu hỏi "${prompt}", ONTA AI sẽ trả lời dựa trên đề tài, yêu cầu đề bài và nội dung ${t.toLowerCase()}.` };
 }

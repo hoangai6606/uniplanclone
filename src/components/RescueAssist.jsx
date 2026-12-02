@@ -15,7 +15,7 @@ const dayLabel = (d, today) => (d === today ? "Hôm nay" : formatDate(d));
 
 /** PLUS – Rescue Assist: 5 việc cụ thể giúp người đang kẹt tạo được đầu ra có thể duyệt. */
 export function RescueAssistBox({ project, task, canSave }) {
-  const { backend, actions } = useApp();
+  const { backend, actions, closeModal } = useApp();
   const plan = useGroupPlan("project", project.id);
   const plus = canUse("work_desk", plan);
   const pro = canUse("group_delivery", plan);
@@ -39,7 +39,7 @@ export function RescueAssistBox({ project, task, canSave }) {
     );
   }
   const save = async () => { setBusy(true); try { await actions.rescue(project, task, "assist", a); } catch { /* toast */ } finally { setBusy(false); } };
-  const deskLink = project.doc ? `/bai-nhom/${project.id}` : `/bai-nhom/${project.id}?desk=1`;
+  const deskLink = project.doc ? `/bai-nhom/${project.id}` : `/viec/${project.id}/${task.id}`;
   return (
     <div className="ra">
       <button className="ra-h" onClick={() => setOpen(o => !o)}><b>Rescue Assist</b><span>Plus · chạy bằng quy tắc trên dữ liệu nhóm</span><i>{open ? "−" : "+"}</i></button>
@@ -62,7 +62,7 @@ export function RescueAssistBox({ project, task, canSave }) {
             <ul className="ra-chk">{a.check.items.map(x => <li key={x.label} className={x.ok ? "ok" : "no"}><b>{x.ok ? "✓" : "!"} {x.label}</b><small>{x.tip}</small></li>)}</ul>
           </div>
           <div className="ra-act">
-            <button className="btn btn-primary btn-small" onClick={() => navigate(deskLink)}>Mở phần bài để làm tiếp</button>
+            <button className="btn btn-primary btn-small" onClick={() => { closeModal?.(); navigate(deskLink); }}>Mở phần bài để làm tiếp</button>
             {canSave && <button className="btn btn-soft btn-small" disabled={busy} onClick={save}>5. Lưu kế hoạch vào hồ sơ</button>}
           </div>
           <p className="ra-mute">Rescue Assist không viết bài thay bạn và kế hoạch này không phải minh chứng. Hồ sơ chỉ “Cứu thành công” khi bài nộp được duyệt đạt.</p>
