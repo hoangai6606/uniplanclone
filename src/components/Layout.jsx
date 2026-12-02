@@ -252,6 +252,7 @@ export function AccountMenu() {
           <button onClick={() => { setMenu(false); navigate("/account"); }}><span className="e-ic acc">⚙️</span><span>Cài đặt tài khoản</span></button>
           <button onClick={toggleTheme}><span className="e-ic acc">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? "Chế độ sáng" : "Chế độ tối"}</span></button>
           <button onClick={() => { setMenu(false); navigate("/bang-gia"); }}><span className="e-ic acc">💎</span><span>Bảng giá</span></button>
+          <button onClick={() => { setMenu(false); navigate("/account?focus=tx"); }}><span className="e-ic acc">🧾</span><span>Lịch sử giao dịch</span></button>
           {showAdmin && <button onClick={() => { setMenu(false); navigate("/admin"); }}><span className="e-ic acc">🛡️</span><span>Trang quản trị</span></button>}
           <button onClick={() => { setMenu(false); actions.signOut(); navigate("/"); }}><span className="e-ic">⎋</span><span>Đăng xuất</span></button>
         </div>

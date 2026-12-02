@@ -729,6 +729,7 @@ export function MMore() {
         <Row icon="layers" label="Mẫu & Tài nguyên" onClick={() => navigate("/mau")} />
         <Row icon="book" label="Hướng dẫn sử dụng" onClick={() => navigate("/huong-dan")} />
         <Row icon="shield" label="Cài đặt" onClick={() => navigate("/account")} />
+        <Row icon="chart" label="Lịch sử giao dịch" sub="Giao dịch mua gói và trạng thái" onClick={() => navigate("/account?focus=tx")} />
       </div>
       <div className="m-card m-menu">
         {isTeacher && <Row icon="users" label="Giảng viên" sub="Tiến độ và bài nộp của các nhóm" onClick={() => navigate("/teacher")} />}

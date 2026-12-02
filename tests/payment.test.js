@@ -82,3 +82,17 @@ test("mã thanh toán: SePay cắt cụt mã / ngân hàng chèn dấu cách v�
   assert.equal(d.code, "ONTANLXKSGMV");
   assert.equal(d.billing.tier, "pro");
 });
+
+test("lịch sử giao dịch: các bước và trạng thái lỗi", async () => {
+  const { orderTrack } = await import("../src/lib/payment.js");
+  const t0 = Date.parse("2026-12-01T01:00:00Z");
+  const o = { code: "ONTAAAAA2222", createdAt: "2026-12-01T01:00:00Z", status: "pending" };
+  assert.equal(orderTrack(o, t0 + 60000).tone, "wait");
+  assert.equal(orderTrack(o, t0 + 60000).steps[1].state, "now");
+  const slow = orderTrack(o, t0 + 30 * 60000);
+  assert.equal(slow.tone, "warn"); assert.equal(slow.steps[1].state, "error"); assert.ok(slow.canReport);
+  assert.equal(orderTrack({ ...o, reportedAt: "x" }, t0 + 30 * 60000).tone, "info");
+  assert.equal(orderTrack({ ...o, status: "underpaid", note: "Chuyển 20000đ" }, t0).steps[2].state, "error");
+  const ok = orderTrack({ ...o, status: "paid" }, t0);
+  assert.ok(ok.steps.every(s => s.state === "done")); assert.equal(ok.tone, "ok");
+});

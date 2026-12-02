@@ -13,3 +13,38 @@
 .bp-st.paid small{color:#16803c}.bp-st.underpaid small{color:#b42318}
 .ac-btn.sm{padding:7px 12px;font-size:13px}
 @media (max-width:640px){.rn-bar{flex-wrap:wrap}.bp-order{flex-wrap:wrap}}
+/* Lịch sử giao dịch: mỗi đơn một thẻ có tiến trình 4 bước */
+.tx-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.tx{border:1px solid #e6e9f2;border-radius:14px;padding:12px 14px;background:#fff;display:grid;gap:10px}
+.tx.t-warn{border-color:#f5d48a;background:#fffcf3}.tx.t-bad{border-color:#f3b4b4;background:#fff8f8}.tx.t-info{border-color:#c7d4fb}
+.tx-h{display:flex;gap:12px;align-items:flex-start}
+.tx-h>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tx-h small{color:#64748b;font-size:12.5px;overflow-wrap:anywhere}
+.tx-h code{font-weight:700;color:#1e293b}
+.tx-amt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:800;white-space:nowrap}
+.tx-tag{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#2a3f86}
+.tx-tag.t-ok{background:#e7f6ec;color:#16803c}.tx-tag.t-warn{background:#fff1d6;color:#8a5a00}.tx-tag.t-bad{background:#fdecea;color:#b42318}.tx-tag.t-idle{background:#f1f5f9;color:#475569}
+.tx-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;counter-reset:s}
+.tx-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:12px;color:#94a3b8}
+.tx-steps li::before{content:"";position:absolute;top:11px;right:50%;width:100%;height:2px;background:#e2e8f0;z-index:0}
+.tx-steps li:first-child::before{display:none}
+.tx-steps li.done::before,.tx-steps li.now::before,.tx-steps li.error::before{background:#2453d6}
+.tx-steps i{position:relative;z-index:1;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;background:#f1f5f9;color:#94a3b8;border:2px solid #e2e8f0}
+.tx-steps li.done{color:#16803c}.tx-steps li.done i{background:#16a34a;border-color:#16a34a;color:#fff}
+.tx-steps li.now{color:#2453d6;font-weight:700}.tx-steps li.now i{background:#fff;border-color:#2453d6;color:#2453d6;box-shadow:0 0 0 4px #e0e8ff}
+.tx-steps li.error{color:#b42318;font-weight:700}.tx-steps li.error i{background:#dc2626;border-color:#dc2626;color:#fff}
+.tx-msg{margin:0;font-size:13.5px;line-height:1.5;color:#334155}
+.tx-msg small{color:#64748b}
+.tx-a{display:flex;flex-wrap:wrap;gap:8px}
+.ac-btn.warn{background:#b42318;color:#fff;border-color:#b42318}
+.tx-rep{display:grid;gap:6px}
+.tx-rep label{font-size:13px;font-weight:700}
+.tx-rep input{padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}
+.tx-alert{margin:4px 0 8px;padding:8px 12px;border-radius:10px;background:#fff1d6;color:#8a5a00;font-weight:700;font-size:13.5px}
+@media (max-width:640px){.tx-h{flex-wrap:wrap}.tx-amt{flex-direction:row;align-items:center}.tx-steps li{font-size:11px}}
+[data-theme="dark"] .tx{background:#182038;border-color:#2c3554}
+[data-theme="dark"] .tx.t-warn{background:#2b2416;border-color:#6b5320}[data-theme="dark"] .tx.t-bad{background:#2d1c20;border-color:#6b2a2a}
+[data-theme="dark"] .tx-msg,[data-theme="dark"] .tx-h code{color:#e6eaf6}
+[data-theme="dark"] .tx-steps i{background:#222b49;border-color:#38436a}
+[data-theme="dark"] .tx-steps li.now i{background:#182038;box-shadow:0 0 0 4px #22305a}
+[data-theme="dark"] .tx-rep input{background:#222b49;border-color:#38436a;color:#e6eaf6}

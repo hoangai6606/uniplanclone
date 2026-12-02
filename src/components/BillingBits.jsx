@@ -1,10 +1,10 @@
 // Gói & thanh toán dùng chung: nhắc gia hạn (cho nhóm trưởng / chủ workspace) và lịch sử thanh toán trong Cài đặt.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context/AppContext.jsx";
-import { navigate } from "../lib/router.js";
+import { navigate, useRoute } from "../lib/router.js";
 import { billingWorkspaceId, effectivePlan, tierOf, formatVnd } from "../lib/plans.js";
 import { formatDateTime } from "../lib/date.js";
-import { renewState } from "../lib/payment.js";
+import { renewState, orderTrack } from "../lib/payment.js";
 import "./billing.css";
 
 const dmy = d => (d ? d.split("-").reverse().join("/") : "");
@@ -45,7 +45,6 @@ export function RenewNotice({ groups }) {
   return <>{groups.map(g => <RenewRow key={g.id} g={g} onHide={() => force(x => x + 1)} />)}</>;
 }
 
-const STATUS = { pending: "Chờ chuyển khoản", paid: "Đã thanh toán", underpaid: "Chuyển thiếu – liên hệ hỗ trợ" };
 
 function GroupPlanRow({ g }) {
   const sub = useRawPlan(g.kind, g.id);
@@ -58,13 +57,11 @@ function GroupPlanRow({ g }) {
   );
 }
 
-/** Cài đặt → Gói & thanh toán: gói của từng nhóm mình quản lý + lịch sử đơn. */
+/** Cài đặt → Gói & thanh toán: gói của từng nhóm mình quản lý. Lịch sử giao dịch ở khung riêng (TxHistory). */
 export function BillingSection() {
   const { backend, user, projects } = useApp();
   const [works, setWorks] = useState([]);
-  const [orders, setOrders] = useState(null);
   useEffect(() => backend.watchWorkspaces?.(user.id, "work", setWorks, () => setWorks([])), [backend, user.id]);
-  useEffect(() => { backend.listMyOrders?.(user.id).then(setOrders, () => setOrders([])); }, [backend, user.id]);
   const groups = useMemo(() => [
     { kind: "user", id: user.id, name: "Plus cá nhân của bạn", space: "Dùng ở mọi nhóm học tập" },
     ...projects.filter(p => p.leaderId === user.id).map(p => ({ kind: "project", id: p.id, name: p.name, space: "Education" })),
@@ -76,16 +73,86 @@ export function BillingSection() {
       <p className="bp-note">Plus là gói cá nhân – bạn mua là dùng ở mọi nhóm học tập. Pro gắn theo nhóm – nhóm trưởng mua, mọi thành viên dùng chung.</p>
       {groups.map(g => <GroupPlanRow key={g.id} g={g} />)}
       {groups.length === 1 && <p className="bp-empty">Bạn chưa là nhóm trưởng của nhóm nào – Pro của nhóm bạn tham gia do nhóm trưởng quản lý.</p>}
-      <div className="bp-h">Lịch sử thanh toán</div>
-      {orders === null && <p className="bp-empty">Đang tải…</p>}
-      {orders && !orders.length && <p className="bp-empty">Chưa có giao dịch nào.</p>}
-      {orders && orders.map(o => (
-        <div key={o.id} className="bp-order">
-          <span><b>{tierOf(o.tier).name} · {o.months} tháng – {o.groupName}</b><small>{formatDateTime(o.createdAt)} · mã {o.code}</small></span>
-          <span className={`bp-st ${o.status}`}>{formatVnd(o.amount)}<small>{STATUS[o.status] || o.status}</small></span>
-          {o.status === "pending" && <button className="ac-btn ghost sm" onClick={() => navigate(`/thanh-toan?order=${o.id}`)}>Xem mã QR</button>}
+    </section>
+  );
+}
+
+/** Một giao dịch: số tiền, mã, các bước đang đi tới đâu, lỗi thì nói rõ và cho báo ONTA ngay tại đây. */
+function TxItem({ o, now, onChanged }) {
+  const { backend, user, notify } = useApp();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+  const tr = orderTrack(o, now);
+  const check = async () => {
+    setBusy("check");
+    try { const r = await backend.reconcileOrder?.(o.id); await onChanged(); if (r?.status === "paid") notify("Đã tìm thấy giao dịch – gói đã bật!", "success"); else notify(`Chưa thấy tiền vào với nội dung ${o.code}. Ngân hàng có thể chậm vài phút.`, "info"); }
+    catch { notify("Chưa kiểm tra được – thử lại sau ít phút.", "error"); }
+    finally { setBusy(""); }
+  };
+  const report = async () => {
+    setBusy("report");
+    try {
+      const extra = note.trim();
+      await backend.reportOrder(o.id, extra);
+      await backend.sendFeedback({ type: "payment", text: `Báo lỗi giao dịch ${o.code} · ${o.amount}đ · ${tierOf(o.tier).name} ${o.months} tháng · ${o.groupName} · trạng thái: ${tr.title}${extra ? ` · Ghi chú: ${extra}` : ""}`.slice(0, 2000), path: "/account", uid: user.id, email: user.email || "" }).catch(() => {});
+      setOpen(false); setNote(""); await onChanged();
+      notify("Đã báo ONTA – trạng thái giao dịch sẽ cập nhật tại đây.", "success");
+    } catch (e) { notify(e?.message || "Chưa gửi được, thử lại sau.", "error"); }
+    finally { setBusy(""); }
+  };
+  return (
+    <li className={`tx t-${tr.tone}`}>
+      <div className="tx-h">
+        <span><b>{tierOf(o.tier).name} · {o.months} tháng – {o.groupName}</b><small>{formatDateTime(o.createdAt)} · mã <code>{o.code}</code></small></span>
+        <span className="tx-amt">{formatVnd(o.paidAmount || o.amount)}<em className={`tx-tag t-${tr.tone}`}>{tr.title.split(" – ")[0]}</em></span>
+      </div>
+      <ol className="tx-steps" aria-label="Tiến trình giao dịch">
+        {tr.steps.map((s, i) => <li key={i} className={s.state}><i aria-hidden="true">{s.state === "done" ? "✓" : s.state === "error" ? "!" : i + 1}</i><span>{s.label}</span></li>)}
+      </ol>
+      <p className="tx-msg"><b>{tr.title}.</b> {tr.detail}{o.reportedAt ? <small> Đã báo lúc {formatDateTime(o.reportedAt)}{o.reportNote ? ` – "${o.reportNote}"` : ""}.</small> : null}</p>
+      {open ? (
+        <div className="tx-rep">
+          <label htmlFor={`txn-${o.id}`}>Mô tả thêm (không bắt buộc)</label>
+          <input id={`txn-${o.id}`} value={note} maxLength={300} onChange={e => setNote(e.target.value)} placeholder="VD: chuyển lúc 8:55 từ MB Bank, đã trừ tiền" />
+          <div className="tx-a"><button className="ac-btn sm" disabled={busy === "report"} onClick={report}>{busy === "report" ? "Đang gửi…" : "Gửi báo lỗi"}</button><button className="ac-btn ghost sm" onClick={() => setOpen(false)}>Huỷ</button></div>
         </div>
-      ))}
+      ) : (tr.canCheck || tr.canReport || o.status === "pending") && (
+        <div className="tx-a">
+          {o.status === "pending" && <button className="ac-btn ghost sm" onClick={() => navigate(`/thanh-toan?order=${o.id}`)}>Xem mã QR</button>}
+          {tr.canCheck && <button className="ac-btn ghost sm" disabled={busy === "check"} onClick={check}>{busy === "check" ? "Đang kiểm tra…" : "Kiểm tra lại"}</button>}
+          {tr.canReport && <button className="ac-btn sm warn" onClick={() => setOpen(true)}>Báo lỗi giao dịch</button>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Cài đặt → Lịch sử giao dịch: mọi đơn mình đã tạo, từng đơn đang ở bước nào; tự cập nhật khi còn đơn đang chờ. */
+export function TxHistory() {
+  const { backend, user } = useApp();
+  const { query } = useRoute();
+  const [orders, setOrders] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const ref = useRef(null);
+  const load = () => backend.listMyOrders?.(user.id).then(setOrders, () => setOrders(o => o || []));
+  useEffect(() => { load(); }, [backend, user.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = (orders || []).some(o => o.status === "pending" && !o.reportedAt);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setInterval(() => { setNow(Date.now()); load(); }, 20000);
+    return () => clearInterval(t);
+  }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (query.focus === "tx") setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300); }, [query.focus]);
+  const issues = (orders || []).filter(o => ["warn", "bad"].includes(orderTrack(o, now).tone)).length;
+  return (
+    <section ref={ref} className="ac-card" id="lich-su-giao-dich">
+      <div className="ac-sec-h">Lịch sử giao dịch</div>
+      <p className="bp-note">Mỗi lần mua hoặc gia hạn gói là một giao dịch. Xem giao dịch đang ở bước nào; có lỗi thì bấm <b>Báo lỗi giao dịch</b> ngay tại đây.</p>
+      {issues > 0 && <p className="tx-alert">⚠️ {issues} giao dịch cần bạn chú ý</p>}
+      {orders === null && <p className="bp-empty">Đang tải…</p>}
+      {orders && !orders.length && <p className="bp-empty">Chưa có giao dịch nào. Khi bạn mua Plus hoặc nâng nhóm lên Pro, giao dịch và tiến trình sẽ hiện ở đây.</p>}
+      {orders && orders.length > 0 && <ul className="tx-list">{orders.map(o => <TxItem key={o.id} o={o} now={now} onChanged={load} />)}</ul>}
     </section>
   );
 }

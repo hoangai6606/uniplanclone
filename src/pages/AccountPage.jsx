@@ -5,7 +5,7 @@ import { navigate } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face } from "../spaces/shared.jsx";
 import { getSpace } from "../lib/spaces.js";
-import { BillingSection } from "../components/BillingBits.jsx";
+import { BillingSection, TxHistory } from "../components/BillingBits.jsx";
 import NotifySettings from "../components/NotifySettings.jsx";
 
 function PwInput({ id, label, value, onChange, show, auto, error }) {
@@ -110,6 +110,7 @@ export default function AccountPage() {
           </div>
         </section>
         <BillingSection />
+        <TxHistory />
         <Notifications />
         <Security email={user.email} />
       </main>

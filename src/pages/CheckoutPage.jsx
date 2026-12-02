@@ -66,6 +66,7 @@ function PayWait({ order, backend, notify, user }) {
   const [reported, setReported] = useState(false);
   const report = async () => {
     try {
+      await backend.reportOrder?.(order.id, "Báo từ trang thanh toán").catch(() => {});
       await backend.sendFeedback({ type: "payment", text: `Đã chuyển khoản nhưng gói chưa bật. Mã đơn ${order.code} · ${order.amount}đ · gói ${order.tier} ${order.months} tháng · ${order.groupName} · đơn ${order.id}`, path: "/thanh-toan", uid: user.id, email: user.email || "" });
       setReported(true); notify("Đã báo quản trị ONTA – gói sẽ được bật ngay khi đối soát xong giao dịch.", "success");
     } catch { notify("Chưa gửi được, thử lại sau ít phút.", "error"); }
@@ -96,7 +97,7 @@ function PayWait({ order, backend, notify, user }) {
       {(mins >= 5 || tries >= 2 && mins >= 3) && (
         <div className="ck-help">
           <p>Đã chuyển hơn {Math.max(mins, 3)} phút mà gói chưa bật? Tiền của bạn không mất – bấm nút dưới, ONTA nhận được mã <b>{order.code}</b> và bật gói cho bạn sau khi đối soát.</p>
-          {reported ? <b>✓ Đã báo quản trị ONTA</b> : <button className="ck-btn ghost" onClick={report}>Báo ONTA bật gói giúp tôi</button>}
+          {reported || order.reportedAt ? <b>✓ Đã báo quản trị ONTA – theo dõi trong <a href="#/account?focus=tx">Lịch sử giao dịch</a></b> : <button className="ck-btn ghost" onClick={report}>Báo ONTA bật gói giúp tôi</button>}
         </div>
       )}
     </>
@@ -194,6 +195,7 @@ export default function CheckoutPage({ query = {} }) {
         <div className="ck-row">
           {demo && <button className="ck-btn ghost" onClick={() => backend.demoSimulatePay(order.id)}>Giả lập đã chuyển khoản (chỉ bản demo)</button>}
           <button className="ck-btn ghost" onClick={() => { setOrder(null); setOrderId(""); }}>Đổi lựa chọn</button>
+          <button className="ck-btn ghost" onClick={() => navigate("/account?focus=tx")}>Lịch sử giao dịch</button>
         </div>
       </div>
     );

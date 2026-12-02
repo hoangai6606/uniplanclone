@@ -136,6 +136,7 @@ export function UserMenu({ dark = false, up = false, size = 32, showName = false
           </div>
           <button role="menuitem" onClick={() => go("/account")}>⚙️ Cài đặt tài khoản</button>
           <button role="menuitem" onClick={() => go("/bang-gia")}>💎 Bảng giá</button>
+          <button role="menuitem" onClick={() => go("/account?focus=tx")}>🧾 Lịch sử giao dịch</button>
           {showAdmin && <button role="menuitem" onClick={() => go("/admin")}>🛡️ Trang quản trị</button>}
           <div className="um-sep" />
           <button role="menuitem" className="out" onClick={() => { setOpen(false); actions.signOut(); navigate("/"); }}>⎋ Đăng xuất</button>

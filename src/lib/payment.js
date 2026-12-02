@@ -95,3 +95,20 @@ export function qrUrl({ acc, bank, amount, code, holder }) {
   if (holder) { q.set("showinfo", "true"); q.set("holder", holder); }
   return `https://vietqr.app/img?${q.toString()}`;
 }
+
+/**
+ * Tiến trình một giao dịch để người dùng tự theo dõi (Lịch sử giao dịch):
+ * Tạo đơn → Chờ chuyển khoản → ONTA nhận tiền → Gói đã bật. Có trạng thái lỗi để người dùng biết và báo ONTA.
+ * Trả về { steps: [{label, state: done|now|todo|error}], tone: ok|wait|warn|bad|info|idle, title, detail, canReport, canCheck }.
+ */
+export const TRACK_STEPS = ["Tạo đơn", "Chờ chuyển khoản", "ONTA nhận tiền", "Gói đã bật"];
+export function orderTrack(order, now = Date.now()) {
+  const st = (i, cur, bad) => TRACK_STEPS.map((label, k) => ({ label, state: k < i ? "done" : k === i ? (bad ? "error" : cur) : "todo" }));
+  const mins = Math.floor((now - (Date.parse(order.createdAt || "") || now)) / 60000);
+  if (order.status === "paid") return { steps: st(4), tone: "ok", title: "Thành công – gói đã bật", detail: order.txId === "admin" ? "Quản trị ONTA đã đối soát và bật gói." : "ONTA đã nhận tiền và tự bật gói.", canReport: false, canCheck: false };
+  if (order.status === "underpaid") return { steps: st(2, "now", true), tone: "bad", title: "Lỗi – nhận tiền nhưng chưa đủ", detail: `${order.note || "Số tiền chuyển ít hơn giá gói"}. Không chuyển lại toàn bộ – báo ONTA để được xử lý phần còn thiếu.`, canReport: !order.reportedAt, canCheck: false };
+  if (order.reportedAt) return { steps: st(2, "now"), tone: "info", title: "Đã báo ONTA – đang đối soát", detail: "Quản trị ONTA đang kiểm tra sao kê. Gói sẽ tự bật khi xác nhận được giao dịch – bạn không cần chuyển lại.", canReport: false, canCheck: true };
+  if (mins < 15) return { steps: st(1, "now"), tone: "wait", title: "Đang chờ tiền vào", detail: "Thường bật trong 1 phút sau khi chuyển khoản đúng số tiền và nội dung.", canReport: false, canCheck: true };
+  if (mins < 24 * 60) return { steps: st(1, "now", true), tone: "warn", title: "Chậm – chưa thấy tiền vào", detail: `Đã ${mins >= 60 ? `${Math.floor(mins / 60)} giờ` : `${mins} phút`} chưa nhận được giao dịch có nội dung ${order.code}. Nếu bạn đã chuyển, bấm "Báo lỗi" – tiền không mất.`, canReport: true, canCheck: true };
+  return { steps: st(1, "todo"), tone: "idle", title: "Chưa thanh toán", detail: "Không thấy tiền vào cho đơn này. Nếu bạn đã chuyển khoản, bấm \"Báo lỗi\" để ONTA kiểm tra.", canReport: true, canCheck: true };
+}

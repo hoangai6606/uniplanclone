@@ -92,6 +92,7 @@ Chỉ làm khi đã thấy tiền trong sao kê ngân hàng. Ghi chú (VD: chuy�
       {err && <div className="ad-error">{err} <button className="ad-btn ghost" onClick={load}>Thử lại</button></div>}
       <div className="mt-cards">
         <div className="mt-card"><small>Doanh thu đã nhận</small><b>{vnd(revenue)}</b><span className="mt-frac">{paid.length} đơn đã thanh toán</span></div>
+        <div className="mt-card"><small>Khách báo lỗi giao dịch</small><b>{(orders || []).filter(o => o.reportedAt && o.status !== "paid").length}</b><span className="mt-frac">đối soát sao kê rồi bấm Bật gói</span></div>
         <div className="mt-card"><small>Đơn chờ chuyển khoản</small><b>{(orders || []).filter(o => o.status === "pending").length}</b><span className="mt-frac">tạo mã QR nhưng chưa thấy tiền</span></div>
         <div className="mt-card"><small>Cần xử lý tay</small><b>{(pays || []).filter(x => x.result === "underpaid" || x.result === "unmatched").length}</b><span className="mt-frac">chuyển thiếu / sai nội dung</span></div>
       </div>
@@ -99,7 +100,7 @@ Chỉ làm khi đã thấy tiền trong sao kê ngân hàng. Ghi chú (VD: chuy�
       <div className="ad-table-w"><table className="ad-table">
         <thead><tr><th>Mã</th><th>Nhóm</th><th>Gói</th><th>Số tiền</th><th>Trạng thái</th><th>Tạo lúc</th></tr></thead>
         <tbody>
-          {(orders || []).map(o => <tr key={o.id}><td><code>{o.code}</code></td><td><b>{o.groupName || o.targetId}</b></td><td>{tierOf(o.tier).name} · {o.months} tháng</td><td>{vnd(o.amount)}</td><td>{ORDER_LABEL[o.status] || o.status}{o.paidAt ? ` · ${formatDateTime(o.paidAt)}` : ""}{o.txId === "admin" && " · bật tay"}{o.status !== "paid" && <> <button className="ad-btn ghost" onClick={() => activate(o)}>Bật gói</button></>}</td><td>{formatDateTime(o.createdAt)}</td></tr>)}
+          {(orders || []).map(o => <tr key={o.id}><td><code>{o.code}</code></td><td><b>{o.groupName || o.targetId}</b></td><td>{tierOf(o.tier).name} · {o.months} tháng</td><td>{vnd(o.amount)}</td><td>{ORDER_LABEL[o.status] || o.status}{o.paidAt ? ` · ${formatDateTime(o.paidAt)}` : ""}{o.txId === "admin" && " · bật tay"}{o.reportedAt && o.status !== "paid" && <b style={{ color: "#b42318" }}> · ⚠ Khách báo lỗi {formatDateTime(o.reportedAt)}{o.reportNote ? `: ${o.reportNote}` : ""}</b>}{o.status !== "paid" && <> <button className="ad-btn ghost" onClick={() => activate(o)}>Bật gói</button></>}</td><td>{formatDateTime(o.createdAt)}</td></tr>)}
           {orders && !orders.length && <tr><td colSpan={6} className="ad-empty">Chưa có đơn nào. Khi nhóm trưởng bấm Nâng cấp và tạo mã QR, đơn hiện ở đây.</td></tr>}
         </tbody>
       </table></div>
