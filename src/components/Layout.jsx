@@ -152,23 +152,16 @@ function GroupNav({ path }) {
 }
 
 // Thẻ gói ở menu trái: nhóm đang xem (hoặc nhóm mình làm trưởng) đã có Pro thì nói rõ + mở công cụ Pro, chưa có thì mời nâng cấp
+// Thẻ gói ở menu trái: luôn dẫn tới Bảng giá – người chưa mua xem gói, người đã mua xem lại tính năng / lên gói cao hơn
 function SidebarPlan({ projectId }) {
   const plan = useGroupPlan("project", projectId);
   const pro = plan?.tier === "pro" && !plan.personal;
-  const toTools = () => { navigate(`/projects/${projectId}`); setTimeout(() => document.querySelector(".prp")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); };
-  return pro ? (
-    <div className="e-pro on">
+  return (
+    <div className={`e-pro ${pro ? "on" : ""}`}>
       <i aria-hidden="true">👑</i>
-      <b>Nhóm đang dùng Pro</b>
-      <span>Kiểm tra đề bài, cứu nhiều phần, sửa theo góp ý, sẵn sàng nộp, sổ số liệu.</span>
-      <button data-track="sidebar_pro_tools" onClick={toTools}>Mở công cụ Pro →</button>
-    </div>
-  ) : (
-    <div className="e-pro">
-      <i aria-hidden="true">👑</i>
-      <b>Nâng cấp Pro</b>
-      <span>Thêm 5 công cụ: kiểm tra đề bài, cứu nhiều phần, sửa theo góp ý, sẵn sàng nộp, sổ số liệu.</span>
-      <button data-track="sidebar_upgrade" onClick={toTools}>Xem công cụ Pro →</button>
+      <b>{pro ? "Nhóm đang dùng Pro" : "Nâng cấp Pro"}</b>
+      <span>{pro ? "Xem lại tính năng các gói hoặc gia hạn." : "Thêm công cụ hoàn thiện bài nhóm và ONTA AI."}</span>
+      <button data-track={pro ? "sidebar_plan_pro" : "sidebar_upgrade"} onClick={() => navigate("/bang-gia")}>Nâng cấp</button>
     </div>
   );
 }
