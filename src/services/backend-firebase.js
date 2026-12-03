@@ -174,6 +174,11 @@ export const backend = {
     return onSnapshot(doc(fs, "users", userId, "notebook", "main"), snap => cb(snap.exists() ? snap.data() : null), () => cb(null));
   },
   async saveNotebook(userId, data) { await setDoc(doc(fs, "users", userId, "notebook", "main"), data); },
+  // Ghi chú riêng cho từng việc (Việc của tôi) – chỉ chủ tài khoản đọc / ghi
+  watchTaskNotes(userId, cb) {
+    return onSnapshot(doc(fs, "users", userId, "notebook", "tasknotes"), snap => cb(snap.exists() ? snap.data().notes || {} : {}), () => cb({}));
+  },
+  async saveTaskNote(userId, taskId, text) { await setDoc(doc(fs, "users", userId, "notebook", "tasknotes"), { notes: { [taskId]: { text, at: new Date().toISOString() } } }, { merge: true }); },
   watchPreferences(userId, cb) {
     return onSnapshot(doc(fs, "users", userId), snap => cb(snap.data()?.preferences || {}), () => cb({}));
   },

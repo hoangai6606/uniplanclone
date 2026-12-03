@@ -223,6 +223,8 @@ export const backend = {
 
   watchNotebook(userId, cb) { return subscribe(() => clone(db.notebook?.[userId] || null), cb); },
   async saveNotebook(userId, data) { (db.notebook ||= {})[userId] = clone(data); persist(); },
+  watchTaskNotes(userId, cb) { return subscribe(() => clone(db.taskNotes?.[userId] || {}), cb); },
+  async saveTaskNote(userId, taskId, text) { ((db.taskNotes ||= {})[userId] ||= {})[taskId] = { text, at: nowIso() }; persist(); },
   watchPreferences(userId, cb) { return subscribe(() => clone(db.users[userId]?.preferences || {}), cb); },
   async callNudgeServer() { throw new Error("Chế độ demo không có máy chủ nhắc việc – thử trên bản chạy thật."); },
   // ---------- ONTA Connect (demo): lưu thiết bị; sự kiện chạy đúng logic máy chủ, ghi vào "hộp thư đi" thay vì gửi thật ----------
