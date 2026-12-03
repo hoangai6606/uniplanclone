@@ -16,6 +16,7 @@ import { expiredGroups } from "../src/lib/dissolve.js";
 import { OWNER_UIDS } from "../src/lib/plans.js";
 import { dailyMemberPush, dailyLeaderPush } from "../src/lib/push.js";
 import { pushReady, pushTo } from "./_pushsend.js";
+import { dueNodes, questionFor } from "../src/lib/review.js";
 
 const REQUIRED = ["FIREBASE_SERVICE_ACCOUNT", "GMAIL_USER", "GMAIL_APP_PASSWORD"];
 const MAX_EMAILS = 200;
@@ -108,6 +109,23 @@ async function aiIntro(client, member) {
   return text || null;
 }
 
+async function loadReviewQuestions(db, uids, today, appUrl) {
+  const out = {};
+  for (const uid of [...new Set(uids.filter(Boolean))]) {
+    try {
+      const planSnap = await db.collection("billing").doc(`user_${uid}`).get();
+      const sub = planSnap.exists ? planSnap.data() : null;
+      const active = sub && ["plus", "pro"].includes(sub.tier) && (sub.untilMs || 0) > Date.now();
+      if (!active) continue;
+      const nodes = (await db.collection("users").doc(uid).collection("knowledge").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const due = dueNodes(nodes, today, 1)[0];
+      const q = due ? questionFor(due) : null;
+      if (q) out[uid] = { ...q, link: `${appUrl}/#/knowledge` };
+    } catch { /* hồ sơ lỗi hoặc chưa có: bỏ qua, không chặn email nhắc việc */ }
+  }
+  return out;
+}
+
 async function buildEmails(plan, today, appUrl) {
   const client = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
   const out = [];
@@ -121,7 +139,7 @@ async function buildEmails(plan, today, appUrl) {
         else console.error("Claude API lỗi:", e?.message);
       }
     }
-    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl, pushOff: m.pushOff === true }) });
+    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl, pushOff: m.pushOff === true, review: m.review }) });
   }
   for (const l of plan.leaders) out.push({ kind: "leader", uid: l.uid, to: l.to, ai: false, groups: l.groups, ...leaderEmail({ name: l.name, groups: l.groups, today, appUrl, noPush: l.noPush || 0 }) });
   return out.slice(0, MAX_EMAILS);
@@ -174,6 +192,8 @@ export default async function handler(req, res) {
       // Ai chưa bật thông báo: email kèm lời mời bật; nhóm trưởng biết bao nhiêu thành viên chưa bật
       const pushOn = uid => data.users[uid]?.preferences?.push?.enabled === true;
       for (const m of plan.members) m.pushOff = !pushOn(m.uid);
+      const reviews = await loadReviewQuestions(db, plan.members.map(m => m.uid), today, appUrl);
+      plan.members = plan.members.map(m => ({ ...m, review: reviews[m.uid] || null }));
       for (const l of plan.leaders) {
         const ids = new Set(l.groups.flatMap(g => {
           const p = data.projects.find(x => x.id === g.projectId);
@@ -214,6 +234,8 @@ export default async function handler(req, res) {
       const plan = await prepare({ projects: [project], tasksByProject: { [pid]: tasks }, users }, today, appUrl);
       plan.leaders = []; // nhóm trưởng đang tự xem nhóm mình – không cần bản tóm tắt
       for (const m of plan.members) m.pushOff = users[m.uid]?.preferences?.push?.enabled !== true;
+      const reviews = await loadReviewQuestions(db, plan.members.map(m => m.uid), today, appUrl);
+      plan.members = plan.members.map(m => ({ ...m, review: reviews[m.uid] || null }));
       const emails = await buildEmails(plan, today, appUrl);
       const leaderName = project.members?.[me.uid]?.name || "Nhóm trưởng";
 
