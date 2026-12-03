@@ -33,8 +33,13 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
 });
 
 test("thứ tự công bố đúng như đã chốt; Change Control dành cho Pro", () => {
-  assert.deepEqual(publicFeatures().map(f => f.id), ["rescue_assist", "work_desk", "rescue_mission", "group_delivery", "requirement_checker", "study_engine", "document_repair", "library", "project_studio", "change_control"]);
-  assert.deepEqual(publicFeatures().filter(f => f.extra).map(f => f.id), ["study_engine", "document_repair", "library", "change_control"]);
+  assert.deepEqual(publicFeatures().map(f => f.id), ["rescue_assist", "work_desk", "rescue_mission", "group_delivery", "requirement_checker", "study_engine", "document_repair", "library", "project_studio", "change_control", "knowledge_graph", "smart_review"]);
+  assert.deepEqual(publicFeatures().filter(f => f.extra).map(f => f.id), ["study_engine", "document_repair", "library", "change_control", "smart_review"]);
+  assert.equal(canUse("knowledge_graph", { tier: "plus" }), true);
+  assert.equal(canUse("knowledge_graph", { tier: "free" }), false);
+  assert.equal(canUse("smart_review", { tier: "plus" }), true);
+  assert.equal(canUse("smart_review", { tier: "pro" }), true, "Pro kế thừa Plus");
+  assert.equal(canUse("smart_review", { tier: "free" }), false);
   assert.equal(canUse("group_delivery", { tier: "pro" }), true);
   assert.equal(canUse("group_delivery", { tier: "plus" }), false);
   assert.equal(canUse("change_control", { tier: "pro" }), true);

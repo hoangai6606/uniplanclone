@@ -698,6 +698,28 @@ export const backend = {
   },
   async saveStudyStats(uid, pid, stats) { await guard(setDoc(doc(fs, "users", uid, "study", pid), { stats, updatedAt: nowIso() }, { merge: true })); },
 
+  // ---------- Knowledge Bridge (F17–F19): hồ sơ kiến thức cá nhân, chỉ chủ tài khoản và chỉ khi Plus ----------
+  watchKnowledge(uid, cb, onError) {
+    return onSnapshot(collection(fs, "users", uid, "knowledge"), snap => cb(snap.docs.map(withId)), onError);
+  },
+  watchKnowledgeMeta(uid, cb, onError) {
+    return onSnapshot(doc(fs, "users", uid, "knowledgeMeta", "main"),
+      snap => cb(snap.exists() ? snap.data() : { tasks: {} }), onError);
+  },
+  async addKnowledgeNodes(uid, nodes = []) {
+    if (!nodes.length) return 0;
+    const batch = writeBatch(fs);
+    nodes.forEach(n => batch.set(doc(fs, "users", uid, "knowledge", n.id), { ...n, updatedAt: nowIso() }));
+    await guard(batch.commit());
+    return nodes.length;
+  },
+  async saveKnowledgeNode(uid, id, patch) {
+    await guard(setDoc(doc(fs, "users", uid, "knowledge", id), { ...patch, updatedAt: nowIso() }, { merge: true }));
+  },
+  async saveKnowledgeMeta(uid, patch) {
+    await guard(setDoc(doc(fs, "users", uid, "knowledgeMeta", "main"), { ...patch, updatedAt: nowIso() }, { merge: true }));
+  },
+
   // ---------- Gói dịch vụ & quản trị ----------
   // admins/{uid}: chỉ tạo trong Firebase Console. billing/{billingWorkspaceId}: gói của nhóm, chỉ admin ghi. adminLogs: nhật ký.
   watchAdmin(userId, cb) {
@@ -718,9 +740,10 @@ export const backend = {
     ];
     return { groups, plans: Object.fromEntries(billing.docs.map(d => [d.id, d.data()])) };
   },
-  async adminSetGroupPlan(admin, group, plan, detail) {
+  async adminSetGroupPlan(admin, group, plan, detail, extra = {}) {
+    const kind = group.kind === "project" ? "project" : group.kind === "user" ? "user" : "workspace";
     const batch = writeBatch(fs);
-    batch.set(doc(fs, "billing", group.bid), { ...plan, untilMs: untilMsOf(plan.until), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id });
+    batch.set(doc(fs, "billing", group.bid), { ...plan, ...extra, untilMs: untilMsOf(plan.until), kind, targetId: group.id, source: extra.source || "admin", updatedAt: nowIso(), updatedBy: admin.id });
     batch.set(doc(collection(fs, "adminLogs")), { adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     await guard(batch.commit());
   },

@@ -278,6 +278,16 @@ service cloud.firestore {
         allow read: if signedIn() && request.auth.uid == uid;
         allow write: if signedIn() && request.auth.uid == uid && plusActive(pid);
       }
+      // Hồ sơ kiến thức cá nhân (Knowledge Bridge – Plus): chủ tài khoản đọc và xoá được,
+      // chỉ ghi khi Plus còn hạn. Hết hạn thì dữ liệu giữ nguyên ở chế độ chỉ xem.
+      match /knowledge/{nodeId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid && personalPlus();
+      }
+      match /knowledgeMeta/{metaId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid && personalPlus();
+      }
     }
 
     // Mã mời: ai đăng nhập cũng đọc được (để tham gia), chỉ nhóm trưởng tạo / xoá.

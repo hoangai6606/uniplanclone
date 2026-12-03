@@ -12,7 +12,7 @@ export const isOwnerEmail = email => OWNER_EMAILS.includes(String(email || "").t
 
 export const TIERS = {
   free: {
-    id: "free", name: "Free", rank: 0, price: 0, tagline: "Quản lý nhóm minh bạch, không bỏ sót việc.",
+    id: "free", name: "Free", rank: 0, price: 0, unit: "", tagline: "Quản lý nhóm minh bạch, không bỏ sót việc.",
     audience: "Sinh viên học cá nhân và làm bài tập nhóm.",
     value: "Tổ chức việc học, quản lý nhóm minh bạch, biết trước nhóm có kịp hạn không và xử lý khi sắp trễ.",
     items: [
@@ -26,12 +26,12 @@ export const TIERS = {
     ]
   },
   plus: {
-    id: "plus", name: "Plus", rank: 1, price: 29000, tagline: "Nhận việc khó, có công cụ để bắt đầu và làm ra bài.",
+    id: "plus", name: "Plus", rank: 1, price: 29000, unit: "/tài khoản/tháng", tagline: "Nhận việc khó, có công cụ để bắt đầu và làm ra bài.",
     audience: "Thành viên nhận phần bài khó, chưa biết bắt đầu từ đâu hoặc chưa có nguồn.",
     value: "Mở đúng phần bài bạn được giao: có dàn ý, lưu nguồn và trích dẫn, tự kiểm tra trước khi nộp; khi kẹt có kế hoạch làm tiếp từng ngày."
   },
   pro: {
-    id: "pro", name: "Pro", rank: 2, price: 79000, tagline: "Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung.",
+    id: "pro", name: "Pro", rank: 2, price: 79000, unit: "/nhóm/tháng", tagline: "Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung.",
     audience: "Trưởng nhóm cần đưa cả nhóm tới bản nộp cuối, kể cả khi có người bỏ dở.",
     value: "Khi nhóm thiếu người, thiếu nội dung hoặc bài bị yêu cầu sửa, ONTA giúp tiếp nhận công việc, phát hiện thiếu sót và đưa cả nhóm đến bản nộp cuối."
   }
@@ -74,7 +74,13 @@ export const FEATURES = [
     bullets: [["Kiểm tra sẵn sàng nộp: việc đã duyệt, minh chứng, yêu cầu đề bài, đóng góp – mục nào chưa ổn chỉ thẳng tới việc và người cần xử lý", "now"], ["Sắp dàn ý báo cáo từ các phần đã duyệt", "now"], ["Xuất hồ sơ đồ án ra Word: bìa, mục lục, từng phần, bảng yêu cầu, bảng đóng góp", "now"], ["Phát hiện trùng lặp, chưa nhất quán giữa các phần; tạo slide PowerPoint", "ai"]] },
   { id: "change_control", tier: "pro", order: 10, status: "beta", extra: true, name: "Sổ số liệu chung – đổi một số, biết chỗ cần sửa",
     what: "Ghi các số liệu nhóm dùng chung; khi một số thay đổi, ONTA tìm chỗ còn dùng số cũ và giao việc cập nhật.",
-    bullets: [["Sổ số liệu chung: giá trị, nguồn, phần nào đang dùng", "now"], ["Đổi một số → tìm việc, bài nộp, tài liệu trong ONTA còn dùng số cũ", "now"], ["Giao việc cập nhật đúng người, theo dõi tới khi xong; lưu ai đổi, khi nào, vì sao", "now"], ["Đọc file báo cáo, slide để tìm chỗ bị ảnh hưởng", "ai"]] }
+    bullets: [["Sổ số liệu chung: giá trị, nguồn, phần nào đang dùng", "now"], ["Đổi một số → tìm việc, bài nộp, tài liệu trong ONTA còn dùng số cũ", "now"], ["Giao việc cập nhật đúng người, theo dõi tới khi xong; lưu ai đổi, khi nào, vì sao", "now"], ["Đọc file báo cáo, slide để tìm chỗ bị ảnh hưởng", "ai"]] },
+  { id: "knowledge_graph", tier: "plus", order: 11, status: "beta", name: "Knowledge Bridge – Hồ sơ kiến thức",
+    what: "Bài đã duyệt tự tách 2–3 khái niệm kèm định nghĩa trích từ chính bài làm, lưu vào hồ sơ kiến thức của bạn; mở phần bài mới thì thấy kiến thức nền liên quan từ môn trước.",
+    bullets: [["Bài được duyệt → tự thêm 2–3 khái niệm, không phải nhập tay", "now"], ["Mở phần bài ở môn mới: tự hiện thẻ kiến thức nền từ môn trước", "now"], ["Hồ sơ kiến thức theo môn, mở lại đúng bài gốc làm bằng chứng", "now"], ["Tự hiểu nội dung để chọn khái niệm quan trọng hơn", "ai"]] },
+  { id: "smart_review", tier: "plus", order: 12, status: "beta", extra: true, name: "Smart Review – Ôn tập ngắt quãng",
+    what: "Mỗi khái niệm có lịch ôn 1–3–7–21 ngày; mỗi lần chỉ 1–2 câu tự gợi nhớ trên Trang chủ và cuối email nhắc việc; Điểm làm chủ cập nhật ngay.",
+    bullets: [["Lịch ôn 1–3–7–21 ngày cho từng khái niệm", "now"], ["1–2 câu tự gợi nhớ trên Trang chủ và cuối email nhắc việc", "now"], ["Điểm làm chủ theo môn, cập nhật ngay sau khi trả lời", "now"], ["Chọn câu hỏi theo chỗ bạn hay quên bằng AI", "ai"]] }
 ];
 export const publicFeatures = () => FEATURES.filter(f => f.status !== "hidden").sort((a, b) => a.order - b.order);
 
