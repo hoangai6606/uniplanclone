@@ -62,3 +62,23 @@ test("nhóm có việc quá hạn không bị báo \"kịp hạn\"; gửi tới 
   const plan = planDailyEmails({ projects: [project], tasksByProject: { p: [task("t1", { dueDate: d(-2) })] }, users, today: T, appUrl: "https://onta.app" });
   assert.equal(plan.members[0].to, "b@vanlanguni.vn");
 });
+
+test("F19: câu ôn ngắn nằm ở cuối email nhắc việc, không có thì không chèn", () => {
+  const review = {
+    term: "Tỷ lệ chuyển đổi",
+    question: "Điền vào chỗ trống: “_____ là phần trăm người truy cập hoàn tất đơn hàng.”",
+    answer: "Tỷ lệ chuyển đổi",
+    link: "https://onta.app/#/knowledge"
+  };
+  const plan = planDailyEmails({ projects: [project], tasksByProject: { p: [task("t1", { dueDate: d(-2) })] }, users, today: T, appUrl: "x", reviewsByUser: { b: review } });
+  const m = plan.members.find(x => x.uid === "b");
+  assert.equal(m.review.term, "Tỷ lệ chuyển đổi");
+  const e = memberEmail({ name: "Trần Bình", items: m.items, intro: defaultIntro(m.items), review: m.review, appUrl: "https://onta.app" });
+  assert.match(e.text, /Ôn nhanh – Tỷ lệ chuyển đổi/);
+  assert.match(e.text, /https:\/\/onta\.app\/#\/knowledge/);
+  assert.match(e.html, /Ôn nhanh – Tỷ lệ chuyển đổi/);
+  assert.match(e.html, /Trả lời 30 giây/);
+  const without = memberEmail({ name: "Trần Bình", items: m.items, intro: defaultIntro(m.items), appUrl: "https://onta.app" });
+  assert.doesNotMatch(without.text, /Ôn nhanh/);
+  assert.doesNotMatch(without.html, /Ôn nhanh/);
+});

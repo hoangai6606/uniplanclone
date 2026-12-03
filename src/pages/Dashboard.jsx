@@ -13,6 +13,7 @@ import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFl
 import { useViewMode } from "../lib/viewMode.js";
 import { navigate } from "../lib/router.js";
 import TeacherPage from "./TeacherPage.jsx";
+import { SmartReviewCard } from "../components/Knowledge.jsx";
 
 const RANK = { coord: 0, handover_wait: 1, cause_wait: 2, risk: 3, supported: 4, fixing: 5 };
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
@@ -226,6 +227,8 @@ export default function Dashboard() {
             <button onClick={() => openModal("taskDetail", { projectId: first.projectId, taskId: first.id })}>Xem và xử lý ngay →</button>
           </section>
         )}
+
+        <SmartReviewCard compact />
 
         <section className="hd-today">
           <h2>Hôm nay bạn cần làm gì?</h2>

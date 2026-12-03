@@ -15,15 +15,19 @@ Tài liệu gốc cho phần thu phí. Mọi thay đổi về gói, giá, trạn
 
 | | Free | Plus | Pro |
 |---|---|---|---|
-| Ý nghĩa | Tôi tự làm, ONTA giúp quản lý | Giảm thời gian học, sửa và làm bài | Giảm thời gian tổng hợp, kiểm tra, sửa và bàn giao |
-| Giá dự kiến (tháng) | 0đ | 29.000đ/nhóm | 79.000đ/nhóm |
-| Giá theo mùa (chỉ nghiên cứu, **chưa** bán) | — | 69.000đ/nhóm/4 tháng | 199.000đ/nhóm/4 tháng |
+| Ý nghĩa | Tôi tự làm, ONTA giúp quản lý | Giảm thời gian học, sửa và làm bài; giữ kiến thức sau môn học | Giảm thời gian tổng hợp, kiểm tra, sửa và bàn giao |
+| **Phạm vi** | Theo nhóm | **Theo tài khoản** (đi theo người học) | **Theo dự án** (mọi thành viên của đúng dự án) |
+| Giá dự kiến (tháng) | 0đ | 29.000đ/tài khoản | 79.000đ/nhóm |
+| Mua trọn môn (một lần, **không tự gia hạn**) | — | — | **199.000đ/dự án/150 ngày** (tối đa 8 thành viên) |
+| Giá theo mùa (chỉ nghiên cứu, **chưa** bán) | — | 69.000đ/tài khoản/4 tháng | 199.000đ/nhóm/4 tháng |
 
 ## 2. Thu phí theo nhóm – `billingWorkspaceId`
 
 - Gói gắn với **từng nhóm học tập (Education) hoặc workspace (Work/Family)**. Mọi thành viên của nhóm dùng chung quyền trả phí trong phạm vi nhóm đó.
-- Định danh chung: `billingWorkspaceId = "project_<projectId>"` hoặc `"workspace_<workspaceId>"` (hàm `billingWorkspaceId()` trong `src/lib/plans.js`). Không đổi cấu trúc nhóm cũ.
-- Dữ liệu: `billing/{billingWorkspaceId}` = `{ tier: free|plus|pro, until, kind: project|workspace, targetId, source, updatedBy, updatedAt }`.
+- Định danh chung: `billingWorkspaceId = "project_<projectId>"`, `"workspace_<workspaceId>"` hoặc **`"user_<uid>"`** cho gói Plus theo tài khoản (hàm `billingWorkspaceId()` trong `src/lib/plans.js`). Không đổi cấu trúc nhóm cũ.
+- Dữ liệu: `billing/{billingWorkspaceId}` = `{ tier: free|plus|pro, until, kind: project|workspace|user, targetId, source, updatedBy, updatedAt }`.
+- Gói Pro mua một lần có thêm `{ oneTime: true, seats: 8, termDays: 150, price: 199000, purchasedAt }` (xem `src/lib/entitlement.js`).
+- **Hai tầng quyền:** Plus đọc/ghi theo `users/{uid}/knowledge`; Pro đọc theo `billing/project_<pid>` trong `planActive()`. Không dùng gói tài khoản để mở khóa tính năng của dự án khác.
   - Thành viên nhóm **đọc** được; **chỉ admin ghi** (sau này: máy chủ thanh toán). Kiểm tra trong `firestore.rules`.
 - Hết hạn: nhóm về Free, **không mất dữ liệu** và kết quả đã tạo.
 - Quyền dùng một tính năng = gói đủ hạng **và** tính năng ở trạng thái `live` (`canUse()`).
@@ -38,6 +42,12 @@ Tài liệu gốc cho phần thu phí. Mọi thay đổi về gói, giá, trạn
 | 4 | Thư viện nhóm | Plus | Thử nghiệm (chưa AI): tìm đoạn trong tài liệu nhóm. Thư viện cá nhân, đọc file PDF/Word, tóm tắt cần AI hoặc máy chủ |
 | 5 | Project Studio | Pro | Thử nghiệm (chưa AI): điểm sẵn sàng nộp, dàn ý báo cáo, xuất hồ sơ Word. Phần AI (ghép nội dung, trùng lặp, slide) làm sau khi Requirement Checker được kiểm chứng |
 | 6 | Change Control | Pro | Thử nghiệm (chưa AI): sổ số liệu, tìm số cũ trong ONTA, giao việc cập nhật, lịch sử. Đọc file ngoài cần AI |
+| 7 | Knowledge Graph (F17) | Plus (tài khoản) | Thử nghiệm (chưa AI): bài đã duyệt tự tách 2–3 khái niệm kèm câu trích nguyên văn; hiểu nội dung sâu hơn cần AI |
+| 8 | Prerequisite Alert (F18) | Plus (tài khoản) | Thử nghiệm (chưa AI): đối chiếu từ khoá với hồ sơ kiến thức; thẻ tự hiện ở Bàn làm bài |
+| 9 | Smart Review (F19) | Plus (tài khoản) | Thử nghiệm (chưa AI): lịch 1–3–7–21 ngày, 1–2 câu trên Trang chủ và cuối email, Mastery Score |
+| 10 | Bản tin Zalo (F14) | Free | Đang hoạt động: copy 1 chạm, nhãn [ONTA Bot]; đẩy qua Zalo OA là giai đoạn sau |
+| 11 | Pre-flight Check (F15) | Free | Đang hoạt động: chặn link sai, checklist bắt buộc; cảnh báo quyền link Google và nguồn |
+| 12 | Pro theo dự án (F16) | Pro | Đang hoạt động ở mức admin mở khóa + nhật ký; chưa nối cổng thanh toán |
 
 ### Study Engine (Plus)
 Cả nhóm dùng chung tài liệu; mỗi người làm bài chẩn đoán, được xác định chủ đề chưa vững, giải thích lỗi sai **theo đoạn tài liệu**, luyện lại bằng câu khác. Kết quả: hồ sơ lỗi sai riêng từng người; chủ đề yếu thành buổi ôn trước ngày thi (nối với Góc học tập – Lên lịch ôn, Việc của tôi, Lịch, Pomodoro). Có nút báo câu hỏi sai.
@@ -83,3 +93,14 @@ Mỗi gói có: **Dành cho** · danh sách tính năng · **Giá trị**. Mỗi
 - Đã có: logic gói + `billingWorkspaceId` (`src/lib/plans.js`, test `tests/plans.test.js`); trang Bảng giá `#/bang-gia`; nhãn gói cạnh tên nhóm (Education, Work, Family); trang quản trị tab “Nhóm & gói” để admin cấp Plus/Pro theo nhóm, có nhật ký; quy tắc `billing` trong `firestore.rules`.
 - Chưa có: máy chủ gọi AI (cần khoá API nhà cung cấp AI + service account Firebase do chủ dự án tạo), thanh toán (PayOS), Study Engine, Requirement Checker.
 - Bản demo có dữ liệu mẫu cho gói (tài khoản “Quản trị ONTA”, nhóm Marketing 01 = Plus, Khởi nghiệp số = Pro sắp hết hạn, workspace “Team Marketing (demo)” = Pro) – chỉ ở chế độ demo.
+
+## 8. Trụ cột 3 (Knowledge Bridge) và Trụ cột 4 (Tối ưu VN)
+
+Chi tiết quyết định ở `docs/TRIEN_KHAI_F14_F19.md`. Tóm tắt trạng thái:
+
+- **F14 – Bản tin Zalo (Free):** `src/lib/zaloBrief.js`, nút “Copy bản tin Zalo” trong trang nhóm. Nội dung trung lập, có tiền tố `[ONTA Bot]`, chỉ tổng hợp dữ liệu ONTA đang có. Chưa đẩy tự động qua Zalo OA; phần tổng hợp đã tách khỏi phần trình bày để tái sử dụng.
+- **F15 – Pre-flight (Free):** `src/lib/preflight.js`; chặn cứng link sai định dạng, thiếu đầu mục checklist bắt buộc, không có nội dung; cảnh báo mềm link Google chưa xác nhận quyền xem và thiếu nguồn. Không dùng Google Drive API.
+- **F16 – Pro theo dự án (Pro):** `src/lib/entitlement.js`; 199.000đ/150 ngày/dự án, tối đa 8 thành viên, không tự gia hạn; admin mở khóa trong tab “Nhóm & gói”, rules chặn thành viên thứ 9.
+- **F17–F19 – Knowledge Bridge (Plus theo tài khoản):** hồ sơ `users/{uid}/knowledge`, tự tách khi bài được duyệt, thẻ kiến thức nền ở Bàn làm bài, lịch ôn 1–3–7–21 và Mastery Score. Hết hạn Plus: chỉ xem, không tách mới, không nhắc ôn; không xoá dữ liệu.
+
+Giới hạn đã biết: chưa đọc PDF/Word để tách khái niệm (dùng văn bản đã có trong ONTA); chưa nối cổng thanh toán; chưa gửi Zalo tự động.

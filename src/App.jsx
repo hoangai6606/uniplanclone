@@ -21,6 +21,7 @@ import StudyPage from "./pages/StudyPage.jsx";
 import GroupWork from "./pages/GroupWork.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
+import KnowledgePage from "./pages/KnowledgePage.jsx";
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine !== false);
@@ -71,6 +72,7 @@ function resolve(path, user) {
   if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: <Projects /> };
   if (path === "/docs") return { title: "Tài liệu", subtitle: "Nguồn, tệp và kết quả bài nhóm – đề bài từ giảng viên, tài liệu nhóm, bài đã nộp.", el: <DocsPage /> };
   if (path === "/study") return { bare: true, el: <StudyPage /> };
+  if (path === "/knowledge") return { title: "Hồ sơ kiến thức", subtitle: "Khái niệm tự tách từ bài đã duyệt, nhắc ôn 1–3–7–21 ngày và Điểm làm chủ.", el: <KnowledgePage /> };
   if (path === "/calendar") return { title: "Lịch & Deadline", subtitle: "Các hạn quan trọng, mốc bàn giao và lịch học/thi trong một lịch.", el: <CalendarPage /> };
   if (path === "/rescue") return { title: "Cứu tiến độ", subtitle: "Về đích ngày nào, kẹt ở đâu, và đường nhanh hơn để kịp deadline.", el: <RescuePage /> };
   if (path === "/teacher") return { title: "Teacher View", subtitle: "Tổng quan tiến độ và bài nộp của các nhóm.", el: <TeacherPage /> };

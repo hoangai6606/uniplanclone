@@ -33,8 +33,11 @@ test("tính năng thử nghiệm dùng được với gói đủ hạng; sắp c
 });
 
 test("thứ tự công bố đúng như đã chốt; Change Control dành cho Pro", () => {
-  assert.deepEqual(publicFeatures().map(f => f.id), ["work_desk", "group_delivery", "requirement_checker", "project_studio", "study_engine", "document_repair", "library", "change_control"]);
-  assert.deepEqual(publicFeatures().filter(f => f.extra).map(f => f.id), ["study_engine", "document_repair", "library", "change_control"]);
+  assert.deepEqual(publicFeatures().map(f => f.id), ["work_desk", "group_delivery", "requirement_checker", "project_studio", "study_engine", "document_repair", "library", "change_control", "knowledge_graph", "smart_review"]);
+  assert.deepEqual(publicFeatures().filter(f => f.extra).map(f => f.id), ["study_engine", "document_repair", "library", "change_control", "smart_review"]);
+  assert.equal(canUse("knowledge_graph", { tier: "plus" }), true);
+  assert.equal(canUse("knowledge_graph", { tier: "free" }), false);
+  assert.equal(canUse("smart_review", { tier: "pro" }), true);
   assert.equal(canUse("group_delivery", { tier: "pro" }), true);
   assert.equal(canUse("group_delivery", { tier: "plus" }), false);
   assert.equal(canUse("change_control", { tier: "pro" }), true);
@@ -54,6 +57,7 @@ test("billingWorkspaceId dùng chung cho nhóm học tập và workspace", () =>
   assert.equal(billingWorkspaceId("project", "abc"), "project_abc");
   assert.equal(billingWorkspaceId("work", "xyz"), "workspace_xyz");
   assert.equal(billingWorkspaceId("family", "xyz"), "workspace_xyz");
+  assert.equal(billingWorkspaceId("user", "uid1"), "user_uid1");
 });
 
 test("thống kê nhóm cho trang quản trị", () => {

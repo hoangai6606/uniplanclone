@@ -14,6 +14,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { planDailyEmails, memberEmail, leaderEmail, defaultIntro, dissolveEmail } from "../src/lib/dailyNudge.js";
 import { expiredGroups } from "../src/lib/dissolve.js";
 import { OWNER_UIDS } from "../src/lib/plans.js";
+import { dueNodes, questionFor } from "../src/lib/review.js";
 
 const REQUIRED = ["FIREBASE_SERVICE_ACCOUNT", "GMAIL_USER", "GMAIL_APP_PASSWORD"];
 const MAX_EMAILS = 200;
@@ -106,6 +107,25 @@ async function aiIntro(client, member) {
   return text || null;
 }
 
+// F19: mỗi người nhận tối đa 1 câu ôn ngắn ở cuối email, chỉ khi tài khoản còn gói Plus.
+// Chỉ đọc hồ sơ của người thật sự nhận thư hôm nay để giữ chi phí thấp.
+async function loadReviewQuestions(db, uids, today, appUrl) {
+  const out = {};
+  for (const uid of [...new Set(uids.filter(Boolean))]) {
+    try {
+      const planSnap = await db.collection("billing").doc(`user_${uid}`).get();
+      const sub = planSnap.exists ? planSnap.data() : null;
+      const active = sub && ["plus", "pro"].includes(sub.tier) && (sub.untilMs || 0) > Date.now();
+      if (!active) continue;
+      const nodes = (await db.collection("users").doc(uid).collection("knowledge").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+      const due = dueNodes(nodes, today, 1)[0];
+      const q = due ? questionFor(due) : null;
+      if (q) out[uid] = { ...q, link: `${appUrl}/#/knowledge` };
+    } catch { /* hồ sơ lỗi hoặc chưa có: bỏ qua, không chặn email nhắc việc */ }
+  }
+  return out;
+}
+
 async function buildEmails(plan, today, appUrl) {
   const client = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
   const out = [];
@@ -119,7 +139,7 @@ async function buildEmails(plan, today, appUrl) {
         else console.error("Claude API lỗi:", e?.message);
       }
     }
-    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), appUrl }) });
+    out.push({ kind: "member", uid: m.uid, to: m.to, name: m.name, ai, items: m.items, ...memberEmail({ name: m.name, items: m.items, intro: intro || defaultIntro(m.items), review: m.review, appUrl }) });
   }
   for (const l of plan.leaders) out.push({ kind: "leader", uid: l.uid, to: l.to, ai: false, groups: l.groups, ...leaderEmail({ name: l.name, groups: l.groups, today, appUrl }) });
   return out.slice(0, MAX_EMAILS);
@@ -152,6 +172,8 @@ export default async function handler(req, res) {
       for (const p of expired) await purgeGroup(db, p);
       data.projects = data.projects.filter(p => p.emailNudges !== false && !p.dissolvedAt);
       const plan = await prepare(data, today, appUrl);
+      const reviews = await loadReviewQuestions(db, plan.members.map(m => m.uid), today, appUrl);
+      plan.members = plan.members.map(m => ({ ...m, review: reviews[m.uid] || null }));
       const emails = await buildEmails(plan, today, appUrl);
       const r = await deliver(db, emails, today, appUrl, { by: "onta-bot", byName: "ONTA (tự động)" });
       await db.collection("adminLogs").add({ adminId: "cron", adminEmail: "Lịch tự động", targetId: "daily-nudges", targetEmail: `${r.sent} email`, action: "daily_nudges", detail: `Nhắc việc ${today}: gửi ${r.sent}/${emails.length} email, bỏ qua ${plan.skipped} địa chỉ không nhận được thư`, at: new Date().toISOString() });
@@ -184,6 +206,8 @@ export default async function handler(req, res) {
       const users = Object.fromEntries((await Promise.all(uids.map(u => db.collection("users").doc(u).get()))).filter(d => d.exists).map(d => [d.id, d.data()]));
       const plan = await prepare({ projects: [project], tasksByProject: { [pid]: tasks }, users }, today, appUrl);
       plan.leaders = []; // nhóm trưởng đang tự xem nhóm mình – không cần bản tóm tắt
+      const reviews = await loadReviewQuestions(db, plan.members.map(m => m.uid), today, appUrl);
+      plan.members = plan.members.map(m => ({ ...m, review: reviews[m.uid] || null }));
       const emails = await buildEmails(plan, today, appUrl);
       const leaderName = project.members?.[me.uid]?.name || "Nhóm trưởng";
 

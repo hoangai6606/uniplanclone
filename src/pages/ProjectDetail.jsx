@@ -20,6 +20,7 @@ import { dissolveImpact, DISSOLVE_DAYS } from "../lib/dissolve.js";
 import { FeedbackFix } from "../components/Delivery.jsx";
 import { canUse } from "../lib/plans.js";
 import { FileLink } from "../components/FileLink.jsx";
+import { buildZaloBrief } from "../lib/zaloBrief.js";
 import { GroupOverview } from "../components/GroupOverview.jsx";
 import { Glyph, RowMenu } from "../components/Glyph.jsx";
 import { rescueState, RESCUE_STATES, causeOf, detectRisk } from "../lib/rescueFlow.js";
@@ -444,6 +445,12 @@ export default function ProjectDetail({ id }) {
   const tab = tabs.some(t => t.id === parent) ? parent : "overview";
   const view = tab === "tools" && wanted === "tools" ? "study" : wanted;
 
+  const copyBrief = async () => {
+    const text = buildZaloBrief({ project, tasks, forecast: forecasts[id], today: todayStr(), appUrl: window.location.origin });
+    const ok = await copyText(text);
+    notify(ok ? "Đã copy bản tin [ONTA Bot] – dán vào nhóm Zalo." : "Không copy tự động được. Mở lại để chọn và copy.", ok ? "success" : "error");
+  };
+
   return (
     <>
       <nav className="gp-crumb" aria-label="Đường dẫn"><button onClick={() => navigate("/projects")}>Nhóm của tôi</button><span>›</span><b>Chi tiết nhóm</b></nav>
@@ -453,6 +460,7 @@ export default function ProjectDetail({ id }) {
           <p>{project.course ? `Nhóm học môn ${project.course}` : "Nhóm học tập"} <TierBadge plan={plan} /></p>
         </div>
         <div className="gp-acts">
+          {role !== "teacher" && <button className="gp-edit" onClick={copyBrief} title="Bản tin tiến độ trung lập, có nhãn [ONTA Bot]"><Glyph name="send" size={15} />Copy bản tin Zalo</button>}
           {role !== "teacher" && (project.doc || role === "leader") && <button className="gp-edit gp-doc" onClick={() => navigate(`/bai-nhom/${project.id}`)}><Glyph name="doc" size={15} />{project.doc ? "Tài liệu chung" : "Tạo tài liệu chung"}</button>}
           {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
           <RowMenu items={[
