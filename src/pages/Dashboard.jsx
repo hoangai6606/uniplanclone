@@ -18,6 +18,7 @@ import { navigate } from "../lib/router.js";
 import TeacherPage from "./TeacherPage.jsx";
 import QuickStart from "../components/QuickStart.jsx";
 import FocusCard from "../components/FocusCard.jsx";
+import { SmartReviewCard } from "../components/Knowledge.jsx";
 import { PendingJoins } from "./Projects.jsx";
 import { useShareMission } from "../components/MissionBoard.jsx";
 
@@ -237,6 +238,8 @@ export default function Dashboard() {
         {leader && <LeaderAlerts leaderProjects={leaderProjects} />}
 
         <TodayAttention />
+
+        <SmartReviewCard compact />
 
         <section className="hd-today">
           <h2>Hôm nay bạn cần làm gì?</h2>

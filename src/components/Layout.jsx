@@ -51,6 +51,7 @@ const NAV = [
   { path: "/projects", icon: "group", label: "Nhóm của tôi", hint: "Thành viên, công việc nhóm, tiến độ và Rescue" },
   { path: "/calendar", icon: "calendar", label: "Lịch & Deadline", hint: "Các hạn quan trọng và lịch học/thi" },
   { path: "/docs", icon: "docs", label: "Tài liệu", hint: "Nguồn, tệp và kết quả bài nhóm" },
+  { path: "/knowledge", icon: "study", label: "Hồ sơ kiến thức", hint: "Khái niệm tự tách từ bài đã duyệt, nhắc ôn và Điểm làm chủ" },
   { path: "/study", icon: "tools", label: "Tiện ích học tập", hint: "Pomodoro, GPA, đếm ngược kỳ thi và công cụ phụ", sub: [["Pomodoro", ".sg-focus"], ["Kỳ thi & lịch ôn", ".sg-exams"], ["Tính GPA", ".sg-gpa"], ["Mục tiêu học tập", ".sg-goals"]] },
   { path: "/teacher", icon: "teacher", label: "Giảng viên", key: "teacher" }
 ];
@@ -62,7 +63,7 @@ function BottomNav({ items, active }) {
   const main = items.filter(n => BOTTOM_MAIN.includes(n.path)).slice(0, 4);
   const go = n => n.go();
   const moreOn = MORE_PATHS.some(p => path === p || path.startsWith(`${p}/`));
-  const SHORT = { "/": "Hôm nay", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/docs": "Tài liệu", "/study": "Tiện ích", "/teacher": "Giảng viên" };
+  const SHORT = { "/": "Hôm nay", "/tasks": "Việc", "/projects": "Nhóm", "/calendar": "Lịch", "/docs": "Tài liệu", "/knowledge": "Kiến thức", "/study": "Tiện ích", "/teacher": "Giảng viên" };
   return createPortal(
     <>
       <nav className="e-bnav" aria-label="Điều hướng chính">

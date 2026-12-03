@@ -12,6 +12,7 @@ import { navigate, useRoute } from "../lib/router.js";
 import { copyText } from "../lib/utils.js";
 import { SPACES, SPACE_IDS, setSpace, getSpace } from "../lib/spaces.js";
 import { TIERS, publicFeatures, STATUS_LABEL, formatVnd } from "../lib/plans.js";
+import { PRO_TERM_DAYS, PRO_TERM_PRICE } from "../lib/entitlement.js";
 import { useCms, useSiteConfig, useFlag, useSpaceOpen, useSignupState } from "../lib/useSite.js";
 import { faqFor } from "../lib/cms.js";
 
@@ -473,6 +474,7 @@ export function PricingPage() {
               <div key={c.id} className={`pz-card ${c.id}`}>
                 <div className="pz-card-h"><b>ONTA {t.name}</b><span className={`pz-badge ${c.id}`}><PzIc n={c.id === "free" ? "star" : c.id === "plus" ? "shield" : "crown"} size={14} /> {c.badge.replace("★ ", "")}</span></div>
                 <div className="pz-price">{t.price ? <>{formatVnd(t.price)}<small>{c.id === "plus" ? " /người /tháng" : " /nhóm /tháng"}</small></> : <>0đ<small> /mãi mãi</small></>}</div>
+                {c.id === "pro" && <p className="pz-who">Hoặc {formatVnd(PRO_TERM_PRICE)} trọn môn ({PRO_TERM_DAYS} ngày), thanh toán một lần – không tự động gia hạn.</p>}
                 <p className="pz-who">{c.id === "free" ? "Miễn phí cho mọi người, mọi nhóm" : c.id === "plus" ? "1 người mua – dùng ở mọi nhóm bạn tham gia" : "Nhóm trưởng mua – cả nhóm dùng chung, gồm toàn bộ Plus"}</p>
                 <p className="pz-lead"><PzIc n={c.id === "free" ? "shield" : c.id === "plus" ? "info" : "crown"} size={16} />{pc.planDesc?.[c.id] || c.lead}</p>
                 <ul className="pz-checks">{c.checks.map(x => <li key={x}>{x}</li>)}</ul>

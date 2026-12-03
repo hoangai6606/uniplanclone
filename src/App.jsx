@@ -27,6 +27,7 @@ import RescuePage from "./pages/RescuePage.jsx";
 import TeacherPage from "./pages/TeacherPage.jsx";
 import DocsPage from "./pages/DocsPage.jsx";
 import StudyPage from "./pages/StudyPage.jsx";
+import KnowledgePage from "./pages/KnowledgePage.jsx";
 import GroupWork from "./pages/GroupWork.jsx";
 import TaskWork from "./pages/TaskWork.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
@@ -146,6 +147,7 @@ function resolve(path, user) {
   if (path === "/projects") return { title: "Nhóm của tôi", subtitle: "Tạo nhóm, mời thành viên và theo dõi tiến độ.", el: R(<Projects />, <MGroups />) };
   if (path === "/docs") return { title: "Tài liệu", subtitle: "Nguồn, tệp và kết quả bài nhóm – đề bài từ giảng viên, tài liệu nhóm, bài đã nộp.", el: R(<DocsPage />, <MDocs />) };
   if (path === "/study") return { bare: true, el: R(<StudyPage />, <MStudy />) };
+  if (path === "/knowledge") return { title: "Hồ sơ kiến thức", subtitle: "Khái niệm tự tách từ bài đã duyệt, nhắc ôn 1–3–7–21 ngày và Điểm làm chủ.", el: <KnowledgePage /> };
   if (path === "/calendar") return { title: "Lịch & Deadline", subtitle: "Các hạn quan trọng, mốc bàn giao và lịch học/thi trong một lịch.", el: R(<CalendarPage />, <MCalendar />) };
   if (path === "/more") return { bare: true, el: <MMore /> };
   if (path === "/stats") return { bare: true, el: <MStats /> };

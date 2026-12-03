@@ -14,6 +14,7 @@ import { searchLibrary } from "../lib/docTools.js";
 import { navigate } from "../lib/router.js";
 import { track as jt } from "../lib/tracker.js";
 import { useAiStatus, useAiConsent, ConsentCard, ruleResult, FALLBACK_CODES, errCode } from "./AiHelpers.jsx";
+import { PrerequisiteCard } from "./Knowledge.jsx";
 
 export const Ic = ({ d, s = 18 }) => <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 export const ICON = {
@@ -154,6 +155,7 @@ export default function TaskAssist({ tier, project, task, draft, text, outline, 
 
   return (
     <aside className={`ta ${pro ? "pro" : ""}`} aria-label={pro ? "ONTA Pro hỗ trợ theo bài nhóm" : "ONTA Plus hỗ trợ làm bài"}>
+      <PrerequisiteCard task={task} project={project} />
       <div className="ta-top"><span className="ta-logo"><Ic d={pro ? ICON.crown : ICON.spark} s={22} /></span><h2>{pro ? "ONTA Pro hỗ trợ theo bài nhóm" : "ONTA Plus hỗ trợ làm bài"}</h2></div>
       {ai.consent.need && <ConsentCard onAccept={ai.consent.accept} />}
       {ai.status?.demo && <p className="ta-note">Bản demo: kết quả AI là ví dụ minh hoạ, không phải AI thật.</p>}

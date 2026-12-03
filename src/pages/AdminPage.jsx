@@ -5,6 +5,7 @@ import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face, Sheet } from "../spaces/shared.jsx";
 import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS, OWNER_UIDS } from "../lib/plans.js";
+import { PRO_SEAT_CAP, PRO_TERM_DAYS, PRO_TERM_PRICE } from "../lib/entitlement.js";
 import { excludeUsers, onlyUsers } from "../lib/journey.js";
 import { segmenter, bySegment } from "../lib/bizMetrics.js";
 import { ClassifyCard, SEGMENTS } from "./AdminBiz.jsx";
@@ -131,10 +132,10 @@ function PlanSheet({ group, sub, onClose, onSave }) {
   const [custom, setCustom] = useState(cur.until || addDays(todayStr(), 29));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const save = async (plan, detail) => {
+  const save = async (plan, detail, extra) => {
     if (!window.confirm(`${detail} cho nhóm "${group.name}"?`)) return;
     setBusy(true);
-    try { await onSave(plan, note.trim() ? `${detail} – ${note.trim()}` : detail); onClose(); } catch { /* đã báo lỗi */ } finally { setBusy(false); }
+    try { await onSave(plan, note.trim() ? `${detail} – ${note.trim()}` : detail, extra); onClose(); } catch { /* đã báo lỗi */ } finally { setBusy(false); }
   };
   const name = tierOf(tier).name;
   const grant = days => { const until = extendUntil(sub, tier, days); save({ tier, until }, `${name} +${days} ngày (đến ${formatDate(until)})`); };
@@ -158,6 +159,24 @@ function PlanSheet({ group, sub, onClose, onSave }) {
           <input type="date" value={custom} min={todayStr()} onChange={e => setCustom(e.target.value)} />
           <button className="ad-btn primary" disabled={busy || !custom} onClick={() => save({ tier, until: custom }, `${name} đến ${formatDate(custom)}`)}>Lưu</button>
         </div>
+        {group.kind === "project" && (
+          <>
+            <label className="ad-lbl">Mở khóa Pro trọn môn – thanh toán một lần, không tự động gia hạn</label>
+            <div className="ad-grants">
+              <button disabled={busy} onClick={() => save(
+                { tier: "pro", until: extendUntil(sub, "pro", PRO_TERM_DAYS - 1) },
+                `Pro trọn môn ${PRO_TERM_DAYS} ngày (${PRO_TERM_PRICE.toLocaleString("vi-VN")}đ)`,
+                { oneTime: true, seats: PRO_SEAT_CAP, termDays: PRO_TERM_DAYS, price: PRO_TERM_PRICE, purchasedAt: todayStr(), source: "admin_one_time" }
+              )}>{PRO_TERM_DAYS} ngày · {PRO_TERM_PRICE.toLocaleString("vi-VN")}đ</button>
+              <button disabled={busy} onClick={() => save(
+                { tier: "pro", until: extendUntil(sub, "pro", 119) },
+                "Pro trọn môn 120 ngày",
+                { oneTime: true, seats: PRO_SEAT_CAP, termDays: 120, price: PRO_TERM_PRICE, purchasedAt: todayStr(), source: "admin_one_time" }
+              )}>120 ngày</button>
+            </div>
+            <p className="ad-hint">Tối đa {PRO_SEAT_CAP} ghế. Mọi thành viên vào nhóm bằng mã 6 ký tự đều dùng được Pro trong đúng dự án này; dự án khác giữ nguyên gói riêng.</p>
+          </>
+        )}
         {cur.tier !== "free" && <button className="ad-btn danger" disabled={busy} onClick={() => save({ tier: "free", until: null }, "Chuyển về Free")}>Chuyển nhóm về Free ngay</button>}
       </div>
     </Sheet>
@@ -532,8 +551,8 @@ export default function AdminPage() {
 
       {editing && (
         <PlanSheet group={editing} sub={data.plans[editing.bid]} onClose={() => setEditing(null)}
-          onSave={async (plan, detail) => {
-            try { await backend.adminSetGroupPlan(user, editing, plan, detail); notify("Đã cập nhật gói của nhóm", "success"); await load(); }
+          onSave={async (plan, detail, extra) => {
+            try { await backend.adminSetGroupPlan(user, editing, plan, detail, extra); notify("Đã cập nhật gói của nhóm", "success"); await load(); }
             catch (e) { notify(e?.message || "Không cập nhật được.", "error"); throw e; }
           }} />
       )}

@@ -14,6 +14,7 @@ import { HEALTH_LABEL } from "../lib/risk.js";
 import { STATUS, PRIORITY, ROLE, MATERIAL_CATEGORIES } from "../lib/constants.js";
 import { track as jt } from "../lib/tracker.js";
 import { copyText, uid, normalizeUrl, isValidUrl, linkKind, nowIso } from "../lib/utils.js";
+import { buildZaloBrief } from "../lib/zaloBrief.js";
 import { RescueRoom, ForecastStrip, FlowStrip } from "../components/Rescue.jsx";
 import TaskSheet from "../components/TaskSheet.jsx";
 import { TierBadge, useGroupPlan } from "../spaces/shared.jsx";
@@ -464,6 +465,12 @@ export default function ProjectDetail({ id }) {
   const activeId = project && role !== "teacher" ? project.id : null;
   useEffect(() => { if (activeId) actions.markActive?.(activeId); }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const copyBrief = async () => {
+    const text = buildZaloBrief({ project, tasks, forecast: forecasts[id], today: todayStr(), appUrl: window.location.origin });
+    const ok = await copyText(text);
+    notify(ok ? "Đã copy bản tin [ONTA Bot] – dán vào nhóm Zalo." : "Không copy tự động được. Mở lại để chọn và copy.", ok ? "success" : "error");
+  };
+
   useEffect(() => {
     if (!project || !query.task) return;
     // Link mở một việc (thông báo, nhắc việc…) → vào thẳng trang làm phần việc
@@ -578,6 +585,7 @@ export default function ProjectDetail({ id }) {
         </div>
         <div className="gp-acts">
           {role !== "teacher" && (project.doc || role === "leader") && <button className="gp-edit gp-doc" onClick={() => navigate(`/bai-nhom/${project.id}`)}><Glyph name="doc" size={15} />{project.doc ? "Tài liệu chung" : "Tạo tài liệu chung"}</button>}
+          {role !== "teacher" && <button className="gp-edit" onClick={copyBrief}><Glyph name="doc" size={15} />Copy bản tin Zalo</button>}
           {role === "leader" && <button className="gp-edit" onClick={() => openModal("project", { project })}><Glyph name="pen" size={15} />Chỉnh sửa nhóm</button>}
           <RowMenu items={[
             role === "leader" && ["Giao việc", () => openModal("taskForm", { project })],

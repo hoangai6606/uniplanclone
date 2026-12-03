@@ -26,6 +26,8 @@ import { htmlOf, packDraft, textToHtml, MAX_HTML } from "../lib/richDoc.js";
 import { answered } from "../lib/workDesk.js";
 import { isFixTask } from "../lib/delivery.js";
 import { STEPS, stepOf, outlineStatus, itemNo, headingHtml, startTip, crossCheck, readyList } from "../lib/taskWork.js";
+import { checkPreflight } from "../lib/preflight.js";
+import { PrerequisiteCard } from "../components/Knowledge.jsx";
 import "./taskwork.css";
 
 const hm = iso => (iso ? new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "");
@@ -279,12 +281,36 @@ function TaskWorkBody({ project, task, tasks }) {
   const [busy, setBusy] = useState("");
   const evPick = useRef(null);
   const pickFile = f => { if (!f) return; const why = fileProblem(f); if (why) { notify(why, "error"); return; } setEvFile(f); };
+  const [pf, setPf] = useState(null);
+  const [ack, setAck] = useState(false);
+
   const submit = async () => {
     if (!canWork || locked) return;
     const hasUrl = evUrl.trim() && isValidUrl(evUrl);
     if (evUrl.trim() && !hasUrl) { notify("Link minh chứng chưa đúng – sửa hoặc xoá link.", "error"); flash(progRef.current); return; }
     if (!(await flush())) return;
     if (!words && !hasUrl && !evFile) { notify("Bài chưa có nội dung. Viết trong bàn làm bài, hoặc dán link / chọn file kết quả.", "error"); return; }
+    const pre = checkPreflight({
+      task,
+      url: hasUrl ? evUrl : "",
+      file: evFile,
+      note: words ? "desk" : "",
+      checklist,
+      sources,
+      text
+    });
+    if (!pre.ok) {
+      setPf(pre); setAck(false);
+      notify(`Chưa ${pro ? "gửi duyệt" : "nộp"} được: ${pre.blocks[0].label.toLowerCase()}.`, "error");
+      flash(progRef.current);
+      return;
+    }
+    if (pre.needsConfirm && !ack) {
+      setPf(pre);
+      notify("Còn cảnh báo cần xác nhận trước khi gửi.", "error");
+      flash(progRef.current);
+      return;
+    }
     if (words) {
       const bad = ready.filter(x => !x.ok);
       if (bad.length && !window.confirm(`${free ? "Kiểm tra" : "Tự kiểm tra"} còn ${bad.length} mục chưa đạt:\n- ${bad.map(x => x.label).join("\n- ")}\n\nVẫn ${pro ? "gửi để duyệt" : "nộp kết quả"}?`)) { goStep(2); return; }
@@ -512,6 +538,15 @@ function TaskWorkBody({ project, task, tasks }) {
                   <input ref={fileRef} type="file" hidden accept=".docx,.txt,.md,.html,.htm" onChange={readFile} />
                   <button className="btn btn-outline btn-small" disabled={!canEdit} onClick={saveNow}><Ic d="M5 3h11l3 3v15H5zM8 3v5h8M8 14h8v7H8z" s={16} />Lưu nháp</button>
                 </>}
+                {pf && (pf.blocks.length > 0 || pf.warns.length > 0) && (
+                  <div className={`wd-pre ${pf.blocks.length ? "block" : "warn"}`} role="status">
+                    <b>{pf.blocks.length ? "Chưa gửi được – sửa các mục sau" : "Kiểm tra trước khi gửi"}</b>
+                    <ul>
+                      {[...pf.blocks, ...pf.warns].map((c, i) => <li key={i}><span>{c.label}</span>{c.detail && <small>{c.detail}</small>}{c.fix && <em>{c.fix}</em>}</li>)}
+                    </ul>
+                    {!pf.blocks.length && <label className="wd-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã kiểm tra các cảnh báo trên</label>}
+                  </div>
+                )}
                 {primary}
               </div>
             </div>
