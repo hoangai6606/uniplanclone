@@ -135,20 +135,6 @@ export default function TaskAssist({ tier, project, task, draft, text, outline, 
   };
   const resolve = c => backend.updateDocComment(project.id, c.id, { resolved: !c.resolved, resolvedBy: c.resolved ? "" : user.id, resolvedAt: c.resolved ? "" : new Date().toISOString() }).catch(err => notify(err?.message || "Không cập nhật được", "error"));
 
-  if (tier === "free") {
-    return (
-      <aside className="ta" aria-label="ONTA Plus">
-        <div className="ta-top"><span className="ta-logo"><Ic d={ICON.spark} s={22} /></span><h2>ONTA Plus hỗ trợ làm bài</h2></div>
-        <section className="ta-box open"><div className="ta-b ta-free">
-          <p>Với Plus, trang này có thêm:</p>
-          <ul><li>Bàn làm bài: viết ngay trên ONTA, tự lưu, nhập file Word, liên kết Docs</li><li>Dàn ý theo đề bài và gợi ý bắt đầu</li><li>Lưu nguồn, chèn trích dẫn</li><li>Tự kiểm tra trước khi nộp và hỏi ONTA AI</li></ul>
-          <button className="btn btn-primary btn-small" onClick={() => navigate("/bang-gia")}>Xem gói Plus</button>
-          <small>Không nâng cấp vẫn nộp được: dán link hoặc tải file ở mục Tiến độ & bàn giao.</small>
-        </div></section>
-      </aside>
-    );
-  }
-
   const nOut = ai.note.outline, nCheck = ai.note.check, nCross = ai.note.crosscheck;
   const cur = shown ? ai.note[shown] : null;
   const checkBox = (

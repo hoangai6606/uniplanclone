@@ -13,6 +13,31 @@
 .tw-main>section,.tw-head{border:1px solid var(--tw-line);border-radius:18px;background:var(--tw-card);min-width:0}
 .tw-flash{animation:twflash 1.2s ease}
 @keyframes twflash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px var(--acc-soft),0 0 0 4px var(--acc)}}
+
+/* ---------- Free: cột trái “Yêu cầu & đề mục”, cột phải “Thông tin nhiệm vụ” ---------- */
+.tw-outline{grid-template-columns:minmax(0,1fr)}
+.tw-outline>*{min-width:0}
+.tw-olins{white-space:normal;text-align:left}
+.tw-fq .tw-ol-h b{display:flex;align-items:center;gap:8px;color:var(--acc)}
+.tw-fq .tw-ol-h b svg{flex:none}
+.tw-fq-h{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 8px;border:0;border-top:1px solid var(--tw-line);background:none;font:inherit;font-size:14.5px;font-weight:700;color:inherit;cursor:pointer;text-align:left}
+.tw-fq-h:hover{color:var(--acc)}
+.tw-fq-b{display:grid;gap:8px;padding:0 4px 6px;font-size:14px}
+.tw-fq-b p{margin:0;overflow-wrap:anywhere}
+.tw-fq-b .tw-musts-b b{font-size:14px}
+.tw-fi-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14.5px}
+.tw-fi-row b.late{color:#dc2626}
+.tw-fi-h{display:flex;align-items:center;gap:6px;width:100%;margin-top:10px;padding:10px 0 4px;border:0;border-top:1px solid var(--tw-line);background:none;font:inherit;font-weight:700;font-size:14.5px;color:inherit;cursor:pointer;text-align:left}
+.tw-fi-h em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700;color:var(--tw-mute)}
+.tw-fi-cl{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.tw-fi-cl button{width:100%;display:flex;align-items:center;gap:10px;padding:7px 4px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:inherit;text-align:left;cursor:pointer}
+.tw-fi-cl button:hover{background:var(--acc-soft)}
+.tw-fi-cl i{flex:none;width:18px;height:18px;border:1.5px solid #94a3b8;border-radius:4px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;box-sizing:border-box}
+.tw-fi-cl .ok i{background:#16a34a;border-color:#16a34a;color:#fff}
+.tw-fi-cl .ok span{color:var(--tw-mute);text-decoration:line-through}
+.tw-fi-cl span{overflow-wrap:anywhere;min-width:0}
+.tw-fi-up{margin:0;padding:0 4px;font-size:13px;color:var(--tw-mute)}
+
 @media (prefers-reduced-motion:reduce){.tw-flash{animation:none}}
 .tw-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tw-row.sb{justify-content:space-between}
@@ -92,20 +117,18 @@
 .tw-out{background:#f6f8fb}
 .tw-out>div,.tw-musts>div{flex:1;min-width:0}
 .tw-req-ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--acc);background:var(--acc-soft)}
-.tw-out b,.tw-musts b{font-size:15px}
+.tw-out b,.tw-musts-b b{font-size:15px}
 .tw-out p{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
 .tw-desc{color:var(--tw-mute);font-size:13.5px!important;white-space:pre-line}
-.tw-musts ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;font-size:14px}
-.tw-musts li{overflow-wrap:anywhere}
-.tw-musts li.ok{color:#15803d}
-.tw-musts li.ok::marker{content:"✓  "}
-.tw-musts li small{color:var(--tw-mute)}
+.tw-musts-b ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;font-size:14px}
+.tw-musts-b li{overflow-wrap:anywhere}
+.tw-musts-b li.ok{color:#15803d}
+.tw-musts-b li.ok::marker{content:"✓  "}
+.tw-musts-b li small{color:var(--tw-mute)}
 .tw-reqedit{display:grid;gap:8px;margin-top:6px}
 .tw-reqedit textarea,.tw-addreq input,.tw-oledit input,.tw-oledit textarea,.tw-propose input,.tw-srcform input,.tw-ev input,.tw-msg input,.tw-review textarea{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--tw-line);border-radius:10px;font:inherit;font-size:14px;background:var(--tw-card);color:inherit;box-sizing:border-box}
 .tw-addreq{display:flex;gap:8px;margin-top:8px}
 .tw-addreq input{border-style:dashed;background:transparent}
-.tw-lock{display:grid;gap:8px;padding:22px;border-radius:14px;border:1px dashed #cbd5e1;background:#fafbfd;text-align:center;justify-items:center}
-.tw-lock p{margin:0;color:var(--tw-mute);max-width:520px}
 
 .tw-work{display:grid;grid-template-columns:minmax(200px,240px) minmax(0,1fr);gap:14px;align-items:start}
 .tw-work.solo{grid-template-columns:minmax(0,1fr)}
@@ -273,9 +296,6 @@
 .ta-facts li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:#f6f8fb;font-size:13.5px}
 .ta-facts li span{flex:1;min-width:0;overflow-wrap:anywhere}
 .ta-facts small{color:var(--tw-mute)}
-.ta-free ul{margin:0;padding-left:18px;display:grid;gap:4px}
-.ta-free p{margin:0}
-.ta-free small{color:var(--tw-mute)}
 .ta-ask{position:sticky;bottom:-14px;display:grid;gap:6px;margin:4px -14px -14px;padding:10px 14px 14px;background:var(--tw-card);border-top:1px solid var(--tw-line)}
 .ta-ask small{color:#94a3b8;font-size:12px}
 .ta-ask-row{display:flex;gap:6px;align-items:center;padding:4px;border:1px solid var(--tw-line);border-radius:14px;background:var(--tw-card)}
@@ -290,7 +310,7 @@
 
 /* Tối */
 [data-theme="dark"] .tw{--tw-card:#182038;--tw-line:#2c3554}
-[data-theme="dark"] .tw-out,[data-theme="dark"] .tw-outline,[data-theme="dark"] .ta-tip,[data-theme="dark"] .ta-res,[data-theme="dark"] .ta-fb li,[data-theme="dark"] .ta-facts li,[data-theme="dark"] .tw-tree>li,[data-theme="dark"] .tw-vers li,[data-theme="dark"] .tw-stbar,[data-theme="dark"] .tw-steps button,[data-theme="dark"] .tw-lock,[data-theme="dark"] .tw-ro,[data-theme="dark"] .tw-evf,[data-theme="dark"] .ta-wait,[data-theme="dark"] .ta-note{background:#1f2844;color:var(--text)}
+[data-theme="dark"] .tw-out,[data-theme="dark"] .tw-outline,[data-theme="dark"] .ta-tip,[data-theme="dark"] .ta-res,[data-theme="dark"] .ta-fb li,[data-theme="dark"] .ta-facts li,[data-theme="dark"] .tw-tree>li,[data-theme="dark"] .tw-vers li,[data-theme="dark"] .tw-stbar,[data-theme="dark"] .tw-steps button,[data-theme="dark"] .tw-ro,[data-theme="dark"] .tw-evf,[data-theme="dark"] .ta-wait,[data-theme="dark"] .ta-note{background:#1f2844;color:var(--text)}
 [data-theme="dark"] .tw-steps .now button{background:var(--acc);color:#fff}
 [data-theme="dark"] .tw-frame{background:#2b2618!important;border-color:#4a3f22!important}
 [data-theme="dark"] .tw-st,[data-theme="dark"] .tw-due,[data-theme="dark"] .tw-steps i{background:#26304f;color:var(--text)}

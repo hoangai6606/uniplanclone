@@ -40,6 +40,7 @@ export const headingHtml = (no, title) => `<h3>${String(`${no}. ${title}`).repla
 // Bước của quy trình: Plus 4 bước – Hiểu yêu cầu · Làm bài · Kiểm tra trước khi nộp · Nộp kết quả;
 // Pro – Hiểu yêu cầu · Làm bài · Đối chiếu với bài chung · Gửi để duyệt.
 export const STEPS = {
+  free: ["Hiểu yêu cầu", "Làm bài", "Kiểm tra", "Nộp kết quả"],
   plus: ["Hiểu yêu cầu", "Làm bài", "Kiểm tra trước khi nộp", "Nộp kết quả"],
   pro: ["Hiểu yêu cầu", "Làm bài", "Đối chiếu với bài chung", "Gửi để duyệt"]
 };
