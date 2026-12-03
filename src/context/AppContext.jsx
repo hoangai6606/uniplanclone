@@ -16,6 +16,7 @@ import { ANNOUNCE_KINDS } from "../lib/constants.js";
 import { forecastProject } from "../lib/forecast.js";
 import { isOwnerEmail, OWNER_UIDS } from "../lib/plans.js";
 import { myPending, savePending } from "../lib/joinGate.js";
+import { navigate } from "../lib/router.js";
 
 const AppContext = createContext(null);
 
@@ -695,7 +696,16 @@ export function AppProvider({ children }) {
     toast,
     saveState: slowSave ? "slow" : pending ? "saving" : "idle",
     modal,
-    openModal: (type, props = {}) => { if (type === "project") jt("group_create_open", { space: "education" }); if (type === "taskForm" && !props.task) jt("assign_open", { space: "education" }); setModal({ type, props }); },
+    openModal: (type, props = {}) => {
+      // Mở một việc nhóm → vào thẳng trang làm phần việc #/viec/<nhóm>/<việc>.
+      // Bảng chi tiết chỉ còn cho: báo khó khăn (stuck), cập nhật nhanh (checkin), hoặc khi trang làm bài mở “Chi tiết việc” (full).
+      if (type === "taskDetail" && !props.stuck && !props.checkin && !props.full
+        && projects.some(p => p.id === props.projectId) && (tasksByProject[props.projectId] || []).some(t => t.id === props.taskId)) {
+        setModal(null);
+        navigate(`/viec/${props.projectId}/${props.taskId}`);
+        return;
+      }
+      if (type === "project") jt("group_create_open", { space: "education" }); if (type === "taskForm" && !props.task) jt("assign_open", { space: "education" }); setModal({ type, props }); },
     closeModal: () => setModal(null),
     isDone
   };

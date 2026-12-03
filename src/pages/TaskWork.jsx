@@ -406,6 +406,7 @@ function TaskWorkBody({ project, task, tasks }) {
       <nav className="tw-crumb" aria-label="Đường dẫn">
         <button onClick={() => navigate("/")} aria-label="Trang chủ"><Ic d="M3 11l9-8 9 8M5 10v10h14V10" s={16} /></button><span>›</span>
         <button onClick={() => navigate("/tasks")}>Việc của tôi</button><span>›</span><b>{task.title}</b>
+        <button className="tw-more" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: task.id, full: true })}>{isLeader ? "Sửa / chi tiết việc" : "Chi tiết việc"}</button>
       </nav>
       <div className="tw-grid">
         <main className="tw-main">
@@ -587,6 +588,13 @@ function TaskWorkBody({ project, task, tasks }) {
               </div>
               <div className="tw-prog-r">
                 {!pro && <>
+                  {isLeader && task.status === "submitted" && (
+                    <div className="tw-review">
+                      <b className="tw-cap"><Ic d={ICON.chat} s={16} />Duyệt bài đã nộp</b>
+                      <textarea rows={2} value={rv} onChange={e => setRv(e.target.value)} placeholder="Nhận xét (bắt buộc khi yêu cầu sửa)" aria-label="Nhận xét duyệt" />
+                      <div className="tw-row"><button className="btn btn-outline btn-small" onClick={() => review("changes")}>Yêu cầu sửa</button><button className="btn btn-primary btn-small" onClick={() => review("approved")}>✓ Duyệt</button></div>
+                    </div>
+                  )}
                   <b className="tw-cap"><Ic d={ICON.box} s={16} />Minh chứng bàn giao</b>
                   {lastHandoff && locked ? (
                     <div className="tw-handed">

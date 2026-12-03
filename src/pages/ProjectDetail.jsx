@@ -465,11 +465,13 @@ export default function ProjectDetail({ id }) {
   useEffect(() => { if (activeId) actions.markActive?.(activeId); }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (project && query.task) {
-      openModal("taskDetail", { projectId: id, taskId: query.task });
-      navigate(`/projects/${id}?tab=${query.tab || "overview"}`, { replace: true });
-    }
-  }, [project, query.task]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!project || !query.task) return;
+    // Link mở một việc (thông báo, nhắc việc…) → vào thẳng trang làm phần việc
+    if (tasks.some(t => t.id === query.task)) { navigate(`/viec/${id}/${query.task}`, { replace: true }); return; }
+    if (!tasks.length) return; // việc chưa tải xong – chờ
+    openModal("taskDetail", { projectId: id, taskId: query.task });
+    navigate(`/projects/${id}?tab=${query.tab || "overview"}`, { replace: true });
+  }, [project, query.task, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!project) {
     return <Card><Empty action={<button className="btn btn-soft btn-small" onClick={() => navigate("/projects")}>← Về danh sách nhóm</button>}>
