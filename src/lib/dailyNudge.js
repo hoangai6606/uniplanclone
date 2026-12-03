@@ -14,7 +14,7 @@ const reasonOf = i => i.overdue ? `trễ ${i.overdue} ngày`
  * @param {{ projects: object[], tasksByProject: Record<string, object[]>, users: Record<string, {name?, email?, preferences?}>, today: string, appUrl: string }} input
  * @returns {{ members: Array<{uid, to, name, items}>, leaders: Array<{uid, to, name, groups}> }}
  */
-export function planDailyEmails({ projects, tasksByProject, users, today, appUrl }) {
+export function planDailyEmails({ projects, tasksByProject, users, today, appUrl, reviewsByUser = {} }) {
   const byMember = {};
   const byLeader = {};
   for (const p of projects) {
@@ -51,7 +51,9 @@ export function planDailyEmails({ projects, tasksByProject, users, today, appUrl
   const inbox = uid => users[uid]?.preferences?.notifyEmail || users[uid]?.email;
   const wants = uid => inbox(uid) && users[uid]?.preferences?.emailNudges !== false;
   return {
-    members: Object.entries(byMember).filter(([uid]) => wants(uid)).map(([uid, items]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email, items })),
+    members: Object.entries(byMember).filter(([uid]) => wants(uid)).map(([uid, items]) => ({
+      uid, to: inbox(uid), name: users[uid].name || users[uid].email, items, review: reviewsByUser[uid] || null
+    })),
     leaders: Object.entries(byLeader).filter(([uid]) => wants(uid)).map(([uid, groups]) => ({ uid, to: inbox(uid), name: users[uid].name || users[uid].email, groups }))
   };
 }
@@ -61,12 +63,15 @@ const shell = (body, appUrl) => `<div style="font-family:Arial,sans-serif;font-s
 <p style="color:#64748b;font-size:12px;margin-top:24px">Email tự động từ ONTA. Tắt email nhắc hoặc đổi email nhận: <a href="${appUrl}/#/account">Cài đặt tài khoản → Thông báo</a>. <a href="${appUrl}">${esc(appUrl.replace(/^https?:\/\//, ""))}</a></p></div>`;
 
 /** Email cho thành viên. `intro` là lời mở đầu (AI viết hoặc mẫu có sẵn). */
-export function memberEmail({ name, items, intro, appUrl }) {
+export function memberEmail({ name, items, intro, review, appUrl }) {
   const first = name.split(" ").slice(-1)[0];
   const lines = items.map(i => `• ${i.title} (${i.projectName}) – ${i.reason}${i.waiting.length ? ` · ${i.waiting.join(", ")} đang chờ phần này` : ""}`);
-  const text = [`Chào ${first},`, "", intro, "", ...lines, "", `Cập nhật nhanh (10 giây): ${items[0].link}`].join("\n");
+  const reviewLines = review?.question
+    ? ["", `Ôn nhanh – ${review.term}: ${review.question}`, `Trả lời 30 giây: ${review.link}`]
+    : [];
+  const text = [`Chào ${first},`, "", intro, "", ...lines, "", `Cập nhật nhanh (10 giây): ${items[0].link}`, ...reviewLines].join("\n");
   const html = shell(`<p>Chào ${esc(first)},</p><p>${esc(intro)}</p><ul>${items.map(i => `<li><b>${esc(i.title)}</b> <span style="color:#64748b">(${esc(i.projectName)})</span> – <span style="color:#b91c1c">${esc(i.reason)}</span>${i.waiting.length ? `<br><span style="color:#64748b">${esc(i.waiting.join(", "))} đang chờ phần này</span>` : ""}</li>`).join("")}</ul>
-<p><a href="${items[0].link}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Cập nhật tiến độ (10 giây)</a></p>`, appUrl);
+<p><a href="${items[0].link}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">Cập nhật tiến độ (10 giây)</a></p>${review?.question ? `<div style="margin-top:18px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc"><b>Ôn nhanh – ${esc(review.term)}</b><p style="margin:6px 0">${esc(review.question)}</p><a href="${review.link}" style="color:#2563eb;font-weight:bold">Trả lời 30 giây →</a></div>` : ""}`, appUrl);
   const late = items.filter(i => i.overdue).length;
   return { subject: `[ONTA] ${items.length} việc cần bạn cập nhật${late ? ` (${late} đã trễ hạn)` : " hôm nay"}`, text, html };
 }

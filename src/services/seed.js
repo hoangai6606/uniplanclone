@@ -25,7 +25,9 @@ export function buildDemoBilling() {
     billing: {
       project_p_mkt01: { tier: "plus", until: d(29), untilMs: untilMsOf(d(29)), kind: "project", targetId: "p_mkt01", ...by },
       project_p_ks: { tier: "pro", until: d(5), untilMs: untilMsOf(d(5)), kind: "project", targetId: "p_ks", ...by },
-      [`workspace_${wsId}`]: { tier: "pro", until: d(90), untilMs: untilMsOf(d(90)), kind: "workspace", targetId: wsId, ...by }
+      [`workspace_${wsId}`]: { tier: "pro", until: d(90), untilMs: untilMsOf(d(90)), kind: "workspace", targetId: wsId, ...by },
+      user_u_phuong: { tier: "plus", until: d(29), untilMs: untilMsOf(d(29)), kind: "user", targetId: "u_phuong", ...by },
+      user_u_anh: { tier: "plus", until: d(29), untilMs: untilMsOf(d(29)), kind: "user", targetId: "u_anh", ...by }
     },
     adminLogs: [
       { id: "log_d1", adminId: "u_admin", adminEmail: "admin@uniplan.demo", targetId: "project_p_mkt01", targetEmail: "Marketing 01", action: "set_plus", detail: "Plus +30 ngày (demo)", at: now },

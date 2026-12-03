@@ -9,6 +9,7 @@ import { navigate, useRoute } from "../lib/router.js";
 import { copyText } from "../lib/utils.js";
 import { SPACES, SPACE_IDS, setSpace, getSpace } from "../lib/spaces.js";
 import { TIERS, publicFeatures, STATUS_LABEL, formatVnd } from "../lib/plans.js";
+import { PRO_TERM_PRICE, PRO_TERM_DAYS } from "../lib/entitlement.js";
 
 const go = to => e => { e?.preventDefault?.(); navigate(to); };
 
@@ -336,10 +337,10 @@ export function AuthPage({ space }) {
 
 /* ---------- Bảng giá (xem docs/GOI_DICH_VU.md) – chỉ ghi đúng trạng thái thật của từng tính năng ---------- */
 const PRICING_FAQ = [
-  ["Gói tính theo người hay theo nhóm?", "Theo từng nhóm học tập hoặc workspace. Khi một nhóm nâng cấp, mọi thành viên trong nhóm đó dùng chung quyền. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
+  ["Gói tính theo người hay theo nhóm?", "Hai tầng: Plus gắn với tài khoản của bạn (hồ sơ kiến thức đi theo bạn giữa các môn); Pro gắn với dự án, mọi thành viên của đúng dự án dùng chung và có thể mua một lần trọn môn. Gói nào cũng làm nhóm được – gói cao hơn giải quyết công việc phức tạp hơn, không phải được thêm người."],
   ["Bây giờ mua được chưa?", "Chưa mở thanh toán. Study Engine và Requirement Checker đang ở bản thử nghiệm (chưa có AI) – nhóm muốn dùng thử liên hệ quản trị ONTA để được bật gói thử. Thanh toán chỉ mở khi tính năng chạy được với tài liệu thật và đã đo được chi phí."],
   ["Trợ lý ONTA có phải AI không?", "Hiện tại chưa. Trợ lý Plus/Pro (gợi ý dàn ý, khung bản nháp, tóm tắt, tự kiểm tra, đối chiếu yêu cầu đề bài, hồ sơ bàn giao, Hỏi ONTA) chạy bằng quy tắc trên chính dữ liệu nhóm bạn nhập: không gọi AI, không tạo nguồn mới, câu nào không hiểu thì nói rõ. Khi tích hợp AI thật, ONTA sẽ công bố hạn mức sử dụng – không quảng cáo “không giới hạn”."],
-  ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
+  ["Hết hạn thì sao?", "Nhóm trở về gói Free, giữ nguyên toàn bộ tính năng đang miễn phí. Với gói Plus của tài khoản, hồ sơ kiến thức chuyển sang chỉ xem: khái niệm và Điểm làm chủ vẫn còn, chỉ dừng tách mới và dừng nhắc ôn. Dữ liệu và kết quả đã tạo không bị xoá chỉ vì ngừng trả tiền."],
   ["Tài liệu của nhóm có an toàn không?", "Chỉ tài liệu bạn chọn mới được xử lý, và chỉ thành viên trong nhóm xem được kết quả. Trước lần dùng AI đầu tiên, ONTA sẽ nói rõ tài liệu được gửi tới nhà cung cấp AI nào, để làm gì và lưu bao lâu; bạn xoá được tài liệu và kết quả."]
 ];
 
@@ -349,10 +350,14 @@ function StatusChip({ status }) {
 
 // Bán lợi ích, không liệt kê tính năng: mỗi gói 3 điều nhóm nhận được. Chi tiết tính năng nằm trong phần mở rộng.
 // Ba gói là ba mức hỗ trợ cùng MỘT hành trình bài nhóm (1 Tạo nhóm · 2 Phân công · 3 Thực hiện · 4 Cứu tiến độ · 5 Bàn giao & duyệt · 6 Hoàn thiện)
-const JOURNEY = { free: "Bước 1–5: quản lý, thực hiện, cứu tiến độ, bàn giao và duyệt bằng công cụ cơ bản.", plus: "Nâng cấp bước 3 – ngay trong nhiệm vụ được giao.", pro: "Nâng cấp bước 4–6 – trong dự án của cả nhóm." };
+const JOURNEY = {
+  free: "Bước 1–5: quản lý, thực hiện, cứu tiến độ, bàn giao và duyệt bằng công cụ cơ bản.",
+  plus: "Bước 3 và bước 6: làm bài ngay trong nhiệm vụ, rồi giữ lại kiến thức sau khi hết môn.",
+  pro: "Bước 4–6: cả nhóm tới bản nộp cuối, mở khóa theo đúng dự án."
+};
 const BENEFITS = {
   free: ["Giao việc rõ ai làm gì, hạn khi nào, cần bàn giao gì", "Gặp khó khăn thì báo ngay trong nhiệm vụ – nhóm trưởng hỗ trợ hoặc chuyển người có xác nhận", "Nộp, duyệt, sửa bài ở một nơi và giữ đóng góp từng người"],
-  plus: ["Trợ lý trong phần bài: gợi ý dàn ý theo đề tài, lưu nguồn và trích dẫn APA", "Khung bản nháp ghép từ đúng nguồn bạn đã lưu – không bịa nguồn", "Tóm tắt và tự kiểm tra trước khi gửi duyệt; Hỏi ONTA về bài nhóm"],
+  plus: ["Trợ lý trong phần bài: gợi ý dàn ý theo đề tài, lưu nguồn và trích dẫn APA", "Khung bản nháp ghép từ đúng nguồn bạn đã lưu – không bịa nguồn", "Bài đã duyệt tự thành hồ sơ kiến thức cá nhân, nhắc ôn 1–3–7–21 ngày"],
   pro: ["Đối chiếu yêu cầu đề bài với từng phần – chỉ ra phần còn thiếu", "Hồ sơ bàn giao tự tổng hợp khi có người bỏ dở", "Kiểm tra trước khi nộp và xuất Word chỉ phần đã duyệt"]
 };
 const BULLET_TAG = { now: "Có ngay", soon: "Đang làm", ai: "Khi có AI" };
@@ -386,7 +391,7 @@ export function PricingPage() {
       <section className="pr-hero pg-wrap">
         <span className="pg-eyebrow">BẢNG GIÁ</span>
         <h1>Gói nào cũng làm nhóm được.</h1>
-        <p>Gói cao hơn giải quyết công việc phức tạp hơn – không phải được thêm người. Gói gắn theo từng nhóm, mọi thành viên dùng chung.</p>
+        <p>Gói cao hơn giải quyết công việc phức tạp hơn – không phải được thêm người. Plus gắn với tài khoản (kiến thức đi theo bạn), Pro gắn với dự án để cả nhóm dùng chung.</p>
         <div className="home-cta"><button className="pg-btn ghost lg" onClick={go("/demo")}>🎬 Xem demo từng gói với dữ liệu mẫu</button></div>
       </section>
 
@@ -394,7 +399,8 @@ export function PricingPage() {
         {plans.map(({ t, lead, feats: fs, cta, ok, hot }) => (
           <div key={t.id} className={`pr-card ${t.id} ${hot ? "hot" : ""}`}>
             <div className="pr-card-h"><b>ONTA {t.name}</b>{ok ? <span className="pr-tag free">Miễn phí</span> : hot ? <span className="pr-tag">Gói nâng cấp thứ nhất</span> : <span className="pr-tag pro">Cho đồ án nhóm</span>}</div>
-            <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>/nhóm/tháng</small></> : <>0đ<small>mãi mãi</small></>}</div>
+            <div className="pr-price">{t.price ? <>{formatVnd(t.price)}<small>{t.unit || "/nhóm/tháng"}</small></> : <>0đ<small>mãi mãi</small></>}</div>
+            {t.id === "pro" && <p className="pr-term">Hoặc {formatVnd(PRO_TERM_PRICE)} trọn môn ({PRO_TERM_DAYS} ngày), thanh toán một lần – không tự động gia hạn.</p>}
             <p className="pr-for"><b>Dành cho:</b> {t.audience}</p>
             <p className="pr-journey">{JOURNEY[t.id]}</p>
             <ul className="pr-benefits">{BENEFITS[t.id].map(x => <li key={x}>{x}</li>)}</ul>

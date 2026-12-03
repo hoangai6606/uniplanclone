@@ -4,7 +4,8 @@ import { useApp } from "../context/AppContext.jsx";
 import { navigate, useRoute } from "../lib/router.js";
 import { Mark } from "../components/Brand.jsx";
 import { Face, Sheet } from "../spaces/shared.jsx";
-import { effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } from "../lib/plans.js";
+import { billingWorkspaceId, effectivePlan, extendUntil, groupStats, isOwnerEmail, tierOf, TIERS } from "../lib/plans.js";
+import { proUnlock, perMemberPrice, PRO_SEAT_CAP, PRO_TERM_DAYS, PRO_TERM_PRICE } from "../lib/entitlement.js";
 import { formatDate, formatDateTime, todayStr, addDays, daysUntil } from "../lib/date.js";
 import { getSpace } from "../lib/spaces.js";
 import MetricsAdmin from "../components/MetricsAdmin.jsx";
@@ -24,16 +25,22 @@ function PlanSheet({ group, sub, onClose, onSave }) {
   const [custom, setCustom] = useState(cur.until || addDays(todayStr(), 29));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const save = async (plan, detail) => {
-    if (!window.confirm(`${detail} cho nhóm "${group.name}"?`)) return;
+  const save = async (plan, detail, extra) => {
+    if (!window.confirm(`${detail} cho ${group.kind === "user" ? "tài khoản" : "nhóm"} "${group.name}"?`)) return;
     setBusy(true);
-    try { await onSave(plan, note.trim() ? `${detail} – ${note.trim()}` : detail); onClose(); } catch { /* đã báo lỗi */ } finally { setBusy(false); }
+    try { await onSave(plan, note.trim() ? `${detail} – ${note.trim()}` : detail, extra); onClose(); } catch { /* đã báo lỗi */ } finally { setBusy(false); }
   };
   const name = tierOf(tier).name;
   const grant = days => { const until = extendUntil(sub, tier, days); save({ tier, until }, `${name} +${days} ngày (đến ${formatDate(until)})`); };
+  const unlock = days => {
+    const one = proUnlock({ today: todayStr(), days, seats: PRO_SEAT_CAP, price: PRO_TERM_PRICE });
+    save({ tier: "pro", until: one.until }, `Mở khóa Pro trọn môn ${days} ngày, thanh toán một lần (đến ${formatDate(one.until)})`, {
+      oneTime: true, seats: one.seats, termDays: one.termDays, price: one.price, purchasedAt: one.purchasedAt, source: "admin_one_time"
+    });
+  };
   const [ic, kindName] = KIND[group.kind] || KIND.project;
   return (
-    <Sheet title="Quản lý gói của nhóm" onClose={onClose} className="ad-theme">
+    <Sheet title={group.kind === "user" ? "Gói Plus của tài khoản" : "Quản lý gói của nhóm"} onClose={onClose} className="ad-theme">
       <div className="ad-sheet">
         <div className="ad-who"><span className="ad-kind">{ic}</span><span><b>{group.name}</b><small>{kindName} · {group.memberCount} thành viên · {group.ownerName || "—"}</small></span><PlanBadge sub={sub} /></div>
         <label className="ad-lbl">Gói</label>
@@ -46,6 +53,16 @@ function PlanSheet({ group, sub, onClose, onSave }) {
           <button disabled={busy} onClick={() => grant(120)}>+ 4 tháng</button>
           <button disabled={busy} onClick={() => grant(365)}>+ 1 năm</button>
         </div>
+        {group.kind === "project" && (
+          <>
+            <label className="ad-lbl">Hoặc mở khóa Pro trọn môn – thanh toán một lần</label>
+            <div className="ad-grants">
+              <button disabled={busy} onClick={() => unlock(PRO_TERM_DAYS)}>Pro {PRO_TERM_DAYS} ngày · {PRO_TERM_PRICE.toLocaleString("vi-VN")}đ</button>
+              <button disabled={busy} onClick={() => unlock(120)}>Pro 120 ngày</button>
+            </div>
+            <small className="ad-hint">Không tự động gia hạn. Tối đa {PRO_SEAT_CAP} thành viên · khoảng {perMemberPrice(PRO_TERM_PRICE, Math.max(1, group.memberCount || 1)).toLocaleString("vi-VN")}đ/người khi chia {Math.max(1, group.memberCount || 1)}. Gói gắn với đúng dự án này.</small>
+          </>
+        )}
         <label className="ad-lbl">Hoặc đặt ngày hết hạn cụ thể</label>
         <div className="ad-row">
           <input type="date" value={custom} min={todayStr()} onChange={e => setCustom(e.target.value)} />
@@ -245,13 +262,15 @@ export default function AdminPage() {
             <div className="ad-tools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm theo tên hoặc email…" /><button className="ad-btn ghost" onClick={load}>↻ Làm mới</button></div>
             <div className="ad-table-w">
               <table className="ad-table">
-                <thead><tr><th>Người dùng</th><th>Ngày tham gia</th></tr></thead>
+                <thead><tr><th>Người dùng</th><th>Gói Plus (tài khoản)</th><th>Ngày tham gia</th><th /></tr></thead>
                 <tbody>
-                  {!users && <tr><td colSpan={2}><span className="ad-skel wide" /></td></tr>}
+                  {!users && <tr><td colSpan={4}><span className="ad-skel wide" /></td></tr>}
                   {userRows.map(u => (
                     <tr key={u.id}>
                       <td><div className="ad-user"><Face id={u.id} name={u.name || u.email || "?"} size={32} /><span><b>{u.name || "(chưa có tên)"}{u.id === user.id ? " · bạn" : ""}</b><small>{u.email}</small></span></div></td>
+                      <td><PlanBadge sub={data?.plans?.[billingWorkspaceId("user", u.id)]} /></td>
                       <td>{u.createdAt ? formatDate(u.createdAt.slice(0, 10)) : "—"}</td>
+                      <td className="ad-act"><button className="ad-btn ghost" onClick={() => setEditing({ bid: billingWorkspaceId("user", u.id), kind: "user", id: u.id, name: u.email || u.name || u.id, ownerName: u.name || "", memberCount: 1 })}>Cấp gói</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -287,9 +306,9 @@ export default function AdminPage() {
       </main>
 
       {editing && (
-        <PlanSheet group={editing} sub={data.plans[editing.bid]} onClose={() => setEditing(null)}
-          onSave={async (plan, detail) => {
-            try { await backend.adminSetGroupPlan(user, editing, plan, detail); notify("Đã cập nhật gói của nhóm", "success"); await load(); }
+        <PlanSheet group={editing} sub={data?.plans?.[editing.bid]} onClose={() => setEditing(null)}
+          onSave={async (plan, detail, extra) => {
+            try { await backend.adminSetGroupPlan(user, editing, plan, detail, extra); notify(editing.kind === "user" ? "Đã cập nhật gói của tài khoản" : "Đã cập nhật gói của nhóm", "success"); await load(); }
             catch (e) { notify(e?.message || "Không cập nhật được.", "error"); throw e; }
           }} />
       )}

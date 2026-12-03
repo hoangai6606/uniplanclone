@@ -119,7 +119,11 @@ export function buildShowcase() {
       ]
     },
     tasks: { [free.id]: freeTasks, [plus.id]: plusTasks, [pro.id]: proTasks },
-    billing: { [`project_${plus.id}`]: plan("plus", 30, plus.id), [`project_${pro.id}`]: plan("pro", 30, pro.id) },
+    billing: {
+      [`project_${plus.id}`]: plan("plus", 30, plus.id),
+      [`project_${pro.id}`]: plan("pro", 30, pro.id),
+      [`user_${SHOWCASE_USER.id}`]: { ...plan("plus", 30, SHOWCASE_USER.id), kind: "user" }
+    },
     questions: { [plus.id]: questions },
     studyStats: { u_demo: { [plus.id]: studyStats } },
     requirements: { [pro.id]: requirements },

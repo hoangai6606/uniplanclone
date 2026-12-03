@@ -460,10 +460,11 @@ export const backend = {
     ];
     return { groups, plans: clone(db.billing) };
   },
-  async adminSetGroupPlan(admin, group, plan, detail) {
+  async adminSetGroupPlan(admin, group, plan, detail, extra = {}) {
     ensureAdmin();
     if (!db.admins[admin.id]) throw new Error("Bạn không có quyền quản trị.");
-    db.billing[group.bid] = { ...clone(plan), untilMs: untilMsOf(plan.until), kind: group.kind === "project" ? "project" : "workspace", targetId: group.id, source: "admin", updatedAt: nowIso(), updatedBy: admin.id };
+    const kind = group.kind === "project" ? "project" : group.kind === "user" ? "user" : "workspace";
+    db.billing[group.bid] = { ...clone(plan), ...clone(extra), untilMs: untilMsOf(plan.until), kind, targetId: group.id, source: extra.source || "admin", updatedAt: nowIso(), updatedBy: admin.id };
     db.adminLogs.unshift({ id: uid("log"), adminId: admin.id, adminEmail: admin.email, targetId: group.bid, targetEmail: group.name || "", action: `set_${plan.tier}`, detail, at: nowIso() });
     persist();
   },
@@ -505,7 +506,30 @@ export const backend = {
   async updateFact(pid, id, patch) { ensurePaid(); paidGuard(pid, "pro"); const f = db.facts[pid]?.[id]; if (f) Object.assign(f, clone(patch), { updatedAt: nowIso() }); persist(); },
   async deleteFact(pid, id) { ensurePaid(); if (db.facts[pid]) delete db.facts[pid][id]; persist(); },
   watchStudyStats(userId, pid, cb) { ensurePaid(); return subscribe(() => clone(db.studyStats[userId]?.[pid] || {}), cb); },
-  async saveStudyStats(userId, pid, stats) { ensurePaid(); (db.studyStats[userId] ||= {})[pid] = clone(stats); persist(); }
+  async saveStudyStats(userId, pid, stats) { ensurePaid(); (db.studyStats[userId] ||= {})[pid] = clone(stats); persist(); },
+
+  // ---------- Knowledge Bridge (F17–F19): hồ sơ kiến thức cá nhân ----------
+  watchKnowledge(uid, cb) { ensurePaid(); return subscribe(() => clone(Object.values(db.knowledge[uid] || {})), cb); },
+  watchKnowledgeMeta(uid, cb) { ensurePaid(); return subscribe(() => clone(db.knowledgeMeta[uid] || { tasks: {} }), cb); },
+  async addKnowledgeNodes(uid, nodes = []) {
+    ensurePaid(); userPaidGuard(uid, "plus");
+    const store = (db.knowledge[uid] ||= {});
+    nodes.forEach(n => { store[n.id] = { ...clone(n), updatedAt: nowIso() }; });
+    persist();
+    return nodes.length;
+  },
+  async saveKnowledgeNode(uid, id, patch) {
+    ensurePaid(); userPaidGuard(uid, "plus");
+    const node = db.knowledge[uid]?.[id];
+    if (node) Object.assign(node, clone(patch), { updatedAt: nowIso() });
+    persist();
+  },
+  async saveKnowledgeMeta(uid, patch) {
+    ensurePaid(); userPaidGuard(uid, "plus");
+    (db.knowledgeMeta[uid] ||= { tasks: {} });
+    db.knowledgeMeta[uid] = { ...db.knowledgeMeta[uid], ...clone(patch), updatedAt: nowIso() };
+    persist();
+  }
 };
 
 // Giống quy tắc Firestore: chỉ nhóm có gói còn hạn mới ghi được dữ liệu tính năng trả phí
@@ -514,7 +538,15 @@ function paidGuard(pid, need) {
   const ok = b && (need === "plus" ? ["plus", "pro"] : ["pro"]).includes(b.tier) && (b.untilMs || untilMsOf(b.until)) > Date.now();
   if (!ok) throw new Error(`Tính năng này cần nhóm dùng gói ${need === "plus" ? "Plus" : "Pro"} còn hạn.`);
 }
-function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; }
+function ensurePaid() { db.requirements ||= {}; db.questions ||= {}; db.studyStats ||= {}; db.billing ||= {}; db.library ||= {}; db.facts ||= {}; db.drafts ||= {}; db.knowledge ||= {}; db.knowledgeMeta ||= {}; }
+
+// Gói Plus theo tài khoản (Knowledge Bridge): mô phỏng rules, chỉ ghi được khi còn hạn
+function userPaidGuard(uid, need = "plus") {
+  const b = db.billing?.[`user_${uid}`];
+  const tiers = need === "pro" ? ["pro"] : ["plus", "pro"];
+  const ok = b && tiers.includes(b.tier) && (b.untilMs || untilMsOf(b.until)) > Date.now();
+  if (!ok) throw new Error(`Tính năng này cần tài khoản dùng gói ${need === "pro" ? "Pro" : "Plus"} còn hạn.`);
+}
 
 function ensureAdmin() {
   db.admins ||= {}; db.billing ||= {}; db.adminLogs ||= []; db.events ||= [];

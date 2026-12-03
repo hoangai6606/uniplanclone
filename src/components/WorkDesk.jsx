@@ -12,6 +12,8 @@ import { navigate } from "../lib/router.js";
 import { useDraft } from "../lib/draft.js";
 import { searchLibrary } from "../lib/docTools.js";
 import { answered, reviewPart, insertAt, overlapCheck, styleIssues, tidyText, withReferences, VERDICT, MIN_WORDS } from "../lib/workDesk.js";
+import { checkPreflight, preflightSummary, confirmsWarnings } from "../lib/preflight.js";
+import { PrerequisiteCard } from "./Knowledge.jsx";
 
 const EMPTY = { title: "", origin: "", url: "", excerpt: "", useFor: "", caution: "" };
 const SHARED_TOPIC = "Kho nguồn nhóm";
@@ -134,6 +136,8 @@ export function WorkDesk({ project, task, tasks, onPickTask }) {
   const [view, setView] = useState("write");
   const [form, setForm] = useState(null); // null | {} (thêm) | nguồn đang sửa
   const [result, setResult] = useState(null);
+  const [preflight, setPreflight] = useState(null);
+  const [ack, setAck] = useState(false);
   const [saved, setSaved] = useState("idle"); // idle | saving | saved | error
   const [savedAt, setSavedAt] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -179,6 +183,8 @@ export function WorkDesk({ project, task, tasks, onPickTask }) {
   const change = patch => {
     setResult(null);
     setScan(null);
+    setPreflight(null);
+    setAck(false);
     if ("text" in patch) setText(patch.text);
     if ("questions" in patch) setQuestions(patch.questions);
     if ("sources" in patch) setSources(patch.sources);
@@ -251,16 +257,25 @@ export function WorkDesk({ project, task, tasks, onPickTask }) {
   };
   const check = () => { setScan(null); setResult(reviewPart({ text, questions, sources, checklist: task.checklist || [] })); setView("overview"); };
   const saveNow = () => { if (unsaved.current) { clearTimeout(timer.current); push(unsaved.current); } else notify("Bài đã được lưu.", "success"); };
-  const submit = async () => {
+  const submit = async (force = false) => {
     const r = reviewPart({ text, questions, sources, checklist: task.checklist || [] });
-    if (r.verdict !== "ready" && !window.confirm(`Kết quả kiểm tra: ${VERDICT[r.verdict].label}. Vẫn gửi duyệt?`)) { setResult(r); setView("overview"); return; }
+    if (!force && r.verdict !== "ready" && !window.confirm(`Kết quả kiểm tra: ${VERDICT[r.verdict].label}. Vẫn gửi duyệt?`)) { setResult(r); setView("overview"); return; }
+    const pf = checkPreflight({ task, text, sources, checklist: task.checklist || [] });
+    if (!pf.ok || !confirmsWarnings(pf, ack)) { setPreflight(pf); setView("write"); return; }
+    setPreflight(null);
     setBusy(true);
     try {
       clearTimeout(timer.current);
       unsaved.current = null;
       const versions = [...(doc?.versions || []), { text, at: new Date().toISOString() }].slice(-5);
       await backend.saveDraft(project.id, task.id, { text, questions, sources, by: user.id, versions });
-      await actions.submitHandoff(project, task, { url: "", note: `Nộp từ Bàn làm bài · ${r.words} từ · ${sources.length} nguồn`, draft: true });
+      await actions.submitHandoff(project, task, {
+        url: "",
+        note: `Nộp từ Bàn làm bài · ${r.words} từ · ${sources.length} nguồn`,
+        draft: true,
+        snapshot: text.trim() ? { text: text.slice(0, 40000), words: r.words, at: new Date().toISOString() } : null
+      });
+      setAck(false);
     } catch { /* toast đã hiện */ } finally { setBusy(false); }
   };
 
@@ -307,6 +322,7 @@ export function WorkDesk({ project, task, tasks, onPickTask }) {
             {!questions.length && !(task.checklist || []).length && <small>Ghi ra những câu phần bài phải trả lời. “Kiểm tra phần của tôi” sẽ đối chiếu với các câu này.</small>}
             {canEdit && <form className="gw-ask" onSubmit={addQuestion}><input ref={askBox} value={ask} onChange={e => setAsk(e.target.value)} placeholder="Thêm câu cần trả lời" aria-label="Thêm câu hỏi" /><button disabled={!ask.trim()} aria-label="Thêm">＋</button></form>}
           </section>
+          <PrerequisiteCard task={task} project={project} />
           <section className="gw-card">
             <div className="gw-h"><Head icon="doc">Nguồn đã lưu ({sources.length})</Head>{canEdit && <button className="see" onClick={() => setForm({})}>Thêm nguồn ＋</button>}</div>
             {form && <SourceForm initial={form} onSave={saveSource} onCancel={() => setForm(null)} />}
@@ -369,13 +385,34 @@ export function WorkDesk({ project, task, tasks, onPickTask }) {
                 <span>Tối thiểu: {MIN_WORDS} từ</span>
               </div>
             </>}
+            {preflight && (
+              <div className={`wd-pre ${preflight.ok ? "warn" : "block"}`}>
+                <b>{preflightSummary(preflight)}</b>
+                <ul>
+                  {[...preflight.blocks, ...preflight.warns].map(c => (
+                    <li key={c.id} className={c.level}>
+                      <b>{c.label}</b>
+                      {c.detail && <span>{c.detail}</span>}
+                      {c.fix && <small>{c.fix}</small>}
+                    </li>
+                  ))}
+                </ul>
+                {preflight.ok && preflight.needsConfirm && (
+                  <label className="wd-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã kiểm tra các cảnh báo trên</label>
+                )}
+                <div className="wd-pre-a">
+                  <button type="button" className="btn btn-outline btn-small" onClick={() => setPreflight(null)}>Đóng</button>
+                  {preflight.ok && <button type="button" className="btn btn-primary btn-small" disabled={busy || !confirmsWarnings(preflight, ack)} onClick={() => submit(true)}>Vẫn gửi duyệt</button>}
+                </div>
+              </div>
+            )}
             <div className="gw-foot">
               <button onClick={() => openModal("taskDetail", { projectId: project.id, taskId: task.id })}><Glyph name="comment" size={15} />Bình luận ({(task.comments || []).length})</button>
               <RowMenu label={<><Glyph name="tag" size={15} />Gắn thẻ</>} items={team.filter(m => m.id !== user.id).map(m => [m.name, () => mention(m)])} />
               <button disabled={!canEdit} onClick={() => setForm({})}><Glyph name="clip" size={15} />Đính kèm</button>
               {canEdit && <>
                 <button className="gw-save" onClick={saveNow}><Glyph name="save" size={15} />Lưu nháp</button>
-                <button className="btn btn-primary gw-send" disabled={busy || !text.trim()} onClick={submit}><Glyph name="send" size={15} />{busy ? "Đang nộp…" : "Nộp duyệt"}</button>
+                <button className="btn btn-primary gw-send" disabled={busy || !text.trim()} onClick={() => submit()}><Glyph name="send" size={15} />{busy ? "Đang nộp…" : "Nộp duyệt"}</button>
               </>}
             </div>
           </>}

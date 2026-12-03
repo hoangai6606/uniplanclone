@@ -15,6 +15,7 @@ import { navigate } from "../lib/router.js";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { ReviewNotes } from "./Delivery.jsx";
 import { FLOW_STEPS, flowIndex, nextStep, canWithdraw, canCancelChanges, progressSummary } from "../lib/taskFlow.js";
+import { checkPreflight, preflightSummary, confirmsWarnings } from "../lib/preflight.js";
 
 const eventText = e => {
   if (e.kind === "handover") return `đã bàn giao cứu bài từ ${e.fromName} sang ${e.toName}`;
@@ -89,6 +90,8 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
   const [file, setFile] = useState(null);
   const [drag, setDrag] = useState(false);
   const [sending, setSending] = useState("");
+  const [pf, setPf] = useState(null);
+  const [ack, setAck] = useState(false);
   const picker = useRef(null);
   const pick = f => { if (!f) return; const why = fileProblem(f); setError(why); setFile(why ? null : f); };
 
@@ -104,6 +107,8 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
       setPanel(null);
       setUrl("");
       setNote("");
+      setPf(null);
+      setAck(false);
     } catch { /* toast đã hiện */ } finally {
       setBusy(false);
     }
@@ -116,6 +121,9 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
     const hasUrl = url.trim() && isValidUrl(url);
     if (url.trim() && !hasUrl) { setError("Link chưa đúng. Kiểm tra lại hoặc xoá link nếu chỉ nộp file."); return; }
     if (!file && !hasUrl) { setError("Chọn file từ máy hoặc dán link kết quả."); return; }
+    const check = checkPreflight({ task, url: hasUrl ? normalizeUrl(url) : "", file, note, checklist: task.checklist || [], accessConfirmed: ack });
+    if (!check.ok || !confirmsWarnings(check, ack)) { setPf(check); setError(""); return; }
+    setPf(null);
     act(async () => {
       let meta = null;
       if (file) {
@@ -217,6 +225,19 @@ export default function TaskDetail({ project, task, onClose, checkin = false, st
           <input id="ho-url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://docs.google.com/... (nhớ mở quyền xem)" />
           <label htmlFor="ho-note" style={{ marginTop: 10 }}>Ghi chú cho nhóm trưởng</label>
           <textarea id="ho-note" value={note} onChange={e => setNote(e.target.value)} placeholder="Đã làm gì, còn vướng gì..." />
+          {pf && (
+            <div className={`wd-pre ${pf.ok ? "warn" : "block"}`}>
+              <b>{preflightSummary(pf)}</b>
+              <ul>
+                {[...pf.blocks, ...pf.warns].map(c => (
+                  <li key={c.id} className={c.level}><b>{c.label}</b>{c.detail && <span>{c.detail}</span>}{c.fix && <small>{c.fix}</small>}</li>
+                ))}
+              </ul>
+              {pf.ok && pf.needsConfirm && (
+                <label className="wd-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã kiểm tra các cảnh báo trên</label>
+              )}
+            </div>
+          )}
           {error && <div className="form-error">{error}</div>}
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={() => setPanel(null)}>Hủy</button>
