@@ -347,3 +347,15 @@
   .tw-frame>.btn{flex:1 1 100%;justify-content:center}
   .tw-chip{max-width:100%}
 }
+
+/* Thao tác (thay cho bảng chi tiết việc) */
+.tw-morew{margin-left:auto;flex:none}
+.tw-morew .tw-more{margin-left:0}
+.tw-menu{right:0;left:auto;min-width:240px;display:grid;gap:2px;padding:6px}
+.tw-menu>button,.tw-menu-n .btn{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:var(--tw-ink);cursor:pointer}
+.tw-menu>button:hover{background:var(--acc-soft)}
+.tw-menu>button.bad{color:#dc2626}
+.tw-rescue{margin:0 0 14px}
+.tw-stbar .tw-link{margin-left:auto}
+.tw-stbar{flex-wrap:wrap}
+.tw-stbar .tw-link{white-space:nowrap}

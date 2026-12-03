@@ -698,11 +698,10 @@ export function AppProvider({ children }) {
     modal,
     openModal: (type, props = {}) => {
       // Mở một việc nhóm → vào thẳng trang làm phần việc #/viec/<nhóm>/<việc>.
-      // Bảng chi tiết chỉ còn cho: báo khó khăn (stuck), cập nhật nhanh (checkin), hoặc khi trang làm bài mở “Chi tiết việc” (full).
-      if (type === "taskDetail" && !props.stuck && !props.checkin && !props.full
-        && projects.some(p => p.id === props.projectId) && (tasksByProject[props.projectId] || []).some(t => t.id === props.taskId)) {
+      // Không còn bảng chi tiết việc: báo khó khăn (?kho=1) và cập nhật tiến độ (?capnhat=1) cũng nằm ngay trên trang đó.
+      if (type === "taskDetail" && projects.some(p => p.id === props.projectId)) {
         setModal(null);
-        navigate(`/viec/${props.projectId}/${props.taskId}`);
+        navigate(`/viec/${props.projectId}/${props.taskId}${props.stuck ? "?kho=1" : props.checkin ? "?capnhat=1" : ""}`);
         return;
       }
       if (type === "project") jt("group_create_open", { space: "education" }); if (type === "taskForm" && !props.task) jt("assign_open", { space: "education" }); setModal({ type, props }); },

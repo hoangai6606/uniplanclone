@@ -13,7 +13,11 @@ import AckBar from "../components/AckBar.jsx";
 import { HandoffTimeline } from "../components/TaskDetail.jsx";
 import { FileLink } from "../components/FileLink.jsx";
 import { useGroupPlan } from "../spaces/shared.jsx";
-import { navigate } from "../lib/router.js";
+import { navigate, useRoute } from "../lib/router.js";
+import RescuePanel from "../components/RescuePanel.jsx";
+import { CheckInPanel, NudgeButton } from "../components/Rescue.jsx";
+import { HandoverSheet } from "../components/RescueCenter.jsx";
+import { canWithdraw, canCancelChanges } from "../lib/taskFlow.js";
 import { canWorkOn, isDone, memberName, roleOf } from "../lib/task.js";
 import { STATUS } from "../lib/constants.js";
 import { daysUntil, formatDate, formatDateTime } from "../lib/date.js";
@@ -317,7 +321,18 @@ function TaskWorkBody({ project, task, tasks }) {
     try { await actions.reviewTask(project, task, decision, rv.trim()); setRv(""); } catch { /* toast */ }
   };
   const lastHandoff = (task.handoffs || []).slice(-1)[0];
-  const stuck = () => openModal("taskDetail", { projectId: project.id, taskId: task.id, stuck: true });
+  // Gặp khó khăn / Cập nhật tiến độ / Thao tác của nhóm trưởng: ngay trên trang (không còn bảng chi tiết việc)
+  const { query } = useRoute();
+  const [side, setSide] = useState(query.kho === "1" ? "stuck" : query.capnhat === "1" ? "checkin" : "");
+  const [more, setMore] = useState(false);
+  const [handover, setHandover] = useState(false);
+  const rescueOpen = task.rescue?.state && task.rescue.state !== "resolved";
+  const stuck = async () => {
+    if (!rescueOpen) { try { await actions.rescue(project, task, "open"); } catch { return; } }
+    setSide("stuck"); setTimeout(() => flash(progRef.current), 60);
+  };
+  useEffect(() => { if (query.kho === "1" && canWork && !locked) stuck(); else if (side) setTimeout(() => flash(progRef.current), 400); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const doMore = async fn => { setMore(false); try { await fn(); } catch { /* toast đã hiện */ } };
   const updatedAt = task.lastUpdateAt || draft?.updatedAt || task.updatedAt;
   const tasksComments = (task.comments || []).slice(-3);
 
@@ -406,7 +421,22 @@ function TaskWorkBody({ project, task, tasks }) {
       <nav className="tw-crumb" aria-label="Đường dẫn">
         <button onClick={() => navigate("/")} aria-label="Trang chủ"><Ic d="M3 11l9-8 9 8M5 10v10h14V10" s={16} /></button><span>›</span>
         <button onClick={() => navigate("/tasks")}>Việc của tôi</button><span>›</span><b>{task.title}</b>
-        <button className="tw-more" onClick={() => openModal("taskDetail", { projectId: project.id, taskId: task.id, full: true })}>{isLeader ? "Sửa / chi tiết việc" : "Chi tiết việc"}</button>
+        {(isLeader || (canWork && canWithdraw(task, canWork))) && (
+          <span className="tw-pop-w tw-morew">
+            <button className="tw-more" aria-expanded={more} onClick={() => setMore(m => !m)}>Thao tác ▾</button>
+            {more && (
+              <div className="tw-pop tw-menu" role="menu">
+                {isLeader && <button role="menuitem" onClick={() => { setMore(false); openModal("taskForm", { project, task }); }}>Sửa việc (tên, hạn, người làm)</button>}
+                {isLeader && !isDone(task) && task.assigneeId && task.assigneeId !== "all" && task.status !== "submitted" && <span className="tw-menu-n"><NudgeButton project={project} task={task} small={false} /></span>}
+                {isLeader && task.assigneeId && task.assigneeId !== "all" && !locked && !task.rescue?.proposal && <button role="menuitem" onClick={() => { setMore(false); setHandover(true); }}>Bàn giao cho người khác</button>}
+                {isLeader && canCancelChanges(task) && <button role="menuitem" onClick={() => doMore(() => actions.cancelChanges(project, task))}>Huỷ yêu cầu sửa</button>}
+                {isLeader && task.status === "approved" && <button role="menuitem" onClick={() => doMore(() => actions.updateTask(project, task, { status: "doing" }, `mở lại "${task.title}"`, "Đã mở lại việc"))}>Mở lại việc</button>}
+                {!isLeader && canWithdraw(task, canWork) && <button role="menuitem" onClick={() => { if (window.confirm("Rút lại bài vừa nộp? Lịch sử nộp vẫn được giữ.")) doMore(() => actions.withdrawHandoff(project, task)); }}>Rút lại bài nộp</button>}
+                {isLeader && <button role="menuitem" className="bad" onClick={() => { if (window.confirm(`Xoá công việc "${task.title}"?`)) doMore(() => actions.deleteTask(project, task).then(() => navigate("/tasks"))); }}>Xoá việc</button>}
+              </div>
+            )}
+          </span>
+        )}
       </nav>
       <div className="tw-grid">
         <main className="tw-main">
@@ -577,9 +607,12 @@ function TaskWorkBody({ project, task, tasks }) {
 
           <section className="tw-prog" ref={progRef}>
             <div className="tw-prog-h"><h2>Tiến độ & bàn giao</h2>{canWork && !locked && <button className="tw-help" onClick={stuck}><Ic d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" s={17} />Gặp khó khăn?</button>}</div>
+            {handover && <HandoverSheet project={project} task={task} onClose={() => setHandover(false)} />}
+            {(side === "stuck" || rescueOpen) && <div className="tw-rescue"><RescuePanel project={project} task={task} forceOpen={side === "stuck"} onHandoff={() => flash(progRef.current)} onCheckin={() => setSide("checkin")} /></div>}
+            {side === "checkin" && canWork && !locked && <div className="tw-rescue"><CheckInPanel project={project} task={task} onDone={() => setSide("")} /></div>}
             <div className="tw-prog-g">
               <div className="tw-prog-l">
-                <p className={`tw-stbar ${ST_TONE[task.status] || "idle"}`}><Ic d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" s={17} /><b>{STATUS[task.status]?.label}</b> · cập nhật gần nhất: {ago(updatedAt)}</p>
+                <p className={`tw-stbar ${ST_TONE[task.status] || "idle"}`}><Ic d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" s={17} /><b>{STATUS[task.status]?.label}</b> · cập nhật gần nhất: {ago(updatedAt)}{canWork && !locked && side !== "checkin" && <button className="tw-link" onClick={() => setSide("checkin")}>Cập nhật tiến độ</button>}</p>
                 {checklist.length > 0 ? <ul className="tw-cl">{checklist.map(c => (
                   <li key={c.id}><label className={c.done ? "done" : ""}><input type="checkbox" checked={c.done} disabled={!canTick} onChange={() => setChecklist(checklist.map(x => (x.id === c.id ? { ...x, done: !x.done } : x)))} /><span>{c.text}</span></label>
                     {(isLeader || canTick) && <button className="tw-x" aria-label={`Xoá bước ${c.text}`} onClick={() => setChecklist(checklist.filter(x => x.id !== c.id))}>×</button>}</li>
