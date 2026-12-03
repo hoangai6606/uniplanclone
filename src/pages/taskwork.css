@@ -359,3 +359,16 @@
 .tw-stbar .tw-link{margin-left:auto}
 .tw-stbar{flex-wrap:wrap}
 .tw-stbar .tw-link{white-space:nowrap}
+
+/* Gặp khó khăn: một ô báo đơn giản (thay cho hồ sơ Rescue) */
+.tw-stuck{display:grid;gap:10px;margin:0 0 14px;padding:14px;border:1px solid #fcd9b6;border-radius:14px;background:#fffaf4}
+.tw-stuck b{font-size:15px}
+.tw-why{display:flex;flex-wrap:wrap;gap:8px}
+.tw-why button{padding:7px 12px;border:1px solid var(--tw-line);border-radius:999px;background:var(--tw-card);color:inherit;cursor:pointer;font-size:14px}
+.tw-why button.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc);font-weight:700}
+.tw-stuck input{width:100%;padding:8px 10px;border:1px solid var(--tw-line);border-radius:10px;background:var(--tw-card);color:inherit;font-size:14px}
+.tw-helpbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fff4e5;color:#9a3412;font-size:14px}
+.tw-helpbar span{color:#7c2d12;overflow-wrap:anywhere}
+.tw-helpbar .btn{margin-left:auto}
+[data-theme="dark"] .tw-stuck,[data-theme="dark"] .tw-helpbar{background:#2a2433;border-color:#4a3a2a;color:var(--text)}
+[data-theme="dark"] .tw-helpbar span{color:var(--text)}

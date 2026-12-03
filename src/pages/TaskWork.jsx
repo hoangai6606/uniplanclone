@@ -14,7 +14,6 @@ import { HandoffTimeline } from "../components/TaskDetail.jsx";
 import { FileLink } from "../components/FileLink.jsx";
 import { useGroupPlan } from "../spaces/shared.jsx";
 import { navigate, useRoute } from "../lib/router.js";
-import RescuePanel from "../components/RescuePanel.jsx";
 import { CheckInPanel, NudgeButton } from "../components/Rescue.jsx";
 import { HandoverSheet } from "../components/RescueCenter.jsx";
 import { canWithdraw, canCancelChanges } from "../lib/taskFlow.js";
@@ -326,12 +325,17 @@ function TaskWorkBody({ project, task, tasks }) {
   const [side, setSide] = useState(query.kho === "1" ? "stuck" : query.capnhat === "1" ? "checkin" : "");
   const [more, setMore] = useState(false);
   const [handover, setHandover] = useState(false);
-  const rescueOpen = task.rescue?.state && task.rescue.state !== "resolved";
-  const stuck = async () => {
-    if (!rescueOpen) { try { await actions.rescue(project, task, "open"); } catch { return; } }
-    setSide("stuck"); setTimeout(() => flash(progRef.current), 60);
+  // Gặp khó khăn: chọn lý do + ghi chú → báo nhóm trưởng (việc chuyển sang “Cần hỗ trợ”)
+  const [why, setWhy] = useState("");
+  const [whyNote, setWhyNote] = useState("");
+  const stuck = () => { setSide("stuck"); setTimeout(() => flash(progRef.current), 60); };
+  useEffect(() => { if (side) setTimeout(() => flash(progRef.current), 400); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const sendHelp = async e => {
+    e.preventDefault();
+    if (!why) return;
+    try { await actions.ackTask(project, task, "help", [why, whyNote.trim()].filter(Boolean).join(": ")); setSide(""); setWhy(""); setWhyNote(""); } catch { /* toast đã hiện */ }
   };
-  useEffect(() => { if (query.kho === "1" && canWork && !locked) stuck(); else if (side) setTimeout(() => flash(progRef.current), 400); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const helped = () => actions.updateTask(project, task, { status: "doing", helpNote: "" }, `đã hỗ trợ xong "${task.title}"`, "Đã chuyển việc về Đang làm").catch(() => {});
   const doMore = async fn => { setMore(false); try { await fn(); } catch { /* toast đã hiện */ } };
   const updatedAt = task.lastUpdateAt || draft?.updatedAt || task.updatedAt;
   const tasksComments = (task.comments || []).slice(-3);
@@ -608,7 +612,21 @@ function TaskWorkBody({ project, task, tasks }) {
           <section className="tw-prog" ref={progRef}>
             <div className="tw-prog-h"><h2>Tiến độ & bàn giao</h2>{canWork && !locked && <button className="tw-help" onClick={stuck}><Ic d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" s={17} />Gặp khó khăn?</button>}</div>
             {handover && <HandoverSheet project={project} task={task} onClose={() => setHandover(false)} />}
-            {(side === "stuck" || rescueOpen) && <div className="tw-rescue"><RescuePanel project={project} task={task} forceOpen={side === "stuck"} onHandoff={() => flash(progRef.current)} onCheckin={() => setSide("checkin")} /></div>}
+            {task.status === "help" && (
+              <div className="tw-helpbar">
+                <b>{canWork ? "Bạn đã báo nhóm trưởng cần hỗ trợ" : `${memberName(project, task.assigneeId)} cần hỗ trợ`}</b>
+                {task.helpNote && <span>“{task.helpNote}”</span>}
+                {(isLeader || canWork) && <button className="btn btn-outline btn-small" onClick={helped}>{isLeader ? "Đã hỗ trợ xong" : "Đã ổn, làm tiếp"}</button>}
+              </div>
+            )}
+            {side === "stuck" && canWork && !locked && (
+              <form className="tw-stuck" onSubmit={sendHelp}>
+                <b>Bạn đang vướng ở đâu?</b>
+                <div className="tw-why">{["Chưa hiểu đề bài", "Thiếu tài liệu, số liệu", "Không kịp thời gian", "Đang chờ phần của người khác", "Lý do khác"].map(x => <button type="button" key={x} className={why === x ? "on" : ""} aria-pressed={why === x} onClick={() => setWhy(x)}>{x}</button>)}</div>
+                <input value={whyNote} onChange={e => setWhyNote(e.target.value)} placeholder="Ghi thêm cho nhóm trưởng (không bắt buộc)" aria-label="Ghi chú khó khăn" maxLength={250} />
+                <div className="tw-row"><button className="btn btn-primary btn-small" disabled={!why}>Báo nhóm trưởng</button><button type="button" className="btn btn-outline btn-small" onClick={() => setSide("")}>Huỷ</button></div>
+              </form>
+            )}
             {side === "checkin" && canWork && !locked && <div className="tw-rescue"><CheckInPanel project={project} task={task} onDone={() => setSide("")} /></div>}
             <div className="tw-prog-g">
               <div className="tw-prog-l">
