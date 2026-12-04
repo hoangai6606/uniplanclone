@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/uniplanclone/favicon.png" />
+    <link rel="manifest" href="/uniplanclone/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/uniplanclone/icon-192.png" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ONTA" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <script>
+      // Giữ khung trang cố định như ứng dụng: chặn phóng to / thu nhỏ bằng Ctrl + lăn chuột,
+      // chụm 2 ngón trên touchpad / màn hình cảm ứng và Ctrl + / Ctrl −. Ctrl + 0 vẫn dùng được để đưa về 100%.
+      (function () {
+        var stop = function (e) { e.preventDefault(); };
+        window.addEventListener("wheel", function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+        window.addEventListener("keydown", function (e) {
+          if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "Add", "Subtract"].indexOf(e.key) >= 0) e.preventDefault();
+        });
+        ["gesturestart", "gesturechange", "gestureend"].forEach(function (t) { document.addEventListener(t, stop, { passive: false }); });
+        document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+      })();
+    </script>
+    <meta name="description" content="ONTA – biết bài nhóm về đích ngày nào, chỗ nào đang kẹt và đường nhanh hơn để kịp deadline." />
+    <title>ONTA | Google Maps cho bài nhóm</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ONTA" />
+    <meta property="og:title" content="ONTA | Google Maps cho bài nhóm" />
+    <meta property="og:description" content="Biết bài nhóm về đích ngày nào, chỗ nào đang kẹt và đường nhanh hơn để kịp deadline." />
+    <meta property="og:url" content="https://onta-app.vercel.app/" />
+    <link rel="canonical" href="https://onta-app.vercel.app/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="/uniplanclone/assets/index-DDeZQQ0_.js"></script>
+    <link rel="stylesheet" crossorigin href="/uniplanclone/assets/index-DQl25PjS.css">
+  </head>
+  <body>
+    <!-- Nội dung tĩnh cho Google, chatbot, trình đọc không chạy JavaScript; React thay thế khi trang tải xong -->
+    <div id="root">
+      <main style="max-width:720px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;line-height:1.6;color:#0f172a">
+        <h1>ONTA – Google Maps cho bài nhóm</h1>
+        <p>ONTA giúp nhóm sinh viên biết bài nhóm về đích ngày nào, chỗ nào đang kẹt và đường nhanh hơn để kịp deadline. Ứng dụng có 3 không gian: Education, Work và Family.</p>
+        <h2>Gói Free</h2>
+        <p>Quản lý bài tập và deadline, giao việc có đầu ra, nộp minh chứng và duyệt, theo dõi đóng góp. Cứu tiến độ: dự báo ngày về đích, chia lại việc, cắt bớt phạm vi, thư xin gia hạn. Email nhắc thành viên trễ hạn mỗi sáng.</p>
+        <h2>Gói Plus</h2>
+        <p>Nhận việc khó, có công cụ để bắt đầu và làm ra bài. Bàn làm bài ngay trong nhiệm vụ: viết phần bài, lưu nguồn, chèn trích dẫn, tự kiểm tra rồi nộp.</p>
+        <h2>Gói Pro</h2>
+        <p>Không để trưởng nhóm phải tự gánh việc sửa và hoàn thiện bài chung. Kiểm tra yêu cầu đề bài, kiểm tra sẵn sàng nộp và xuất hồ sơ đồ án ra Word.</p>
+        <p><a href="/#/bang-gia">Xem bảng giá</a></p>
+      </main>
+    </div>
+  </body>
+</html>
